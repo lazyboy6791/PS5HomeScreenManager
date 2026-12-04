@@ -66,7 +66,7 @@ There are 2 methods to install home screen manager. For best results use both bu
 > - In Home Screen Manager, open the **Start-Up Options** and choose **Quiet when started by Autoload**.
 > - From then on HSM will start silently in the background. The menu will still be accessible through a PC or phone in the same network as the PS5 under `http://<PS5-IP>:9797` and the menu in the PS5 browser is also still accessible by re-launching HSM again through payload manager or the **tile in the media tab** as described in **Method 2**. 
 
-**Method 2:** 
+**Method 2:** Install a tile in the Media Tab on the PS5
    - Download the latest **PPSA97979.zip** from the [Releases](../../releases) page, [Prospero Store](https://prosperostore.net/app/PPSA97979/), [Brewology](https://store.brewology.com/ps5/home-screen-manager/) or [Recomp Store](https://recompstore.com/game/SUB8268)
    - Copy the unzipped **PPSA97979 Folder** to `/data/homebrew/` on your PS5 via **FTP or File Manager**.
    - Once it finishes [ShadowMount+](https://github.com/drakmor/ShadowMountPlus) will pick it up and **install a tile in the media tab**
