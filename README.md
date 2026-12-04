@@ -149,6 +149,24 @@ Plays your own song on the home screen. In the menu section **Home Screen Music*
 
 Only `/system_ex/vsh_asset/bgm_home.at9` is touched, no other music or sound. The first time, the console's file is copied to `/data/homescreenmanager/music`, and **Use the original music** (and **Undo everything I changed**) puts it back byte for byte. If the file was changed by something else in the meantime (a firmware update, another tool), it is left alone and the menu tells you. If another tool, such as Prospero Themes, changed the music earlier, the "original" HSM keeps is that tool's file; HSM can't tell. The new music may only play after the home screen or the console has restarted. A game or app that has music of its own plays that music when you highlight it; the home screen music only plays on tiles without their own (this is the console's behaviour and has no setting). It is tested on firmware 13.60; other firmware versions may differ.
 
+## System Font
+
+Change the font the whole console draws its text with, from the System Font section of the menu.
+
+Built-in fonts. Ten fonts are included: Copperplate Gothic Bold, Black Ops One, Batman Forever Alternate, Mortal Kombat 4, Angry Birds, Shojumaru, Firecat, Distant Galaxy, God of War and Homoarakhn. They are listed A to Z, and each one is shown in its own typeface.
+Console fonts. Sony System Font Italic and Sony System Font Typewriter appear in the same list when all their files are on the console.
+Your own font. Add a .ttf or .otf file by choosing it from a PS5 USB drive or uploading it from this device (the upload is hidden in the PS5 browser). Download a Font Collection gets font_collection.zip from the HSM repository on GitHub. Your own fonts stay in the list until you remove them.
+Using a font. Pick a font and press Use this font. The font in use is highlighted in gold with "Currently in use". The home screen refreshes by itself afterwards, or waits if "Make several changes before manually refreshing the home screen" is on.
+Going back. Use the original font puts the console's own fonts back. Undo everything I changed does this too.
+Safety:
+Before the first change, HSM copies the console's own four fonts (SST-Light, -Roman, -Medium, -Bold) and never overwrites those copies.
+The four new files are written completely under temporary names and only renamed into place when all of them are complete, so a failed write changes nothing.
+The font drive is writable only for that moment.
+After a change, HSM watches the home screen for 30 seconds. If it keeps restarting or stays gone, the original fonts are put back automatically and the menu says why.
+If a system update already restored the original fonts, older copies are not put over them.
+Limits. The provided fonts were only tested on a console set to English. A font without the characters your language needs can leave characters missing or show no text, and in that case Use the original font fixes it. Font files can be up to 6 MB.
+Licenses. Only Black Ops One and Shojumaru (SIL Open Font License 1.1) and Firecat (public domain) are clearly free. What each file says is in third_party/fonts/NOTICE.txt.
+
 ## Profile Pictures
 
 The **Profile Pictures** section changes the picture of any user on the console. Choose the user, pick a picture (upload one or take it from a USB drive), crop it square and save. Home Screen Manager writes the four `avatar` files the console keeps for the picture (`avatar64.dds` to `avatar440.dds`) into that user's folder under `/system_data/priv/cache/profile/`, and an `online.json` with the user name if there is none (the other picture files in that folder are only backed up and put back by **Use the original**, never changed). The console's own files are kept the first time; **Use the original** puts them back exactly, and **Undo everything** does it for every user. The console shows the new picture when the home screen comes back (the PlayStation button in a game, closing a game); a refresh or restart also does it. A user who is signed in to PSN may get the picture overwritten by the console again.
