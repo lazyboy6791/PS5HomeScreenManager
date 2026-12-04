@@ -34,6 +34,8 @@ int  custom_set_name(hh_t *h, const char *tid, const char *name);
  * transparent instead of putting them on a dark background. */
 int  custom_set_icon(hh_t *h, const char *tid, const unsigned char *img, size_t len, int clear);
 /* Home screen background (pic0/pic1). img NULL puts the original back. */
+/* Test: 1 = write BC7 backgrounds as BC1 (half the size), 2 = and a 4K one at 1080p (a quarter of that). Only for the calling thread's next calls; 0 = as the original. */
+void custom_set_small(int mode);
 int  custom_set_bg(hh_t *h, const char *tid, const unsigned char *img, size_t len);
 /* Folder tiles only: puts a folder's current name and picture into the home
  * screen database without the console's installer (which takes about 90 seconds
@@ -65,6 +67,8 @@ void custom_gc_defer(int on);       /* 1: do not clean shared files after every 
 void custom_shared_gc(hh_t *h);     /* remove shared files no tile uses any more */
 void custom_bulk_begin(void);
 void custom_bulk_end(long *encode_ms, long *reused, long *linked, long *copied);
+/* where the time of the last bulk run went (for the log): finding cells and originals, making files, database, removing old files, source picture */
+void custom_bulk_times(long *find_ms, long *files_ms, long *db_ms, long *clean_ms, long *src_ms);
 int  custom_set_bg_prepared(hh_t *h, const char *tid, const unsigned char *jpg, size_t len, const char *prepared_path);
 int  custom_can_bg(hh_t *h, const char *tid);
 void custom_bulk_info_json(hh_t *h, char (*ids)[16], int n, strbuf_t *sb);
@@ -92,3 +96,4 @@ int  custom_try_bg(hh_t *h, const char *tid, const unsigned char *jpg, size_t le
  * exist. With no_bg set, an entry that points at a file that is gone is cleared (a tile that lost its background shows
  * black until the console falls back otherwise). Returns how many entries were cleared. */
 int custom_folder_bg_check(hh_t *h, const char *tid, int no_bg);
+int custom_folder_bg_point(hh_t *h, const char *tid, const char *path);

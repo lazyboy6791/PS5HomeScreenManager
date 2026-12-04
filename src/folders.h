@@ -30,8 +30,14 @@ int  folders_is_folder(const char *tid);
 /* The directory the folder tiles' files live in (/user/app on the console). */
 const char *folders_app_dir(void);
 void folders_set_appmeta_dir(const char *dir);
+/* test: a folder edit also re-registers the tile with the one-tile install, hoping the console redraws it by itself. */
+/* 1 once if the last save did that and it worked (then the home screen needs no restart); resets the flag */
+int  folders_take_soft_ok(void);
+int  folders_has_tile(hh_t *h, const char *tid);
+int  folders_soft_install(hh_t *h, const char *tid);
 /* The home screen database, watched for other tools' activity before an install. */
 void folders_set_db_path(const char *path);
+void folders_set_tile_mode(int mode); /* test: extra fields in a new folder tile's param.json (0 to 4) */
 
 /* JSON array of folders with their items. */
 int  folders_list_json(hh_t *h, strbuf_t *sb);
@@ -92,6 +98,7 @@ int  folders_reapply_patient(hh_t *h, int *fixed, long quiet);
 /* Removes folder tiles (ids HHFD...) that no folder of ours is behind, with their files. */
 int  folders_clear_stale_bg(hh_t *h); /* returns how many database entries were cleared */
 int  folders_sweep_orphans(hh_t *h, int *removed);
+void folders_log_delete_state(hh_t *h, const char *label); /* a look only: where a deleted folder's tile still is */
 int  folders_sweep_tiles_removed(void); /* tiles the last sweeps took off the home screen (reset on read) */
 /* Uninstalls every folder tile (used before restoring the original database). */
 void folders_remove_all_tiles(hh_t *h);

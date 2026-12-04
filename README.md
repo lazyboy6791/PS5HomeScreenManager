@@ -9,7 +9,7 @@ Create Folders; Change your Music, Avatars, Tile Icons, Wallpapers;<br>Rearrange
 
 ![Platform Playstation 5](https://img.shields.io/badge/Platform-PlayStation%205-003791?style=flat&amp;logo=playstation)
 ![Tested on FW 13.60](https://img.shields.io/badge/tested-FW%2013.60-2ea44f)
-![Version 2.2.6](https://img.shields.io/badge/version-2.2.6-7a4bf2)
+![Version 2.3](https://img.shields.io/badge/version-2.3-7a4bf2)
 ![License GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-555)
 
 </div>
@@ -17,7 +17,7 @@ Create Folders; Change your Music, Avatars, Tile Icons, Wallpapers;<br>Rearrange
 ---
 
 > [!IMPORTANT]
-> Your changes to the home screen stay in place even when the PS5 isn't jailbroken. Home Screen Manager writes them into the console's own database, so they survive restarts and boots. Some features, like opening folders, will not work unless Home Screen Manager is loaded either through autoload, a payload manager or the tile in the media tab after the jailbreak. Read the [Installation Guide](https://github.com/lazyboy6791/PS5HomeScreenManager#installation-guide) for more details. For the best experience access the HSM menu from a PC or phone in the same network as the PS5 under `http://<PS5-IP>:8090`.
+> Your changes to the home screen stay in place even when the PS5 isn't jailbroken. Home Screen Manager writes them into the console's own database, so they survive restarts and boots. Some features, like opening folders, will not work unless Home Screen Manager is loaded either through autoload, a payload manager or the tile in the media tab after the jailbreak. Read the [Installation Guide](https://github.com/lazyboy6791/PS5HomeScreenManager#installation-guide) for more details. For the best experience access the HSM menu from a PC or phone in the same network as the PS5 under `http://<PS5-IP>:9797`.
 
 ## Home Screen Manager Features
 
@@ -60,19 +60,19 @@ There are 2 methods to install home screen manager. For best results use both bu
    - **USB drive:** Copy the file to the root of an exFAT or FAT32 drive, in payload manager go to **Settings > Scan USB Payloads**, then go to **Get Payloads > USB Storage > Copy to Internal**.
    - **FTP or File Manager:** Copy the file from your device to `/data/pldmgr/payloads/`.
    - Launch **HomeScreenManager** from the Payload Manager.
-   - The menu opens in the PS5 browser and is also accessible on a PC or phone in the same network as the PS5 under `http://<PS5-IP>:8090`.
+   - The menu opens in the PS5 browser and is also accessible on a PC or phone in the same network as the PS5 under `http://<PS5-IP>:9797`.
 >  [!Note]
 > Add HSM to payload managers autoloader so its features are always available.
 > - In Payload Manager, go to **Autoload > Add Item to Sequence** and choose **HomeScreenManager**.
 > - In Home Screen Manager, open the **Start-Up Options** and choose **Quiet when started by Autoload**.
-> - From then on HSM will start silently in the background. The menu will still be accessible through a PC or phone in the same network as the PS5 under `http://<PS5-IP>:8090` and the menu in the PS5 browser is also still accessible by re-launching HSM again through payload manager or the **tile in the media tab** as described in **Method 2**. 
+> - From then on HSM will start silently in the background. The menu will still be accessible through a PC or phone in the same network as the PS5 under `http://<PS5-IP>:9797` and the menu in the PS5 browser is also still accessible by re-launching HSM again through payload manager or the **tile in the media tab** as described in **Method 2**. 
 
 **Method 2:** 
    - Download the latest **PPSA97979.zip** from the [Releases](../../releases) page, [Prospero Store](https://prosperostore.net/app/PPSA97979/), [Brewology](https://store.brewology.com/ps5/home-screen-manager/) or [Recomp Store](https://recompstore.com/game/SUB8268)
    - Copy the unzipped **PPSA97979 Folder** to `/data/homebrew/` on your PS5 via **FTP or File Manager**.
    - Once it finishes [ShadowMount+](https://github.com/drakmor/ShadowMountPlus) will pick it up and **install a tile in the media tab**
    - Click on the tile and home screen manager will be loaded
-   - The menu opens in the PS5 browser and is also accessible on a PC or phone in the same network as the PS5 under `http://<PS5-IP>:8090`.
+   - The menu opens in the PS5 browser and is also accessible on a PC or phone in the same network as the PS5 under `http://<PS5-IP>:9797`.
 >  [!IMPORTANT]
 > When using only method 2 you will always have to start HSM manually after the jailbreak to use its features.
 
@@ -90,7 +90,7 @@ There are 2 methods to install home screen manager. For best results use both bu
 
 1. **Folders and Tiles**
 2. **Folder and Tile Options**
-3. **Change and Edit Wallpapers**
+3. **Wallpapers**
 4. **Profile Pictures**
 5. **Home Screen Music**
 6. **Clean Up Game Names**
@@ -114,9 +114,9 @@ A folder is one tile on the **Games** or **Media** tab. Selecting it opens a pag
 - Adding a tile goes through the console's installer, which can take about 90 seconds on newer firmware. The folder editor warns about this above its buttons, the menu shows **Creating folder…** and waits, and Home Screen Manager keeps answering meanwhile. When a folder has been created or really changed, Home Screen Manager puts the tile positions right and then restarts the home screen by itself, because the console shuffles tiles while it works and the home screen only shows the repaired layout after a restart. Saving a folder without changing anything does nothing and says **Nothing was changed**.
 - Editing a folder that already exists (name, colour, games, picture) is put straight into the home screen database whenever that is possible, which takes seconds. Creating a folder, changing its background, or a folder whose tile can't be updated that way, go through the installer.
 
-## Change and Edit Wallpapers
+## Wallpapers
 
-Open **Change and Edit Wallpapers** to give many games the same background in one go. It shows what it will do first, makes a copy of the home screen database (`app.db.before-bulk`) before it writes anything, and restarts the home screen by itself when it is done, with a message and a counter while it runs.
+Open **Wallpapers** to give many games the same background in one go. It shows what it will do first, makes a copy of the home screen database (`app.db.before-bulk`) before it writes anything, and restarts the home screen by itself when it is done, with a message and a counter while it runs.
 
 Choose one picture (from a USB drive, your phone or PC, or the pictures folder). Home Screen Manager crops it to 16:9 from the middle, shows the result with warnings if it is small or not 16:9, and lists every game with a tick box and **Select all** / **Select none** buttons. The list is there as soon as you open the section, and nothing is ticked to begin with. Apps, folders and system tiles that can take a background are listed too. Games that have no background entry in the database can't take one and are skipped, and folders are not included. **Overwrite backgrounds I've already set** is off by default, so your own work is never undone by accident.
 
@@ -152,7 +152,7 @@ Only `/system_ex/vsh_asset/bgm_home.at9` is touched, no other music or sound. Th
 
 The **Profile Pictures** section changes the picture of any user on the console. Choose the user, pick a picture (upload one or take it from a USB drive), crop it square and save. Home Screen Manager writes the four `avatar` files the console keeps for the picture (`avatar64.dds` to `avatar440.dds`) into that user's folder under `/system_data/priv/cache/profile/`, and an `online.json` with the user name if there is none (the other picture files in that folder are only backed up and put back by **Use the original**, never changed). The console's own files are kept the first time; **Use the original** puts them back exactly, and **Undo everything** does it for every user. The console shows the new picture when the home screen comes back (the PlayStation button in a game, closing a game); a refresh or restart also does it. A user who is signed in to PSN may get the picture overwritten by the console again.
 
-**Multiple Profile Pictures Playlist.** The lower part of the **Profile Pictures** section (**Multiple Profile Pictures Playlist**, the same layout as the single picture above it) is for this: **Add to the list** collects up to 12 pictures for a user; tap one to use it now. Press **Use this playlist** and, with two or more pictures in the list, Home Screen Manager picks a random one at once and from then on quietly writes another one (picked at random: every picture of the list is shown once before any comes again) when Home Screen Manager starts and when a game starts. The console shows the new picture when the home screen comes back: the PlayStation button in the game, or closing it. No restart is needed. **Stop using this playlist** or **Use the original picture** switches this off and keeps the list.
+**Multiple Profile Pictures Playlist.** The lower part of the **Profile Pictures** section (**Multiple Profile Pictures Playlist**, the same layout as the single picture above it) is for this: **Add to the list** collects up to 12 pictures for a user (a cropped picture goes into the list at once; the × takes one out). Press **Use this playlist** and, with two or more pictures in the list, Home Screen Manager picks a random one at once and from then on quietly writes another one (picked at random: every picture of the list is shown once before any comes again) when Home Screen Manager starts and when a game starts. The console shows the new picture when the home screen comes back: the PlayStation button in the game, or closing it. No restart is needed. **Stop using this list and use the original picture** (or **Use the original picture** above) switches this off, puts the console's own picture back and keeps the list.
 
 ## Clean Up Game Names
 
@@ -174,7 +174,9 @@ Custom names, pictures and backgrounds stay in place: when the PS5 writes a game
 |---|---|
 | **Open the menu** | The menu opens in the PS5 browser every time Home Screen Manager starts. |
 | **Quiet when started by Autoload** | The first start after the PS5 turns on (started by Autoload) runs quietly in the background. Starting Home Screen Manager again from Payload Manager, or from its tile, opens the menu. |
-| **Never open the menu** | Home Screen Manager always runs quietly. Open the menu from a phone or PC at `http://<PS5-IP>:8090`, or in the PS5 browser at `http://127.0.0.1:8090`. |
+| **Never open the menu** | Home Screen Manager always runs quietly. Open the menu from a phone or PC at `http://<PS5-IP>:9797`, or in the PS5 browser at `http://127.0.0.1:9797`. |
+
+Below the three choices, the checkbox **Don't show the notification when Home Screen Manager starts** turns off the "Home Screen Manager is running" message the PS5 shows at every start, including the start at the jailbreak. Other messages (such as an update notice) are not affected.
 
 **Quiet when started by Autoload** is the best choice if Home Screen Manager is in your Autoload list. Your folders, hidden tiles, names and pictures are applied at every start anyway, so the console doesn't need to open a browser each time it turns on.
 
@@ -208,7 +210,7 @@ Each part has a **Use the original** button. The game's own files are never touc
 **Where pictures come from.** Home Screen Manager copies the picture it uses, so you can unplug the drive afterwards.
 
 - **USB drive:** put pictures anywhere on the drive (up to four folders deep), then press **Choose from PS5 USB Drive**. PS5 screenshots show up too.
-- **Phone or PC:** open the menu at `http://<PS5-IP>:8090` and use the file picker.
+- **Phone or PC:** open the menu at `http://<PS5-IP>:9797` and use the file picker.
 - **FTP:** put pictures in `/data/homescreenmanager/pictures`.
 
 | | |
@@ -270,7 +272,7 @@ The first-run backup of the home-screen database is kept in `/data/homescreenman
 | The menu opens at Autoload | **Start-Up Options > Quiet when started by Autoload**. |
 | "Choose from PS5 USB Drive" finds nothing | Use exFAT or FAT32, keep pictures within four folders of the top, and press **Refresh**. |
 | A background "can't be written yet" | That game uses an unusual texture format. |
-| "Port 8090 is busy" | Restart the PS5 and launch Home Screen Manager again. |
+| "Port 9797 is busy" | Restart the PS5 and launch Home Screen Manager again. |
 | Anything else | **Troubleshooting & More > Diagnostics** shows a log of every step, and lists of the tiles and directories that are not games, and **Copy log** copies it with one tap. Please include it when you open an issue. |
 
 </details>
@@ -288,7 +290,7 @@ The first-run backup of the home-screen database is kept in `/data/homescreenman
 
 **Why can't Game Library and App Library be hidden?** The home screen adds those two tiles itself.
 
-**Can I use it from my phone?** Yes. Open `http://<PS5-IP>:8090` on any device in the same network.
+**Can I use it from my phone?** Yes. Open `http://<PS5-IP>:9797` on any device in the same network.
 
 </details>
 
@@ -305,6 +307,7 @@ See [BUILDING.md](BUILDING.md). It covers the PS5 build, the desktop test suite 
 - [SQLite](https://sqlite.org) and [stb](https://github.com/nothings/stb) (public domain)
 - Home screen music: the ATRAC9 encoder is a C port of the one in [Prospero Themes](https://github.com/Darkatek7/ProsperoThemes) by Darkatek7 (GPL-3.0-or-later), itself a port of the encoder by [Blaze414](https://github.com/Blaze414/ps5-theme) (GPL-3.0-or-later), which builds on [LibAtrac9](https://github.com/Thealexbarney/LibAtrac9) by Alex Barney (MIT). MP3 files are read with [minimp3](https://github.com/lieff/minimp3) by Lieff (CC0)
 - [JailbreakStore](https://github.com/notmaj0r/JailbreakStore) by notmaj0r (MIT)
+- System fonts: the ten fonts offered in the System Font section (Copperplate Gothic Bold, Black Ops One, Batman Forever Alternate, Mortal Kombat 4, Angry Birds, Shojumaru, Firecat, Distant Galaxy, God of War, Homoarakhn) are included unchanged. Only Black Ops One and Shojumaru (SIL Open Font License 1.1) and Firecat (public domain) are clearly free; for the others the file states no free license. What each file says is in `third_party/fonts/NOTICE.txt`. Thanks to [PS5 Custom Tool Manager](https://github.com/NikoBellikJR31/PS5-Custom-Tool-Manager-) by NikoBellikJR31 for showing that the font drive can be changed
 
 ## License
 

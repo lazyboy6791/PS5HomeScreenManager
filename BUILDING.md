@@ -40,7 +40,7 @@ GitHub adds a SHA-256 digest to each uploaded asset, and Home Screen Manager ref
 1. Downloads the release asset over HTTPS with the system HTTP stack (`libSceHttp2`), or reads it from USB, or takes it from a menu upload.
 2. Validates it: an x86-64 ELF, 16 KB to 32 MB, carrying the Home Screen Manager version marker, and newer than the running version unless "Allow older versions" is ticked.
 3. Finds every Home Screen Manager copy under `/data/pldmgr/payloads`. A copy counts if it has the version marker or the `/data/homescreenmanager` (or the old `/data/homehider`) path string, which v0.1 and v0.2 have. Each copy is backed up to `/data/homescreenmanager/backup/HomeHider-<old version>.elf`, then replaced atomically.
-4. Writes `/data/homescreenmanager/.updated` and sends the new build to the ELF loader on port 9021. The new instance asks the old one to quit, takes over port 8090, and skips reopening the browser.
+4. Writes `/data/homescreenmanager/.updated` and sends the new build to the ELF loader on port 9021. The new instance asks the old one to quit, takes over port 9797, and skips reopening the browser.
 
 ## Source layout
 
@@ -84,7 +84,7 @@ Game Library (`NPXS40071`) and App Library (`NPXS40139`) are added by the home s
 
 A folder is a small launcher app, the same kind Payload Manager installs for itself:
 
-- It lives at `/user/app/HHFDnnnnn/sce_sys/`, with a `param.json` whose `deeplinkUri` is `http://127.0.0.1:8090/folder/HHFDnnnnn`, plus a 512x512 `icon0.png`.
+- It lives at `/user/app/HHFDnnnnn/sce_sys/`, with a `param.json` whose `deeplinkUri` is `http://127.0.0.1:9797/folder/HHFDnnnnn`, plus a 512x512 `icon0.png`.
 - Home Screen Manager registers the app with `sceAppInstUtilAppInstallTitleDir`, resolved at run time like Payload Manager does. Then it sets the tile's `dispLocation` tab bits for the chosen tab.
 - The games inside are hidden with the normal hide mechanism. A game can be in several folders: `folder_items` has one row per (game, folder) pair, keyed by `(title_id, folder)`, and the game stays hidden while it has at least one row. `folder_items.was_hidden` remembers games that were already hidden, so taking a game out of its last folder never shows something the user hid on purpose. It belongs to the game, so a new row copies it from the game's existing row; it is only worked out from the hide list when the game joins its first folder. Databases from older versions (keyed by `title_id` alone) are rebuilt with the new key the first time Home Screen Manager opens them.
 - At every launch, missing folder tiles are reinstalled and moved tiles are put back on their tab.

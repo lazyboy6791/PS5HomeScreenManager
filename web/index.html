@@ -198,7 +198,7 @@ summary .n{margin-left:10px;color:var(--muted);font-weight:500;font-size:.85em}
 .wchip button{min-height:26px;padding:0 8px;font-size:1.1em;background:transparent;border:none;color:var(--muted)}
 .sugg{margin:6px 0}
 .sugg button{min-height:34px;padding:0 12px;font-size:.8em;margin:3px 6px 3px 0}
-#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%) translateY(20px);background:#1c2230;color:#fff;border:1px solid #ffffff33;border-radius:18px;padding:12px 22px;box-shadow:0 8px 30px #000a;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:50;max-width:90%;text-align:center}
+#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%) translateY(20px);background:#1c2230;color:#fff;border:1px solid #ffffff33;border-radius:18px;padding:12px 22px;box-shadow:0 8px 30px #000a;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:50;max-width:90%;text-align:center;white-space:pre-line}
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 #toast.err{background:#341818;border-color:#e5534b88}
 #toast.act{pointer-events:auto}
@@ -232,7 +232,7 @@ summary .n{margin-left:10px;color:var(--muted);font-weight:500;font-size:.85em}
 .pickc .icon{width:96px;height:96px}
 .avpool{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
 .avp{position:relative;display:inline-block}
-.avp img{width:64px;height:64px;border-radius:50%;object-fit:cover;display:block;cursor:pointer;border:2px solid var(--line)}
+.avp img{width:64px;height:64px;border-radius:50%;object-fit:cover;display:block;border:2px solid var(--line)}
 .avp .avx{position:absolute;top:-6px;right:-6px;min-height:0;width:22px;height:22px;padding:0;border-radius:50%;font-size:1em;line-height:1}
 .avusers{display:grid;grid-template-columns:repeat(auto-fill,176px);gap:10px;margin:8px 0}
 .avusers .pickc{width:176px;height:176px;padding:8px;border-width:2px;border-radius:16px;overflow:hidden}
@@ -302,9 +302,14 @@ summary .n{margin-left:10px;color:var(--muted);font-weight:500;font-size:.85em}
   <p class="welcome" id="welcome"></p>
 
   <div class="banner" id="banner"><div class="msg" id="bannerMsg"></div><span id="bannerAct"></span></div>
+  <div class="banner info" id="fwTop"><div class="msg" id="fwTopMsg"></div><button class="ghost small" onclick="fwDismiss()">OK</button></div>
   <div class="banner info" id="updTop"><div class="msg" id="updTopMsg"></div></div>
 
   <div id="mainView">
+  <div class="row" id="holdRow" style="margin-top:20px">
+    <div class="txt">Make several changes before manually refreshing the home screen<div class="hint">If you choose this option the home screen will not refresh automatically after every single change you make like usual. You will be able to make as many changes as you like but you will have to <b>manually refresh the home screen at the bottom of this screen</b> for all of the changes to take effect simultaneously.</div></div>
+    <button class="switch" id="sw_hold" aria-label="Make several changes before manually refreshing the home screen" onclick="toggleSetting('hold_refresh')"></button>
+  </div>
   <details class="section" id="mainSec">
     <summary><span class="sumh">Folders and Tiles</span></summary>
   <p class="hint" style="margin:4px 0 10px">Your games, apps and folders, grouped by the tab they sit on. Press <b>Edit</b> on any one
@@ -349,7 +354,7 @@ summary .n{margin-left:10px;color:var(--muted);font-weight:500;font-size:.85em}
   </details>
 
   <details class="section" id="bgSec">
-    <summary><span class="sumh">Change and Edit Wallpapers</span></summary>
+    <summary><span class="sumh">Wallpapers</span></summary>
     <p class="hint">Use one still picture as the background of many games at once. The home screen shows it behind the games while a game is highlighted. Home Screen Manager converts the picture once and shares the result between the games. Folders and games without a background entry are left out.</p>
     <div class="actions">
       <button class="ghost" onclick="bgUsbLoad(this)">Choose from PS5 USB Drive</button>
@@ -440,6 +445,30 @@ summary .n{margin-left:10px;color:var(--muted);font-weight:500;font-size:.85em}
     </div>
   </details>
 
+  <details class="section" id="ftSec" ontoggle="if(this.open)ftLoad()">
+    <summary><span class="sumh">System Font</span></summary>
+    <p class="hint">Change the font the whole console draws its text with. Choose one of the fonts below or add your own font file (.ttf or .otf). The console's own fonts are copied first and <b>Use the original font</b> puts them back.</p>
+    <div class="hint" id="ftState"></div>
+    <div id="ftBody">
+      <div id="ftList"></div>
+      <p class="hint"><b>Your fonts:</b></p>
+      <div id="ftCustom"></div>
+      <div class="actions">
+        <button class="ghost" onclick="ftUsbLoad(this)">Choose from PS5 USB Drive</button>
+        <span><input type="file" id="ftFile" accept=".ttf,.otf,font/ttf,font/otf" onchange="ftPickFile()"></span>
+        <a class="btn ghost" id="ftDownload" href="https://github.com/lazyboy6791/PS5HomeScreenManager/raw/refs/heads/main/font_collection.zip" target="_blank" rel="noopener">Download a Font Collection</a>
+      </div>
+      <div class="hint" id="ftUsbHint"></div>
+      <div id="ftUsbList"></div>
+      <div class="attn"><b>!ATTENTION!</b> The home screen will refresh automatically after your new font is applied. The provided fonts have only been tested on a console with english language! If your language uses special characters and an incomplete font file is used that does not include those characters there could be certain issues, like missing characters or no font being displayed at all. In that case use the "Use the original font" button to revert to the default PS5 font.</div>
+      <div class="actions">
+        <button id="ftGo" onclick="ftUse(this)" disabled>Use this font</button>
+        <button class="ghost" id="ftReset" onclick="ftOriginal(this)">Use the original font</button>
+      </div>
+      <div class="fm-msg" id="ftMsg"></div>
+    </div>
+  </details>
+
   <details class="section" id="nmSec">
     <summary><span class="sumh">Clean Up Game Names</span></summary>
     <p class="hint">Clean up game names in one go. You see every change before anything is saved, and <b>Use the original names</b> undoes it.</p>
@@ -492,6 +521,7 @@ summary .n{margin-left:10px;color:var(--muted);font-weight:500;font-size:.85em}
     <div class="txt"><div class="hint" id="openHint"></div>
       <div class="chips" id="openChips" style="margin-top:10px"></div></div>
   </div>
+  <label class="check" style="margin-top:14px"><input type="checkbox" id="quietStart" onchange="setQuietStart(this.checked)">&nbsp; Don't show the notification when Home Screen Manager starts</label>
   </details>
 
   <details class="section" id="updSettings">
@@ -550,6 +580,10 @@ summary .n{margin-left:10px;color:var(--muted);font-weight:500;font-size:.85em}
       <div class="row">
       <div class="txt">Folder page: show what the controller sends<div class="hint">For testing the d-pad on the folder page. A small box in the corner lists the buttons and clicks the browser receives. Leave it off normally.</div></div>
       <button class="switch" id="sw_fd" aria-label="Folder page: show what the controller sends" onclick="toggleSetting('folder_debug')"></button>
+    </div>
+      <div class="row">
+      <div class="txt">Bulk wallpapers test: picture as it is<div class="hint">For testing. The Wallpapers job for many tiles writes your picture as one JPG of 4K size instead of a converted file for each tile. That is a much smaller file (about 1.5 MB instead of 8 MB for a PS5 game), so the job should write far less and finish sooner. Compare the time in the log line "bulk background: … ms in all" with a run with the switch off.</div></div>
+      <button class="switch" id="sw_bulkraw" aria-label="Bulk wallpapers test: picture as it is" onclick="toggleSetting('bulk_raw')"></button>
     </div>
   </details>
 
@@ -626,6 +660,8 @@ summary .n{margin-left:10px;color:var(--muted);font-weight:500;font-size:.85em}
           <div class="inline" id="teBgFileRow"><span class="hint">From this phone or PC:</span>
             <input type="file" id="teBgFile" accept="image/*" onchange="tePickBgFile()"></div></div></div>
       <div id="teBgUsbHome"></div>
+      <div class="inline"><span class="hint">File size (test):</span>
+        <select id="teBgSmall"><option value="3">Smallest: the picture as it is (JPG of the tile's size if it is not 16:9 or over 8 MB)</option><option value="0">Converted to the game's own format (largest)</option><option value="1">Smaller: BC1, half the size</option><option value="2">Smaller still: BC1, 4K pictures at 1080p</option></select></div>
       <div class="hint">Use a wide picture (16:9, ideally 3840&times;2160). It's cropped from the middle and saved in the same format as the game's own background. Saving can take up to 10 seconds.</div></div>
     <div class="field" id="teMoveField"><div class="lbl">Tab</div>
       <div id="teMove"></div></div>
@@ -638,6 +674,10 @@ summary .n{margin-left:10px;color:var(--muted);font-weight:500;font-size:.85em}
       name, picture and background back if the PS5 resets them. The home screen shows changes after it restarts.</p>
   </div>
 
+  <div class="actions" id="holdBox" style="display:none;margin-top:28px;justify-content:center;flex-direction:column;align-items:center">
+    <p id="holdHint" style="margin:0 0 14px;font-size:.85em;font-weight:700;text-align:center;color:var(--text)"></p>
+    <button class="gold" onclick="holdRefresh(this)">Refresh Home Screen Manually</button>
+  </div>
   <div class="foot" id="foot"></div>
 </div>
 
@@ -752,9 +792,35 @@ function loadStatus(after) {
     j._told = state ? state._told : false;
     state = j;
     renderStatus();
+    fwShow();
     if (after) after();
   });
 }
+
+/* what the messages say about the home screen: with "several changes first" it is not refreshing by itself */
+function RT(long) {
+  if (state && state.settings && state.settings.hold_refresh) return 'Refresh the home screen with the button at the bottom when you have made all your changes.';
+  return long ? 'The home screen is refreshing to show the result…' : 'The home screen is refreshing…';
+}
+
+/* while "several changes first" is on, the line under the switch follows what the server knows */
+function holdPoll() {
+  if (!state || !state.settings || !state.settings.hold_refresh || document.hidden) return;
+  req('GET', '/api/status', function (j) {
+    if (!j || !j.ok || !state || !state.settings) return;
+    state.settings.hold_pending = j.settings.hold_pending;
+    document.getElementById('holdHint').textContent = j.settings.hold_pending
+      ? 'Changes have been made and are pending a home screen refresh' : 'No changes have been made yet';
+  });
+}
+setInterval(holdPoll, 3000);
+
+function fwShow() {
+  var n = state && state.fw_note ? state.fw_note : '';
+  document.getElementById('fwTop').className = 'banner info' + (n ? ' show' : '');
+  document.getElementById('fwTopMsg').textContent = n;
+}
+function fwDismiss() { req('POST', '/api/fw_note/dismiss', function () { if (state) state.fw_note = ''; fwShow(); }); }
 
 function loadList(after) {
   req('GET', '/api/list', function (j) {
@@ -779,10 +845,16 @@ function renderStatus() {
   setSwitch('sw_reapply', s.settings.reapply);
   setSwitch('sw_ff', s.settings.folders_first);
   setSwitch('sw_run', s.settings.show_running);
+  setSwitch('sw_hold', s.settings.hold_refresh);
+  document.getElementById('holdBox').style.display = s.settings.hold_refresh ? '' : 'none';
+  document.getElementById('holdHint').textContent = s.settings.hold_pending
+    ? 'Changes have been made and are pending a home screen refresh' : 'No changes have been made yet';
   setSwitch('sw_fh', s.settings.folder_header);
   setSwitch('sw_fb', s.settings.folder_bar);
   setSwitch('sw_fe', s.settings.folder_edit);
   setSwitch('sw_fd', s.settings.folder_debug);
+  setSwitch('sw_bulkraw', s.settings.bulk_raw);
+  document.getElementById('quietStart').checked = !!s.settings.quiet_start;
   setSwitch('sw_auto', s.settings.auto_check);
   var repoEl = document.getElementById('repo');
   if (document.activeElement !== repoEl) repoEl.value = s.settings.repo || '';
@@ -807,7 +879,7 @@ function renderStatus() {
 var OPEN_MODES = [
   [1, 'Open the menu', 'The menu opens in the PS5 browser every time.'],
   [2, 'Quiet when started by Autoload', 'The first start after the PS5 turns on (Autoload) runs quietly in the background. Starting Home Screen Manager again from Payload Manager opens the menu.'],
-  [0, 'Never open the menu', 'Home Screen Manager always runs quietly. Open the menu from a phone or PC, or at http://127.0.0.1:8090 in the PS5 browser.']
+  [0, 'Never open the menu', 'Home Screen Manager always runs quietly. Open the menu from a phone or PC, or at http://127.0.0.1:9797 in the PS5 browser.']
 ];
 
 function renderOpenChips(mode) {
@@ -1201,6 +1273,13 @@ function toggleSetting(key) {
   });
 }
 
+function setQuietStart(on) {
+  req('POST', '/api/settings?quiet_start=' + (on ? 1 : 0), function (j) {
+    if (!j.ok) { notice('err', esc(j.error)); return; }
+    loadStatus(function () {});
+  });
+}
+
 /* Show everything I hid: press twice, then a small pop-up. */
 function unhideAll(btn) {
   confirmTwice(btn, 'Press again to show everything', function () {
@@ -1221,12 +1300,22 @@ function advMsg(html, ok) {
   el.className = 'fm-msg' + (html ? ' show' : '') + (ok ? ' ok' : '');
 }
 
+function holdRefresh(btn) {
+  busy(btn, true);
+  req('POST', '/api/reload_shell', function (j) {
+    busy(btn, false);
+    if (!j.ok) { toast(j.error, 5000, 'err'); return; }
+    toast('The home screen is restarting…', 4000);
+    loadStatus();
+  });
+}
+
 function reloadShell(btn, keep) {
   busy(btn, true);
   req('POST', '/api/reload_shell' + (keep ? '?keep=1' : ''), function (j) {
     busy(btn, false);
     if (!j.ok) toast(j.error, 5000, 'err');
-    else toast('The home screen is restarting…', 4000);
+    else { toast('The home screen is restarting…', 4000); loadStatus(); }
   });
 }
 /* a question with two buttons (a pop-up that fades away can't carry them) */
@@ -1433,7 +1522,7 @@ function impDone(res) {
   if (res.settings) h += ', the settings restored';
   h += '. ';
   if (res.problems) h += '<br>' + plural(res.problems, 'problem', 'problems') + ': ' + esc(res.notes) + '<br>';
-  h += 'The home screen is refreshing to show the result…';
+  h += RT(1);
   if (res.problems) impMsg(h, true); /* problems stay readable under the Import controls */
   else toast(h.replace(/<br>/g, ' '), 8000);
   loadFolders(function () { loadList(); });
@@ -1709,15 +1798,15 @@ function bgPoll(job, btn, undo) {
     var x = r.result;
     if (undo) {
       setMsg('bgMsg', '');
-      toast('Original backgrounds put back on ' + x.changed + ' tile' + (x.changed === 1 ? '' : 's') + '. The home screen is refreshing…', 8000);
+      toast('Original backgrounds put back on ' + x.changed + ' tile' + (x.changed === 1 ? '' : 's') + '. ' + RT(), 8000);
       loadList();
       return;
     }
     if (x.stopped) setMsg('bgMsg', 'Stopped after ' + x.applied + ' tiles: ' + esc(x.error) + ' Use the original for all takes them away again.', false);
-    else if (x.failed) setMsg('bgMsg', 'Applied to ' + x.applied + ' tiles. ' + x.failed + ' failed: ' + esc(x.error) + ' The home screen is refreshing…', true);
+    else if (x.failed) setMsg('bgMsg', 'Applied to ' + x.applied + ' tiles. ' + x.failed + ' failed: ' + esc(x.error) + ' ' + RT(), true);
     else {
       setMsg('bgMsg', '');
-      toast('Background applied to ' + x.applied + ' tile' + (x.applied === 1 ? '' : 's') + (x.folders || x.system ? ' (' + (x.folders ? x.folders + ' folder' + (x.folders === 1 ? '' : 's') : '') + (x.folders && x.system ? ', ' : '') + (x.system ? x.system + ' system tile' + (x.system === 1 ? '' : 's') : '') + ')' : '') + '. The home screen is refreshing…', 8000);
+      toast('Background applied to ' + x.applied + ' tile' + (x.applied === 1 ? '' : 's') + (x.folders || x.system ? ' (' + (x.folders ? x.folders + ' folder' + (x.folders === 1 ? '' : 's') : '') + (x.folders && x.system ? ', ' : '') + (x.system ? x.system + ' system tile' + (x.system === 1 ? '' : 's') : '') + ')' : '') + '. ' + RT(), 8000);
     }
     loadList();
   });
@@ -1957,7 +2046,7 @@ function nmUndoOne(id, btn) {
   post('/api/bulk/rename_undo', JSON.stringify({ ids: [id] }), function (j) {
     busy(btn, false);
     if (!j.ok) { toast(j.error, 5000); return; }
-    toast('The original name is back. The home screen is refreshing…', 8000);
+    toast('The original name is back. ' + RT(), 8000);
     nmSel = {};
     loadList();
   });
@@ -1980,10 +2069,10 @@ function nmApply(btn) {
     if (j.failed_count) {
       var f = [], k;
       for (k = 0; k < j.failed.length && k < 5; k++) f.push(esc(j.failed[k].id) + ': ' + esc(j.failed[k].error));
-      setMsg('nmMsg', j.changed + ' renamed, ' + j.failed_count + ' failed: ' + f.join('; ') + '. The home screen is refreshing…', true);
+      setMsg('nmMsg', j.changed + ' renamed, ' + j.failed_count + ' failed: ' + f.join('; ') + '. ' + RT(), true);
     } else {
       setMsg('nmMsg', '');
-      toast(j.changed + ' name' + (j.changed === 1 ? '' : 's') + ' saved. The home screen is refreshing…', 8000);
+      toast(j.changed + ' name' + (j.changed === 1 ? '' : 's') + ' saved. ' + RT(), 8000);
     }
     nmSel = {};
     loadList();
@@ -1997,7 +2086,7 @@ function nmUndo(btn) {
     post('/api/bulk/rename_undo', JSON.stringify({ all: true, hand: box }), function (j) {
       busy(btn, false);
       if (!j.ok) { toast(j.error, 5000); return; }
-      toast(j.changed ? 'Original names put back on ' + j.changed + ' game' + (j.changed === 1 ? '' : 's') + '. The home screen is refreshing…' : 'No names to take away.', 8000);
+      toast(j.changed ? 'Original names put back on ' + j.changed + ' game' + (j.changed === 1 ? '' : 's') + '. ' + RT() : 'No names to take away.', 8000);
       nmSel = {};
       loadList();
     });
@@ -2089,7 +2178,7 @@ function undoAllPoll(job, btn) {
     if (x.names) parts.push(x.names + ' name' + (x.names === 1 ? '' : 's') + ' restored');
     advMsg((parts.length ? 'Done: ' + parts.join(', ') + '.' : 'Nothing was changed.') +
       (x.failed ? ' ' + x.failed + ' step' + (x.failed === 1 ? '' : 's') + ' failed; see the log.' : '') +
-      ' The home screen is refreshing…', !x.failed);
+      ' ' + RT(), !x.failed);
     loadStatus(function () { loadList(); });
   });
 }
@@ -2227,7 +2316,8 @@ var folders = [], fm = null, fmFilter = 'all', fmPendingFile = null, fmPendingUs
 var IS_PS5 = /PlayStation/i.test(navigator.userAgent);
 document.getElementById('impFileRow').style.display = IS_PS5 ? 'none' : ''; /* the PS5 browser can't open files */
 document.getElementById('bgFileRow').style.display = IS_PS5 ? 'none' : '';
-['muFile', 'avFile', 'alFile'].forEach(function (i) { document.getElementById(i).parentNode.style.display = IS_PS5 ? 'none' : ''; }); /* same for the music and picture pickers */
+document.getElementById('ftDownload').style.display = IS_PS5 ? 'none' : ''; /* the PS5 browser can't download a file */
+['muFile', 'avFile', 'alFile', 'ftFile'].forEach(function (i) { document.getElementById(i).parentNode.style.display = IS_PS5 ? 'none' : ''; }); /* same for the music and picture pickers */
 /* the file pickers: the browser's own "Choose File" button is replaced by one of ours, the same look as the USB button next to it */
 Array.prototype.forEach.call(document.querySelectorAll('input[type=file]'), function (inp) {
   var b = document.createElement('button');
@@ -2262,13 +2352,13 @@ function renderFolders() {
 
 /* shown above the buttons of the folder editor: saving can take long on newer firmware */
 var ATTN_NEW = '<b>!ATTENTION!</b> Creating a folder can take up to 90 seconds depending on your firmware. ' +
-  'Please do not open any apps or games during the folder creation process. ' +
-  'There will be tile movement on the homescreen until the process is finished. ' +
-  'Once the folder is created the homescreen will automatically refresh to show the results.';
-var ATTN_EDIT = '<b>!ATTENTION!</b> Depending on the changes you have made to this folder it can take between 1 and 90 seconds to take effect. ' +
+  'Please do not open any apps or games during the process. ' +
+  'There will be tile movement on the home screen until the process is finished. ' +
+  'Once the folder is created it will appear in the chosen tab.';
+var ATTN_EDIT = '<b>!ATTENTION!</b> Editing a folder takes about 5 to 10 seconds. ' +
   'Please do not open any apps or games during this process. ' +
-  'Once the folder is edited successfully the homescreen will automatically refresh to show the results. ' +
-  'Deletion of a folder is instant and will not restart the homescreen.';
+  'Once it has finished you will get a short pop-up message. ' +
+  'Deletion of a folder follows the same pattern.';
 
 function editFolder(id) {
   var f = null;
@@ -2775,7 +2865,7 @@ function useCollage(btn) {
     busy(btn, false);
     if (!j.ok) { fmMsg(esc(j.error)); return; }
     fm.custom = false;
-    fmMsg('Picture reset. The home screen is refreshing to show the result…', true);
+    fmMsg('Picture reset. ' + RT(1), true);
     loadFolders(function () { if (fm) renderFm(); });
   });
 }
@@ -2851,7 +2941,9 @@ function saveFolder(btn) {
       } else if (nothing) {
         notice('info', 'Nothing was changed.');
       } else {
-        notice('info', what + 'The home screen is refreshing to show the result…');
+        if (creating) notice('info', 'Your folder has been successfully created.\nPlease check the PS5 home screen to see the result.' + (j.note ? ' ' + esc(j.note) : ''));
+        else if (state && state.settings && state.settings.hold_refresh) notice('info', what + RT(1));
+        else notice('info', 'Your folder has been successfully edited.\nPlease check the PS5 home screen to see the result.');
       }
     };
     var bgStep = function (extra) {
@@ -3087,8 +3179,8 @@ function saveTile(btn) {
   });
   else if (te.reset) steps.push(function (next) { req('POST', '/api/custom/icon?id=' + te.id + '&reset=1', next); });
   var bgNote = function () { teMsg('<span class="spin"></span>&nbsp; Making the background. This can take up to 10 seconds…', true); };
-  if (te.bgUsb) steps.push(function (next) { bgNote(); post('/api/custom/bg?id=' + te.id + '&usb=' + encodeURIComponent(te.bgUsb), null, next); });
-  else if (te.bgFile) steps.push(function (next) { bgNote(); post('/api/custom/bg?id=' + te.id, te.bgFile, next); });
+  if (te.bgUsb) steps.push(function (next) { bgNote(); post('/api/custom/bg?id=' + te.id + '&small=' + el('teBgSmall').value + '&usb=' + encodeURIComponent(te.bgUsb), null, next); });
+  else if (te.bgFile) steps.push(function (next) { bgNote(); post('/api/custom/bg?id=' + te.id + '&small=' + el('teBgSmall').value, te.bgFile, next); });
   else if (te.bgReset) steps.push(function (next) { post('/api/custom/bg?id=' + te.id + '&reset=1', null, next); });
   if (!steps.length) { closeTile(); return; }
   busy(btn, true);
@@ -3119,7 +3211,7 @@ function deleteFolder(btn) {
       if (!j.ok) { fmMsg(esc(j.error)); return; }
       closeFolder();
       loadFolders(function () { loadList(); });
-      notice('info', esc(j.note));
+      notice('info', 'Your folder has been successfully deleted.\nPlease check the PS5 home screen to see the result.');
     });
   });
 }
@@ -3170,17 +3262,34 @@ function rdName(t) { /* what the tile opens, as a name from the list */
   for (var k = 0; k < rdPresets.length; k++) if (rdPresets[k].url === t.url) return rdPresets[k].name;
   return null;
 }
+/* the games and apps a tile can be pointed at: everything installed except the system tiles (they have their own links in the list) */
+function rdInstalled() {
+  var out = [];
+  for (var i = 0; i < tiles.length; i++) if (tiles[i].kind !== 'system' && !/^HHFD/.test(tiles[i].id)) out.push(tiles[i]);
+  out.sort(function (a, b) { return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : a.name.toLowerCase() > b.name.toLowerCase() ? 1 : 0; });
+  return out;
+}
+function rdAppTile(t) { /* the installed game or app a tile's link opens, or null */
+  var m = /^psgm:play\?id=([A-Za-z0-9_]+)$/.exec(t.url || '');
+  if (!m || !t.custom) return null;
+  for (var k = 0; k < rdPresets.length; k++) if (rdPresets[k].url === t.url) return null;
+  for (var i = 0; i < tiles.length; i++) if (tiles[i].id === m[1]) return tiles[i];
+  return null;
+}
 function rdDraw() {
-  var h = '';
+  var h = '', inst = rdInstalled();
   rdTiles.forEach(function (t, i) {
     h += '<div class="row"><div class="txt"><b>' + esc(t.name) + '</b><div class="hint">';
     if (!t.available) h += 'This console has no launch link for this tile, so it can\'t be changed.</div></div></div>';
     else {
-      var nm = rdName(t);
-      h += (nm === 'normal' ? 'Opens as <b>' + esc(t.name) + '</b>.' : nm ? 'Opens as <b>' + esc(nm) + '</b>.' : 'Opens the website <b>' + esc(t.url) + '</b>.') + '</div>';
+      var at = rdAppTile(t), nm = at ? at.name : rdName(t);
+      h += (at ? 'Opens <b>' + esc(at.name) + '</b>.' : nm === 'normal' ? 'Opens as <b>' + esc(t.name) + '</b>.' : nm ? 'Opens as <b>' + esc(nm) + '</b>.' : 'Opens the website <b>' + esc(t.url) + '</b>.') + '</div>';
       h += '<select id="rdSel' + i + '" onchange="rdPick(' + i + ')"><option value="">Choose a link…</option>';
-      rdPresets.forEach(function (p, k) { h += '<option value="' + k + '"' + (nm === p.name ? ' selected' : '') + '>' + esc(p.name) + '</option>'; });
+      rdPresets.forEach(function (p, k) { h += '<option value="' + k + '"' + (!at && nm === p.name ? ' selected' : '') + '>' + esc(p.name) + '</option>'; });
+      h += '<option value="app"' + (at ? ' selected' : '') + '>Open any App or Game Installed on Your Console</option>';
       h += '<option value="web"' + (nm === null ? ' selected' : '') + '>Open Website</option></select> ' +
+        '<select id="rdApp' + i + '" style="max-width:100%;' + (at ? '' : 'display:none') + '"><option value="">Choose an app or game…</option>' +
+        inst.map(function (g) { return '<option value="' + esc(g.id) + '"' + (at && at.id === g.id ? ' selected' : '') + '>' + esc(g.name) + '</option>'; }).join('') + '</select> ' +
         '<input type="text" id="rdUrl' + i + '" placeholder="https://example.com" style="width:100%;max-width:420px;' + (nm === null ? '' : 'display:none') + '" value="' + esc(nm === null ? t.url : '') + '">' +
         '<div class="actions"><button onclick="rdSet(' + i + ',this)">Use this link</button>' +
         (t.custom ? '<button class="ghost" onclick="rdUndo(' + i + ',this)">Use the original</button>' : '') + '</div></div></div>';
@@ -3192,6 +3301,7 @@ function rdPick(i) { /* the address box is only there for "Open Website" */
   var v = el('rdSel' + i).value, box = el('rdUrl' + i);
   box.style.display = v === 'web' ? '' : 'none';
   if (v !== 'web') box.value = '';
+  el('rdApp' + i).style.display = v === 'app' ? '' : 'none';
 }
 function rdDone(j, ok, btn) {
   if (btn) btn.disabled = false;
@@ -3202,8 +3312,9 @@ function rdDone(j, ok, btn) {
 function rdSet(i, btn) {
   var v = el('rdSel' + i).value, url = '';
   if (v === 'web') url = el('rdUrl' + i).value.trim();
+  else if (v === 'app') { var gid = el('rdApp' + i).value; if (gid) url = 'psgm:play?id=' + gid; }
   else if (v !== '') url = rdPresets[+v].url;
-  if (!url) { toast(v === 'web' ? 'Type the web address first.' : 'Choose a link first.', 4000, 'err'); return; }
+  if (!url) { toast(v === 'web' ? 'Type the web address first.' : v === 'app' ? 'Choose the app or game first.' : 'Choose a link first.', 4000, 'err'); return; }
   btn.disabled = true;
   req('POST', '/api/redirect/set?id=' + encodeURIComponent(rdTiles[i].id) + '&url=' + encodeURIComponent(url),
     function (j) { rdDone(j, 'Saved. The home screen refreshes now.', btn); });
@@ -3270,21 +3381,22 @@ function AvUI(p, multi) {
       if (!r) return;
       I.file = r === 'asis' ? f : r; I.usb = null;
       I.drawChosen();
+      if (multi && I.sel) { E('Msg').textContent = 'Adding to the list…'; I.add(null); } /* a cropped picture goes straight into the list */
     });
   };
   I.drawPool = function (cur) {
     var box = E('Pool');
     if (!cur) { box.innerHTML = ''; return; }
-    var h = '<div class="hint">Pictures in the list for this user' + (cur.pool.length ? ' (' + cur.pool.length + '). Tap one to use it now; &times; takes it out:' : ': none yet.') + '</div><div class="avpool">', t = Date.now();
+    var h = '<div class="hint">Pictures in the list for this user' + (cur.pool.length ? ' (' + cur.pool.length + '). &times; takes one out:' : ': none yet.') + '</div><div class="avpool">', t = Date.now();
     for (var i = 0; i < cur.pool.length; i++) {
       var n = cur.pool[i];
-      h += '<span class="avp"><img alt="" src="/api/avatar/pool_pic?id=' + encodeURIComponent(cur.id) + '&n=' + n + '&t=' + t + '" onclick="' + me + '.poolUse(' + n + ')">' +
+      h += '<span class="avp"><img alt="" src="/api/avatar/pool_pic?id=' + encodeURIComponent(cur.id) + '&n=' + n + '&t=' + t + '">' +
         '<button class="ghost avx" onclick="' + me + '.poolRemove(' + n + ')" title="Take out of the list">&times;</button></span>';
     }
     h += '</div>';
     if (cur.pool.length) {
       if (cur.auto && cur.pool.length >= 2) h += '<div class="hint"><b>This list is in use.</b> A random picture of it is used when Home Screen Manager starts and when a game starts. The console shows the new one when the home screen comes back (the PlayStation button in the game, or closing it).</div>' +
-        '<div class="actions"><button class="ghost" onclick="' + me + '.setAuto(0,this)">Stop using this playlist</button></div>';
+        '<div class="actions"><button class="ghost" onclick="' + me + '.undo(this)">Stop using this list and use the original picture</button></div>';
       else h += '<div class="actions"><button onclick="' + me + '.setAuto(1,this)"' + (cur.pool.length < 2 ? ' disabled' : '') + '>Use this playlist</button></div>' +
         (cur.pool.length < 2 ? '<div class="hint">Add at least two pictures to use the list.</div>' : '');
     }
@@ -3300,20 +3412,10 @@ function AvUI(p, multi) {
     busy(btn, true);
     E('Msg').textContent = '';
     post('/api/avatar/pool_add?id=' + encodeURIComponent(I.sel) + (I.usb && !I.file ? '&usb=' + encodeURIComponent(I.usb) : ''), I.file, function (j) {
-      if (!j.ok) { fail(j, btn); return; }
+      if (!j.ok) { fail(j, btn); I.drawChosen(); return; }
       busy(btn, false);
       I.file = null; I.usb = null;
       E('Msg').textContent = 'Added to the list.';
-      I.load();
-    });
-  };
-  I.poolUse = function (n) {
-    if (!I.sel) return;
-    E('Msg').textContent = '';
-    post('/api/avatar/pool_use?id=' + encodeURIComponent(I.sel) + '&n=' + n, null, function (j) {
-      if (!j.ok) { fail(j); return; }
-      E('Msg').textContent = 'Saved. The home screen refreshes now.';
-      toast('Your profile picture is in place. The home screen is refreshing…', 8000);
       I.load();
     });
   };
@@ -3343,7 +3445,7 @@ function AvUI(p, multi) {
       busy(btn, false);
       I.file = null; I.usb = null;
       E('Msg').textContent = 'Saved. The home screen refreshes now.';
-      toast('Your profile picture is in place. The home screen is refreshing…', 8000);
+      toast('Your profile picture is in place. ' + RT(), 8000);
       I.load();
     });
   };
@@ -3363,6 +3465,121 @@ AVI.av = AvUI('av', false);
 AVI.al = AvUI('al', true);
 /* ----- home screen music ----- */
 var muSrc = null, muInfo = null, muT0 = 0, muRunning = false;
+/* ----- the system font ----- */
+var ftInfo = null, ftSel = '', ftFaces = {};
+function ftLoad() {
+  req('GET', '/api/fonts', function (j) { if (j.ok) { ftInfo = j; ftDraw(); } });
+}
+function ftFace(id) { /* the preview: the font is loaded from the console (only once per font) */
+  if (ftFaces[id]) return ftFaces[id];
+  var fam = 'hsmfont' + Object.keys(ftFaces).length;
+  try {
+    var st = document.createElement('style');
+    st.textContent = '@font-face{font-family:"' + fam + '";src:url("/api/fonts/file?id=' + encodeURIComponent(id) + '")}';
+    document.head.appendChild(st);
+  } catch (e) {}
+  ftFaces[id] = fam;
+  return fam;
+}
+function ftName(id) {
+  var all = (ftInfo.builtin || []).concat(ftInfo.console || [], ftInfo.custom || []);
+  for (var i = 0; i < all.length; i++) if (all[i].id === id) return all[i].name;
+  return id;
+}
+function ftDraw() {
+  var f = ftInfo, h = '', i;
+  if (!f) return;
+  el('ftBody').style.display = f.available ? '' : 'none';
+  el('ftState').innerHTML = !f.available ? 'This console has no system font folder, so there is nothing to change here.'
+    : f.current ? '<b>The system font is now:</b> ' + esc(ftName(f.current)) : 'The console\'s own font is in use.';
+  if (f.available && f.auto_restored) el('ftState').innerHTML += '<div class="hint" style="color:var(--bad,#e55)"><b>' + esc(f.auto_restored) + '</b></div>';
+  el('ftReset').style.display = f.current ? '' : 'none';
+  var rows = function (list, own) {
+    var o = '';
+    for (var k = 0; k < list.length; k++) {
+      var x = list[k], sel = ftSel ? x.id === ftSel : x.id === f.current; /* the font in use is highlighted until another one is picked */
+      var inuse = x.id === f.current ? ' <span class="hint" style="margin-left:10px;font-size:14px;white-space:nowrap"><b>Currently in use</b></span>' : '';
+      o += '<div class="row" style="align-items:center"><button class="pickc' + (sel ? ' sel' : '') + '" style="flex:1;text-align:left" onclick="ftChoose(\'' + esc(x.id).replace(/'/g, '') + '\')">' +
+        '<span class="chk">&#10003;</span> <span style="font-family:\'' + ftFace(x.id) + '\',sans-serif;font-size:22px">' + esc(x.name) + ' &mdash; PlayStation 5 Home Screen Manager</span>' + inuse +
+        '</button>' +
+        (own ? '<button class="ghost small" onclick="ftRemove(\'' + esc(x.name).replace(/'/g, '') + '\',this)">&times;</button>' : '') + '</div>';
+    }
+    return o;
+  };
+  var pick = (f.builtin || []).concat(f.console || []).sort(function (a, b) { return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : a.name.toLowerCase() > b.name.toLowerCase() ? 1 : 0; }); /* A to Z */
+  h += '<div class="hint"><b>Fonts to choose from:</b></div>' + rows(pick, false);
+  el('ftCustom').innerHTML = (f.custom || []).length ? '<div class="hint">(&times; removes one from the list, it does not change the system font)</div>' + rows(f.custom, true) : '';
+  el('ftList').innerHTML = h;
+  el('ftGo').disabled = !ftSel;
+}
+function ftChoose(id) { ftSel = id; setMsg('ftMsg', ''); ftDraw(); }
+function ftDone(j, ok, btn) {
+  busy(btn, false);
+  if (!j.ok) { setMsg('ftMsg', esc(j.error || 'That did not work.')); toast(j.error || 'That did not work.', 7000, 'err'); ftLoad(); return; }
+  setMsg('ftMsg', ok, true);
+  toast(ok, 6000);
+  ftLoad();
+}
+function ftUse(btn) {
+  if (!ftSel) return;
+  busy(btn, true);
+  setMsg('ftMsg', '<span class="spin"></span>&nbsp; Changing the font. Please wait…');
+  post('/api/fonts/apply?id=' + encodeURIComponent(ftSel), null, function (j) { ftDone(j, 'Done. The home screen refreshes now to show the new font.', btn); });
+}
+function ftOriginal(btn) {
+  busy(btn, true);
+  setMsg('ftMsg', '<span class="spin"></span>&nbsp; Putting the console\'s own fonts back. Please wait…');
+  post('/api/fonts/restore', null, function (j) { ftSel = ''; ftDone(j, 'Done. The console\'s own fonts are back. The home screen refreshes now.', btn); });
+}
+function ftAdd(url, name, btn) {
+  setMsg('ftMsg', '<span class="spin"></span>&nbsp; Checking the font…');
+  post(url, name.file || null, function (j) {
+    if (btn) busy(btn, false);
+    if (!j.ok) { setMsg('ftMsg', esc(j.error || 'That did not work.')); toast(j.error || 'That did not work.', 7000, 'err'); return; }
+    setMsg('ftMsg', 'Added to your fonts. Choose it in the list, then press Use this font.', true);
+    ftSel = 'custom:' + name.name;
+    ftLoad();
+  });
+}
+function ftPickFile() {
+  var f = el('ftFile').files[0];
+  if (!f) return;
+  if (f.size > 6 * 1048576) { setMsg('ftMsg', 'That file is bigger than 6 MB.'); el('ftFile').value = ''; return; }
+  ftAdd('/api/fonts/add?name=' + encodeURIComponent(f.name), { file: f, name: f.name }, null);
+  el('ftFile').value = '';
+}
+var ftUsbFonts = [];
+function ftUsbLoad(btn) {
+  busy(btn, true);
+  el('ftUsbHint').innerHTML = '<span class="spin"></span>&nbsp; Looking for fonts on USB drives…';
+  req('GET', '/api/fonts/usb', function (j) {
+    busy(btn, false);
+    if (!j.ok) { el('ftUsbHint').textContent = ''; toast(j.error, 5000); return; }
+    var fonts = j.fonts, h = '', i;
+    ftUsbFonts = fonts;
+    el('ftUsbHint').textContent = fonts.length ? fonts.length + ' font' + (fonts.length === 1 ? '' : 's') + ' found. Pick one to add it to your fonts:'
+      : 'No fonts found. Copy .ttf or .otf files (up to 6 MB each) to a USB drive (any folder), plug it in and try again.';
+    for (i = 0; i < fonts.length; i++)
+      h += '<button class="ghost small" style="display:block;margin:4px 0;text-align:left" onclick="ftUsbPick(' + i + ',this)">' + esc(fonts[i].name) +
+        ' <span class="hint" style="display:inline">' + Math.round(fonts[i].size / 1024) + ' KB' + (fonts[i].folder ? ' &middot; ' + esc(shortFolder(fonts[i].folder)) : '') + '</span></button>';
+    el('ftUsbList').innerHTML = h;
+  });
+}
+function ftUsbPick(i, btn) {
+  var s = ftUsbFonts[i];
+  busy(btn, true);
+  ftAdd('/api/fonts/add?usb=' + encodeURIComponent(s.path) + '&name=' + encodeURIComponent(s.name), { name: s.name }, btn);
+}
+function ftRemove(name, btn) {
+  busy(btn, true);
+  post('/api/fonts/remove?name=' + encodeURIComponent(name), null, function (j) {
+    busy(btn, false);
+    if (!j.ok) { toast(j.error || 'That did not work.', 6000, 'err'); return; }
+    if (ftSel === 'custom:' + name) ftSel = '';
+    ftLoad();
+  });
+}
+
 function muLoad() {
   req('GET', '/api/music', function (j) { if (j.ok) { muInfo = j.music; muDraw(); } });
 }
@@ -3461,7 +3678,7 @@ function muPoll(job) {
     if (!x.ok) { setMsg('muMsg', esc(x.error), !!x.cancelled); return; }
     muInfo = x.music; muDraw();
     setMsg('muMsg', '');
-    toast('Your music is in place. The home screen is refreshing\u2026', 8000);
+    toast('Your music is in place. ' + RT(), 8000);
   });
 }
 function muUndo(btn) {
@@ -3472,7 +3689,7 @@ function muUndo(btn) {
       if (!j.ok) { setMsg('muMsg', esc(j.error)); return; }
       muInfo = j.music; muDraw();
       setMsg('muMsg', j.note ? esc(j.note) : '', !j.note);
-      toast(j.note ? j.note : 'The original music is back. The home screen is refreshing\u2026', 8000);
+      toast(j.note ? j.note : 'The original music is back. ' + RT(), 8000);
     });
   });
 }

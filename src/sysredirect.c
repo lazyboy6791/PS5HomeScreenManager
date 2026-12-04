@@ -234,6 +234,27 @@ static int write_all(hh_t *h, const char *tid, const char *ppr, const char *js, 
   return 0;
 }
 
+/* A folder tile's link must point at the port Home Screen Manager listens on now. Where the tile holds one of our
+ * own links (http://127.0.0.1:<port>/...) and it is not the wanted one, it is replaced; anything else it holds stays.
+ * Returns 1 when something was changed, 0 when nothing was needed, -1 when the database wasn't usable. */
+int sysredirect_relink(hh_t *h, const char *tid, const char *url) {
+  static const char own[] = "http://127.0.0.1:";
+  char ppr[URL_MAX + 4], js[URL_MAX + 4], info[URL_MAX + 4], err[200];
+  int has_ppr = 0, has_js = 0, has_info = 0;
+  if (read_app(h, tid, ppr, sizeof(ppr), js, sizeof(js), &has_ppr, &has_js) != 0) return -1;
+  read_info(tid, info, sizeof(info), &has_info);
+  int fix_ppr = has_ppr && !strncmp(ppr, own, sizeof(own) - 1) && strcmp(ppr, url);
+  int fix_js = has_js && !strncmp(js, own, sizeof(own) - 1) && strcmp(js, url);
+  int fix_info = has_info && !strncmp(info, own, sizeof(own) - 1) && strcmp(info, url);
+  if (!fix_ppr && !fix_js && !fix_info) return 0;
+  if (write_all(h, tid, has_ppr ? (fix_ppr ? url : ppr) : NULL, has_js ? (fix_js ? url : js) : NULL,
+                has_info ? (fix_info ? url : info) : NULL, err, sizeof(err)) != 0) {
+    hh_log("folder %s: the link couldn't be moved to the new port: %s", tid, err);
+    return -1;
+  }
+  return 1;
+}
+
 /* ---- the calls ---- */
 static int url_ok(const char *u) {
   size_t n = strlen(u);
@@ -260,6 +281,18 @@ int sysredirect_set(hh_t *h, const char *tid, const char *url, char *err, size_t
   }
   char ppr[URL_MAX + 4], js[URL_MAX + 4], info[URL_MAX + 4];
   int hp, hj, hi;
+  char own[URL_MAX + 4];
+  if (!strncmp(url, "psgm:play?id=", 13) && strlen(url) < 40 && strchr(url + 13, '&') == NULL) {
+    /* an app that only opens a web page (its tile's own link is a web address) can't be started with psgm:play,
+     * it would start and do nothing: the tile opens that web address instead */
+    char oj[8];
+    int h1, h2;
+    own[0] = '\0';
+    if (read_app(h, url + 13, own, sizeof(own), oj, sizeof(oj), &h1, &h2) == 0 && h1 && (!strncmp(own, "http://", 7) || !strncmp(own, "https://", 8)) && url_ok(own)) {
+      hh_log("redirect %s: %s is an app that only opens a web page, its own link %s is used instead", tid, url + 13, own);
+      url = own;
+    }
+  }
   if (read_app(h, tid, ppr, sizeof(ppr), js, sizeof(js), &hp, &hj) != 0) {
     snprintf(err, errsz, "This console's database has no launch link for that tile, so it can't be changed.");
     return -1;

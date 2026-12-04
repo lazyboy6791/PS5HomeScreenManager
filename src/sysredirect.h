@@ -23,5 +23,7 @@ int  sysredirect_set(hh_t *h, const char *tid, const char *url, char *err, size_
 int  sysredirect_reset(hh_t *h, const char *tid, char *err, size_t errsz);
 /* At start-up: puts our link back on a tile the console has changed. Returns how many were put back. */
 int  sysredirect_reapply(hh_t *h);
+/* Moves a folder tile's own link (http://127.0.0.1:<port>/...) to url. 1 changed, 0 nothing to do, -1 failed. */
+int  sysredirect_relink(hh_t *h, const char *tid, const char *url);
 /* [{"name":..,"url":..}, ...] the links offered in the menu list */
 void sysredirect_presets_json(strbuf_t *sb);

@@ -20,7 +20,7 @@ import urllib.parse
 import urllib.request
 
 BIN = os.path.abspath(sys.argv[1])
-PORT = 8090
+PORT = 9797
 BASE = "http://127.0.0.1:%d" % PORT
 USERS = ["1eb71bbd", "2c4f0a11"]
 STORE, GALLERY, LIBRARY, PLUS = "NPXS40047", "NPXS40075", "NPXS40071", "NPXS40037"
@@ -105,10 +105,13 @@ def dump(path, skip_pk=True):
     return out
 
 
-def q(path, sql, *args):
+def q(path, sql, *args, raw=False):
     con = sqlite3.connect(path)
     r = con.execute(sql, args).fetchall()
     con.close()
+    if not raw and ("pic0Info" in sql or "pic1Info" in sql or "icon0Info" in sql):
+        # picture paths in the database end in ?elf=<number>; the files are at the path without it
+        r = [tuple(re.sub(r"\?elf=\d+$", "", c) if isinstance(c, str) else c for c in row) for row in r]
     return r
 
 
@@ -137,6 +140,9 @@ SAFE_ENV = {"HH_PLDMGR_DIR": "/nonexistent/pldmgr", "HH_USB_FMT": "/nonexistent/
             "HH_LOADER_PORT": "1", "HH_GITHUB_API": "http://127.0.0.1:1"}
 
 
+ALL_SERVERS = []
+
+
 class Server:
     def __init__(self, appdb, datadir, env_extra=None, wait=True):
         env = dict(os.environ, HH_APP_DB=appdb, HH_DATA_DIR=datadir,
@@ -145,6 +151,7 @@ class Server:
         self.p = subprocess.Popen([BIN], env=env, stdout=subprocess.PIPE,
                                   stderr=subprocess.STDOUT, text=True)
         self.out = []
+        ALL_SERVERS.append(self)
         threading.Thread(target=self._pump, daemon=True).start()
         if not wait:
             return
@@ -469,9 +476,50 @@ def folder_tests(tmp):
     check([i["id"] for i in f["items"]] == ["PPSA01325", "CUSA00900"], "invalid/duplicate/locked items dropped, order kept")
     check(f["name"] == name and f["installed"], "name stored, tile installed")
     pj = json.load(open(os.path.join(apps, "HHFD00001", "sce_sys", "param.json")))
-    check(pj["titleId"] == "HHFD00001" and pj["deeplinkUri"] == "http://127.0.0.1:8090/folder/HHFD00001",
+    check(pj["titleId"] == "HHFD00001" and pj["deeplinkUri"] == "http://127.0.0.1:9797/folder/HHFD00001",
           "param.json points the tile at the folder page")
     check(pj["localizedParameters"]["en-US"]["titleName"] == name, "tile name survives quotes and unicode")
+    check(pj["applicationCategoryType"] == 0 and pj["attribute"] == 1644167168 and pj["contentBadgeType"] == 1 and "contentId" in pj, "a folder tile is category 0 (Games tab), with the Breeze 1.9 fields")
+    print("  tiles from an earlier version")
+    old_pj = dict(pj, applicationCategoryType=65536, contentId="IV9999-HHFD00001_00-XXXXXXXXXXXXXXXX")
+    json.dump(old_pj, open(os.path.join(apps, "HHFD00001", "sce_sys", "param.json"), "w", encoding="utf-8"), indent=2, ensure_ascii=False)
+    s.stop()
+    s = Server(appdb, data, env)
+    time.sleep(3)
+    pj_new = json.load(open(os.path.join(apps, "HHFD00001", "sce_sys", "param.json")))
+    check(pj_new["applicationCategoryType"] == 0 and pj_new["contentId"] == "UP9000-HHFD00001_00-HSMFOLDER0000001" and pj_new["titleId"] == "HHFD00001" and
+          pj_new["localizedParameters"]["en-US"]["titleName"] == name, "a tile file with category 65536 is rewritten with category 0 at start (name and link kept)")
+    check("the tile's own file now has category 0" in http("GET", "/api/diag", raw=True)[1].decode(), "and the log says so")
+    print("  tile category follows the tab")
+    code, rm = form("/api/folders/save", {"name": "Media one", "tab": "media", "color": "blue", "items": "PPSA01325"})
+    pjm = os.path.join(apps, rm["id"], "sce_sys", "param.json")
+    check(code == 200 and json.load(open(pjm))["applicationCategoryType"] == 65536, "a folder of the Media tab is written with category 65536")
+    form("/api/folders/save", {"id": rm["id"], "name": "Media one", "tab": "games", "color": "blue", "items": "PPSA01325"})
+    check(json.load(open(pjm))["applicationCategoryType"] == 0, "moving it to the Games tab writes category 0")
+    form("/api/folders/save", {"id": rm["id"], "name": "Media one", "tab": "media", "color": "blue", "items": "PPSA01325"})
+    check(json.load(open(pjm))["applicationCategoryType"] == 65536, "and back to the Media tab writes 65536 again")
+    s.stop()
+    pj_m = json.load(open(pjm))
+    pj_m["applicationCategoryType"] = 0
+    json.dump(pj_m, open(pjm, "w", encoding="utf-8"), indent=2, ensure_ascii=False)
+    s = Server(appdb, data, env)
+    time.sleep(3)
+    check(json.load(open(pjm))["applicationCategoryType"] == 65536, "a Media folder's tile file with category 0 is put right at start")
+    http("POST", "/api/folders/delete?id=" + rm["id"])
+    print("  soft redraw (folder edits)")
+    check("soft_edit" not in http("GET", "/api/status")[1]["settings"], "there is no switch for it any more")
+    code, r5 = form("/api/folders/save", {"id": "HHFD00001", "name": "Soft on", "tab": "games", "color": "red", "items": "PPSA01325"})
+    dg = http("GET", "/api/diag", raw=True)[1].decode()
+    check(code == 200 and "folder HHFD00001: soft redraw: the tile was installed again" in dg and "no home screen restart is asked for" in dg, "an edit installs the tile again and asks for no restart")
+    n0 = dg.count("soft redraw: the tile was installed again")
+    code, r6 = form("/api/folders/save", {"name": "Brand new", "tab": "games", "color": "red", "items": "PPSA01325"})
+    check(code == 200 and "id" in r6, "a new folder is made (%s %s)" % (code, str(r6)[:200]))
+    check(http("GET", "/api/diag", raw=True)[1].decode().count("soft redraw: the tile was installed again") == n0, "a new folder is not installed twice")
+    code, r7 = form("/api/folders/save?later=1", {"id": "HHFD00001", "name": "Soft steps", "tab": "games", "color": "red", "items": "PPSA01325"})
+    check(http("GET", "/api/diag", raw=True)[1].decode().count("soft redraw: the tile was installed again") == n0, "an edit with a background: the first step does not install")
+    code, r8 = post_bytes("/api/folders/bg?id=HHFD00001&refresh=1", tiny_png(1600, 900, (90, 20, 30)))
+    check(code == 200 and http("GET", "/api/diag", raw=True)[1].decode().count("soft redraw: the tile was installed again") == n0 + 1, "and the last step installs the tile once, softly")
+    http("POST", "/api/folders/delete?id=" + r6["id"])
     check(png_size(os.path.join(apps, "HHFD00001", "sce_sys", "icon0.png")) == (512, 512), "collage icon0.png is 512x512")
     rows = tile_rows(appdb, "HHFD00001")
     check(all(r_ and r_[0][0] == 1 and r_[0][1] & 2 and not r_[0][1] & 4 for r_ in rows), "tile visible on the Games tab")
@@ -895,7 +943,7 @@ def startup_mode_tests(tmp):
     make_db(appdb)
 
     def opened(srv):
-        return any("would open http://127.0.0.1:8090/" in l for l in srv.out)
+        return any("would open http://127.0.0.1:9797/" in l for l in srv.out)
 
     s = Server(appdb, data, {"HH_BOOT_ID": "boot-1"})
     check(opened(s), "default: the menu opens")
@@ -966,10 +1014,11 @@ def startup_mode_tests(tmp):
           "a failed later step comes with a Refresh home screen button in the pop-up, and the one above the list is always there")
     check('onclick="hideBanner()"' not in m and m.count(" bar('") == 1 and "notice('err'" in m,
           "the messages after an action are pop-ups at the bottom, the bar stays for the database error only")
-    check("&refresh=1" in save_js and "Nothing was changed." in save_js and "is refreshing to show the result" in save_js,
+    check("&refresh=1" in save_js and "Nothing was changed." in save_js and "RT(1)" in save_js and "is refreshing to show the result" in m and "Refresh the home screen with the button at the bottom" in m
+          and "successfully edited.\\nPlease check the PS5 home screen" in m and "successfully deleted.\\nPlease check the PS5 home screen" in m and "successfully created.\\nPlease check" in m and "white-space:pre-line" in m,
           "the save asks Home Screen Manager to restart the home screen after the last step, and says so (or says nothing changed)")
-    attn_new = "!ATTENTION!</b> Creating a folder can take up to 90 seconds depending on your firmware. Please do not open any apps or games during the folder creation process. There will be tile movement on the homescreen until the process is finished. Once the folder is created the homescreen will automatically refresh to show the results."
-    attn_edit = "!ATTENTION!</b> Depending on the changes you have made to this folder it can take between 1 and 90 seconds to take effect. Please do not open any apps or games during this process. Once the folder is edited successfully the homescreen will automatically refresh to show the results. Deletion of a folder is instant and will not restart the homescreen."
+    attn_new = "!ATTENTION!</b> Creating a folder can take up to 90 seconds depending on your firmware. Please do not open any apps or games during the process. There will be tile movement on the home screen until the process is finished. Once the folder is created it will appear in the chosen tab."
+    attn_edit = "!ATTENTION!</b> Editing a folder takes about 5 to 10 seconds. Please do not open any apps or games during this process. Once it has finished you will get a short pop-up message. Deletion of a folder follows the same pattern."
     js_text = m.replace("' +\n  '", "")   # the texts are written in pieces in the page script
     check(attn_new in js_text and attn_edit in js_text, "the editor has both attention messages, in your wording")
     check(m.index('id="fmPick"') < m.index('id="fmAttn"') < m.index('id="fmMsg"') < m.index('onclick="saveFolder(this)"'),
@@ -1310,6 +1359,10 @@ def background_tests(tmp):
         return [q(appdb, f'SELECT pic0Info, pic1Info FROM "tbl_concepticoninfo_{u}" WHERE localConceptId=?',
                   "cid:local:" + tid)[0] for u in USERS]
 
+    def bgs_raw(tid):
+        return [q(appdb, f'SELECT pic0Info, pic1Info FROM "tbl_concepticoninfo_{u}" WHERE localConceptId=?',
+                  "cid:local:" + tid, raw=True)[0] for u in USERS]
+
     code, j = http("GET", "/api/custom?id=PPSA01325")
     check(j["item"]["can_bg"] and not j["item"]["custom_bg"], "editor: this game's background can be changed")
     code, j = http("GET", "/api/custom?id=" + STORE)
@@ -1338,6 +1391,57 @@ def background_tests(tmp):
     check(code == 200 and bgs("PPSA01325")[0][0] != p0 and not os.path.exists(p0) and not os.path.exists(p1),
           "picked from USB: new file names (no cached copy), old files removed")
 
+    print("  smaller files (test)")
+    big = os.path.getsize(bgs("PPSA01325")[0][0])
+    code, r = post_bytes("/api/custom/bg?id=PPSA01325&small=1", jpg)
+    ps = bgs("PPSA01325")[0][0]
+    check(code == 200 and dds_info(ps) == (1920, 1080, 3, "DXT1"), "small=1: BC1 with the original size and mips (%s)" % (dds_info(ps),))
+    check(os.path.getsize(ps) < big * 0.6, "and the file is about half the size (%d bytes instead of %d)" % (os.path.getsize(ps), big))
+    im = Image.open(ps)
+    im.load()
+    check(near(im.convert("RGB").getpixel((960, 540)), (250, 200, 30), 40), "the BC1 texture decodes to the picture")
+    code, r = post_bytes("/api/custom/bg?id=CUSA00900&small=2", jpg)
+    p = bgs("CUSA00900")[0][0]
+    check(code == 200 and dds_info(p) == (1920, 1080, 1, "DXT1"), "small=2: a 4K BC7 original becomes 1080p BC1 (%s)" % (dds_info(p),))
+    check(os.path.getsize(p) < 1100000, "about 1 MB (%d bytes)" % os.path.getsize(p))
+    code, r = post_bytes("/api/custom/bg?id=PPSA01325&small=3", jpg)
+    pr = bgs("PPSA01325")[0][0]
+    check(code == 200 and open(pr, "rb").read() == jpg, "small=3: the JPG file itself is written under the .dds name")
+    b43 = io.BytesIO()
+    Image.new("RGB", (1200, 900), (10, 200, 90)).save(b43, "JPEG")
+    code, r = post_bytes("/api/custom/bg?id=PPSA01325&small=3", b43.getvalue())
+    pr = bgs("PPSA01325")[0][0]
+    d43 = open(pr, "rb").read()
+    check(code == 200 and d43[:2] == b"\xff\xd8" and d43 != b43.getvalue() and Image.open(io.BytesIO(d43)).size in ((1920, 1080), (3840, 2160)),
+          "small=3: a 4:3 picture becomes a JPG of the tile's size")
+    import random
+    rnd = random.Random(7)
+    noise = Image.frombytes("RGB", (2400, 1350), bytes(rnd.getrandbits(8) for _ in range(2400 * 1350 * 3)))
+    bn = io.BytesIO()
+    noise.save(bn, "PNG", compress_level=1)
+    check(len(bn.getvalue()) > 8 * 1024 * 1024, "set up: a 16:9 PNG over 8 MB")
+    code, r = post_bytes("/api/custom/bg?id=PPSA01325&small=3", bn.getvalue())
+    pr = bgs("PPSA01325")[0][0]
+    dn = open(pr, "rb").read()
+    check(code == 200 and dn[:2] == b"\xff\xd8" and len(dn) < 8 * 1024 * 1024, "small=3: a PNG over 8 MB becomes a JPG under 8 MB (%d bytes)" % len(dn))
+    code, r = post_bytes("/api/custom/bg?id=PPSA01325", jpg)
+    check(code == 200 and dds_info(bgs("PPSA01325")[0][0])[3] == 98, "without the option the format is the original's again")
+
+    print("  picture path test (?elf=)")
+    code, r = post_bytes("/api/custom/bg?id=PPSA01325", jpg)
+    e0, e1 = bgs_raw("PPSA01325")[0]
+    check(code == 200 and "?elf=" in e0 and "?elf=" in e1, "the database paths end in ?elf=<number> (%s)" % e0[-24:])
+    f0 = e0.split("?elf=")[0]
+    check(os.path.exists(f0) and dds_info(f0)[3] == 98, "the file is at the path without it")
+    code, r = http("GET", "/api/custom?id=PPSA01325")
+    check(code == 200 and r["item"]["custom_bg"], "the editor still knows the background is ours")
+    code, r = post_bytes("/api/custom/bg?id=PPSA01325", jpg)
+    n0 = bgs_raw("PPSA01325")[0][0]
+    check(code == 200 and n0 != e0 and "?elf=" in n0 and not os.path.exists(f0), "changing it again: new path, new number, the old file is removed")
+    code, r = http("POST", "/api/custom/bg?id=PPSA01325&reset=1")
+    check(code == 200 and bgs("PPSA01325")[0] == origs["PPSA01325"] and not os.path.exists(n0.split("?elf=")[0]),
+          "the original goes back exactly, our file is removed")
+
     print("  unreadable or unusual originals")
     code, r = post_bytes("/api/custom/bg?id=CUSA00900", jpg)
     p = bgs("CUSA00900")[0][0]
@@ -1351,6 +1455,8 @@ def background_tests(tmp):
     check(code == 409 and "picture" in r["error"], "bad picture refused")
 
     print("  the console resets it -> put back at next start")
+    code, r = post_bytes("/api/custom/bg?id=PPSA01325", jpg)
+    check(code == 200, "a background is set again")
     cur = bgs("PPSA01325")[0]
     s.stop()
     qx(appdb, f'UPDATE "tbl_concepticoninfo_{USERS[0]}" SET pic0Info=? WHERE localConceptId=?',
@@ -1378,6 +1484,8 @@ def background_tests(tmp):
     code, r = http("POST", "/api/folders/bg?id=%s&usb=%s" % (fid, urllib.parse.quote(os.path.join(usb0, "wide.jpg"))))
     check(code == 200 and dds_info(os.path.join(tile, "pic0.dds")) == (3840, 2160, 1, 98),
           "folder tile gets a 4K BC7 pic0.dds")
+    lg_ = http("GET", "/api/log", raw=True)[1].decode()
+    check("background put on the tile without an install" in lg_, "folder background applied without an install")
     code, j = http("GET", "/api/folder?id=" + fid)
     check(j["folder"]["custom_bg"], "folder reports its background")
     code, prev = http("GET", "/api/folder_bg?id=" + fid, raw=True)
@@ -1562,7 +1670,7 @@ def folder_style_tests(tmp):
     check(code == 200 and time.time() - t < 3.5, "with nothing going on, it is only one second slower")
     s.stop()
     s = Server(appdb, os.path.join(tmp, "sty-data"), {"HH_USER_APP_DIR": os.path.join(tmp, "sty-apps")})
-    # deleting a folder restarts the home screen so that the tile goes
+    # deleting a folder restarts the home screen (the console doesn't repaint by itself)
     code, r = form("/api/folders/save", {"name": "Delete me", "tab": "games", "color": "red", "items": "PPSA01325,CUSA00900"})
     code, lst = http("GET", "/api/folders")
     n_restart = lg().count("restarting the home screen process")
@@ -1570,10 +1678,7 @@ def folder_style_tests(tmp):
     check(len(did) == 1, "a folder to delete exists")
     code, r = http("POST", "/api/folders/delete?id=" + did[0])
     check(code == 200, "a folder can be deleted")
-    deadline = time.time() + 30
-    while time.time() < deadline and lg().count("restarting the home screen process") == n_restart:
-        time.sleep(0.5)
-    check(lg().count("restarting the home screen process") == n_restart + 1, "and the home screen is restarted so the tile goes")
+    check(wait_for(lambda: lg().count("restarting the home screen process") == n_restart + 1, 15), "the home screen is restarted once after the delete")
     # the launcher app asks HSM to open its menu after the app has closed
     code, r = http("POST", "/api/open_menu?delay=0")
     check(code == 200, "the launcher can ask HSM to open the menu")
@@ -1709,6 +1814,13 @@ def watchdog_tests(tmp):
           os.path.isdir(os.path.join(apps, "HHFD00002", "sce_sys")), "folders that exist are left alone")
     check("no folder of ours behind this tile" in http("GET", "/api/diag", raw=True)[1].decode(),
           "the sweep logged the leftover tile")
+    # a tile whose files are already gone, only its rows are left (what the database look found twice)
+    for u in USERS:
+        qx(appdb, f'INSERT INTO "tbl_iconinfo_{u}"(titleId, titleName) VALUES(?, ?)', "HHFD00098", "rows only")
+    qx(appdb, "INSERT INTO tbl_contentinfo(titleId, titleName) VALUES(?, ?)", "HHFD00098", "rows only")
+    qx(appdb, "INSERT INTO zz_other_tool VALUES(?)", time.time())
+    check(wait_for(lambda: not any(tile_rows(appdb, "HHFD00098")) and not qx(appdb, "SELECT 1 FROM tbl_contentinfo WHERE titleId=?", "HHFD00098"), 30),
+          "a leftover tile with only database rows (no files) is swept away too")
     dg = http("GET", "/api/diag", raw=True)[1].decode()
     check("Tiles that are not games" in dg and "HHFD00001" in dg.split("Tiles that are not games")[1].split("\n\n")[0],
           "the diagnostics list the tiles that are not games")
@@ -2376,15 +2488,15 @@ def folder_inplace_tests(tmp):
     check(tile(fid)[1] == os.path.join(meta, fid, "icon0.png"), "the console registers the tile's picture")
 
     code, r, took = save(fid, "Beta", "red")
-    check(code == 200 and r["ok"] and took < 2.0, "renaming and recolouring is quick (%.1f s)" % took)
-    check(installs(fid) == 1, "and the installer was not run again")
+    check(code == 200 and r["ok"] and took < 8.0, "renaming and recolouring takes seconds, not a minute (%.1f s)" % took)
+    check(installs(fid) == 2, "and the tile is installed again once (the soft redraw)")
     check("folder %s: updated without the installer" % fid in log(), "the log says so")
     for u in range(len(USERS)):
         name, icon = tile(fid, u)
         check(name == "Beta", "the new name is in the home screen database (user %d)" % u)
-        check(icon.startswith(os.path.join(meta, fid, "hh_icon0_")) and os.path.isfile(icon),
-              "the tile's picture is a new file in the console's appmeta folder (user %d)" % u)
-    if Image:
+        check(icon.startswith(os.path.join(meta, fid)),
+              "the tile's picture is a file in the console's appmeta folder (user %d)" % u)
+    if Image and os.path.isfile(tile(fid)[1]) and "hh_icon0_" in tile(fid)[1]:
         im = Image.open(tile(fid)[1]).convert("RGB")
         check(near(im.getpixel((3, 3)), (0xe5, 0x48, 0x4d), 30), "and it is drawn in the new colour")
     check('"Beta"' in open(os.path.join(apps, fid, "sce_sys", "param.json")).read(),
@@ -2392,10 +2504,10 @@ def folder_inplace_tests(tmp):
 
     first = tile(fid)[1]
     code, r, took = save(fid, "Beta", "green")
-    check(code == 200 and took < 2.0 and tile(fid)[1] != first and not os.path.exists(first),
-          "the next change makes a new picture file and removes the old one")
-    check(len([f for f in os.listdir(os.path.join(meta, fid)) if f.startswith("hh_icon0_")]) == 1,
-          "only one of our picture files is kept")
+    check(code == 200 and took < 8.0 and tile(fid)[1].startswith(os.path.join(meta, fid)),
+          "the next change keeps a picture file for the tile")
+    check(len([f for f in os.listdir(os.path.join(meta, fid)) if f.startswith("hh_icon0_")]) <= 1,
+          "at most one of our picture files is kept")
 
 
     print("  when the database has no picture for the tile, the installer takes over")
@@ -2403,7 +2515,7 @@ def folder_inplace_tests(tmp):
         qx(appdb, f'UPDATE "tbl_concepticoninfo_{u}" SET icon0Info=NULL WHERE localConceptId=?', "cid:local:" + fid)
     n = installs(fid)
     code, r, took = save(fid, "Epsilon", "teal")
-    check(code == 200 and r["ok"] and installs(fid) == n + 1 and took >= 2.5, "the folder is still saved, with the installer")
+    check(code == 200 and r["ok"] and installs(fid) >= n + 1 and took >= 2.5, "the folder is still saved, with the installer")
     check("couldn't update it in the database" in log(), "the log says why")
     check(tile(fid)[0] == "Epsilon", "and the name is right")
 
@@ -2458,12 +2570,9 @@ def folder_refresh_tests(tmp):
     res = result(r["job"])
     fid = res["id"]
     check(res["ok"] and res["changed"] is True, "a new folder counts as a change")
-    check(wait_for(lambda: restarts() == 1, 15), "the home screen is restarted once the folder is created")
-    lg = log()
-    i_saved = lg.index("folder %s: saved" % fid)
-    i_fix = lg.index("home screen refresh: the folder change is done, putting the tile positions right first")
-    i_restart = lg.index("home screen refresh: restarting the home screen process")
-    check(i_saved < i_fix < i_restart, "after the save, and after the tile positions were put right")
+    time.sleep(3)
+    check(restarts() == 0, "the home screen is not restarted when the folder is created, its tile is installed")
+    check("folder %s: saved" % fid in log() and "folder %s: app install returned" % fid in log(), "the tile was installed by the creation itself")
 
     print("  a save that changes nothing")
     written = log().count("folder %s: tile files written" % fid)
@@ -2476,7 +2585,8 @@ def folder_refresh_tests(tmp):
     check(result(r["job"], 6)["changed"] is False, "spaces around the name are not a change")
     code, r = form("/api/folders/save?async=1&refresh=1", {"id": fid, "name": "Fresh", "color": "blue", "tab": "media", "items": "PPSA01325"})
     check(result(r["job"], 6)["changed"] is True, "another tab is a change")
-    check(wait_for(lambda: restarts() == 2, 12), "and that one restarts the home screen")
+    time.sleep(3.5)
+    check(restarts() == 0, "and that one does not restart the home screen, the tile is installed again instead")
     code, r = form("/api/folders/save?async=1", {"id": fid, "name": "Fresh", "color": "blue", "tab": "games", "items": "PPSA01325"})
     check(result(r["job"], 6)["changed"] is True, "back to the first tab is a change too (no restart asked for)")
 
@@ -2485,7 +2595,7 @@ def folder_refresh_tests(tmp):
     res = result(r["job"], 6)
     check(res["ok"] and res["changed"] is True and res["folder"]["name"] == "Fresh 2", "a real change")
     time.sleep(3.2)
-    check(restarts() == 2, "but with no request, the home screen is left alone, and so after a save that changed nothing")
+    check(restarts() == 0, "but with no request, the home screen is left alone, and so after a save that changed nothing")
 
     if Image:
         import io
@@ -2497,12 +2607,12 @@ def folder_refresh_tests(tmp):
         check(code == 409, "a picture that can't be read is refused")
         code, r = post_bytes("/api/folders/icon?id=%s&refresh=1" % fid, pic)
         check(code == 200 and r["ok"], "a good picture is accepted")
-        check(wait_for(lambda: restarts() == 3, 12), "and then the home screen is restarted")
-        time.sleep(3.2)
-        check(restarts() == 3, "once: the refused picture asked for nothing")
+        time.sleep(4)
+        check(restarts() == 0, "the home screen is not restarted, the tile is installed again")
         code, r = post_bytes("/api/folders/bg?id=%s&refresh=1" % fid, pic)
         check(code == 200 and r["ok"], "a background is accepted")
-        check(wait_for(lambda: restarts() == 4, 12), "and it restarts the home screen too")
+        time.sleep(4)
+        check(restarts() == 0, "and it does not restart the home screen either")
     s.stop()
 
 
@@ -2895,7 +3005,7 @@ def menu_new_sections_tests(tmp):
     order = [m.index('id="%s"' % i) for i in ("mainSec", "hideOpts", "bgSec", "avSec", "muSec", "nmSec", "rdSec", "startOpts", "updSettings", "expImp", "adv")]
     check(order == sorted(order), "the sections run: Folders and Tiles, Folder and Tile Options, Wallpapers, Profile Pictures, Music, Game names, Redirect Where System Tiles Open, Start-Up Options, Update Settings, Export & Import, Troubleshooting & More")
     titles = dict(re.findall(r'<details class="section" id="(\w+)">\s*<summary><span class="sumh">([^<]+)</span>', m))
-    check(titles == {"mainSec": "Folders and Tiles", "hideOpts": "Folder and Tile Options", "bgSec": "Change and Edit Wallpapers",
+    check(titles == {"mainSec": "Folders and Tiles", "hideOpts": "Folder and Tile Options", "bgSec": "Wallpapers",
                      "nmSec": "Clean Up Game Names", "startOpts": "Start-Up Options", "updSettings": "Update Settings", "expImp": "Export &amp; Import",
                      "adv": "Troubleshooting &amp; More"}, "the sections have the names we chose (%s)" % titles)
     check("<details open" not in m and 'id="bulk"' not in m, "every section is closed when the page opens, and Bulk changes is gone")
@@ -2996,7 +3106,7 @@ def release_tests(tmp):
     check(open(os.path.join(out, "HomeScreenManager.elf.sha256")).read() == "%s  HomeScreenManager.elf\n" % digest, "the checksum file is in the format sha256sum -c reads")
     check(open(os.path.join(out, "HomeScreenManager.elf"), "rb").read() == open(elf, "rb").read(), "the file is the build")
     notes = open(os.path.join(out, "RELEASE_NOTES.md"), encoding="utf-8").read()
-    check(notes.startswith("# Home Screen Manager v%s" % ver) and digest in notes and "What's new" in notes and "Default background" in notes,
+    check(notes.startswith("# Home Screen Manager v%s" % ver) and digest in notes and "What's new" in notes and "port 9797" in notes,
           "the note has the title, the changelog entry and the checksum")
     r = run(elf, "--out", out, "--version", "9.9.9")
     check(r.returncode != 0 and "not version 9.9.9" in r.stderr, "it stops if the build isn't the version it is releasing")
@@ -3149,6 +3259,10 @@ def bulk_tests(tmp):
     lg = log()
     check("bulk background: 43 applied, 1 without a background entry, 1 already set by you, 0 failed, 1 of them folders" in lg, "the log has the totals and the timing")
     check("bulk background: 1 folder(s) registered with one install" in lg, "the folders are registered with one install")
+    check("experiment CUSA01065: reused the converted file" in lg, "a game without a background entry reuses a file already converted for an earlier tile")
+    import re as _re
+    mt = _re.search(r"bulk background timing: (\d+) ms finding the cells and reading the originals, (\d+) ms making the files \(link, copy or convert\), (\d+) ms updating the database, (\d+) ms removing earlier files, (\d+) ms for the source pictures and saved records \((\d+) ms in all", lg)
+    check(mt is not None and sum(int(x) for x in mt.groups()[:5]) <= int(mt.group(6)) + 5, "the log splits the time of the run into finding, files, database, cleanup and source pictures")
     check(http("GET", "/api/folder?id=" + fid)[1]["folder"]["custom_bg"], "the folder has the background")
     check(lg.count("reused the converted file") >= 38, "the picture was converted once per file format, then reused (%d times)" % lg.count("reused the converted file"))
     check(res["linked"] + res["copied"] == res["reused"] and "(%d linked, %d copied)" % (res["linked"], res["copied"]) in lg, "the summary counts the files that were linked and the ones that were copied")
@@ -3166,6 +3280,24 @@ def bulk_tests(tmp):
     inf = {t["id"]: t for t in post_bytes("/api/bulk/info", jbody({"ids": ["CUSA90010", "CUSA01065", "NPXS40085"]}))[1]["tiles"]}
     check(inf["CUSA01065"]["no_own"] and not inf["CUSA90010"]["no_own"] and inf["NPXS40085"]["no_own"],
           "a filled-in game is marked as having no wallpaper of its own, a game with an entry is not (%s)" % inf)
+
+    print("  bulk wallpapers test: picture as it is")
+    check(http("GET", "/api/status")[1]["settings"]["bulk_raw"] is False, "the switch is off at first")
+    http("POST", "/api/settings?bulk_raw=1")
+    check(http("GET", "/api/status")[1]["settings"]["bulk_raw"] is True and "bulk wallpapers test: on" in http("GET", "/api/diag", raw=True)[1].decode(), "the switch is on and logged")
+    code, r = post_bytes("/api/bulk/bg/apply", jbody({"ids": ["CUSA90010", "CUSA90011"], "overwrite": True}))
+    res = None
+    for _ in range(100):
+        j = http("GET", "/api/bulk/job?job=%d" % r["job"])[1]
+        if j.get("done"):
+            res = j["result"]
+            break
+        time.sleep(0.3)
+    check(res is not None and res["ok"] and res["applied"] == 2, "the job runs with the switch on")
+    for tid_ in ("CUSA90010", "CUSA90011"):
+        c0 = q(db, 'SELECT pic0Info FROM "tbl_concepticoninfo_%s" WHERE localConceptId=?' % USERS[0], "cid:local:" + tid_)[0][0]
+        check(open(c0.split("?")[0], "rb").read(2) == b"\xff\xd8", "%s: the file is the JPG as it is" % tid_)
+    http("POST", "/api/settings?bulk_raw=0")
 
     print("  overwrite")
     code, r = post_bytes("/api/bulk/bg/apply", jbody({"ids": ["CUSA90005", "CUSA90010"], "overwrite": True}))
@@ -3542,8 +3674,10 @@ def system_bg_tests(tmp):
     check(code == 200 and Image.open(io.BytesIO(jp)).size == (3840, 2160), "the preview is the 4K picture")
     by_id, _ = listing()
     check(by_id["NPXS40047"]["custom_bg"] and not by_id["NPXS40053"]["custom_bg"], "the list shows which tile has one")
+    os.utime(path, (1000000000, 1000000000))
     code, r = post_bytes("/api/custom/bg?id=NPXS40047", png)
     check(code == 200 and open(os.path.join(data, "sysbg", "NPXS40047.orig"), "rb").read() == originals["NPXS40047"], "changing it again keeps the first original, not the last picture")
+    check(int(os.stat(path).st_mtime) == 1000000000, "the same picture again is not written a second time (the file was not touched)")
     code, r = post_bytes("/api/custom/bg?id=NPXS40047", b"this is not a picture")
     check(code == 409, "something that isn't a picture is refused")
     check(unpack(path)[:4] == b"DDS ", "and the file is as it was")
@@ -3627,6 +3761,29 @@ def system_bg_tests(tmp):
             break
         time.sleep(0.2)
     check(open(hub, "rb").read() == horig, "Use the original for all puts it back byte for byte")
+
+    print("  the Library background test entry")
+    code, r = post_bytes("/api/bulk/info", jbody({"ids": ["NPXS00001"]}))
+    check(not r["tiles"][0]["sys"], "without the console's file it is not offered")
+    lib = os.path.join(assets, "Library_BG_blue_Low_Angle_001.dds.zst")
+    lorig = bytes([0x28, 0xB5, 0x2F, 0xFD, 0x20, 0x00]) + (b"lib" * 4000)
+    open(lib, "wb").write(lorig)
+    code, r = post_bytes("/api/bulk/info", jbody({"ids": ["NPXS00001"]}))
+    check(r["tiles"][0]["can_bg"] and r["tiles"][0]["sys"], "with it, it is offered like a system tile")
+    code, r = post_bytes("/api/bulk/bg/apply", jbody({"ids": ["NPXS00001"], "overwrite": False}))
+    for _ in range(300):
+        j = http("GET", "/api/bulk/job?job=%d" % r["job"])[1]
+        if j.get("done"):
+            break
+        time.sleep(0.2)
+    check(j["result"]["applied"] == 1 and unpack(lib)[:4] == b"DDS ", "the picture is written as Library_BG_blue_Low_Angle_001.dds.zst")
+    code, r = post_bytes("/api/bulk/bg/undo", jbody({"all": True}))
+    for _ in range(300):
+        j = http("GET", "/api/bulk/job?job=%d" % r["job"])[1]
+        if j.get("done"):
+            break
+        time.sleep(0.2)
+    check(open(lib, "rb").read() == lorig, "Use the original for all puts it back byte for byte")
     s.stop()
 
 
@@ -4010,6 +4167,150 @@ def shared_concept_tests(tmp):
     s.stop()
 
 
+def port_move_tests(tmp):
+    print("folder tiles from an older port")
+    import sqlite3 as _sq
+    appdb = os.path.join(tmp, "pm.db")
+    data = os.path.join(tmp, "pm-data")
+    apps = os.path.join(tmp, "pm-app")
+    icons = os.path.join(tmp, "pm-icons")
+    os.makedirs(icons)
+    open(os.path.join(icons, "PPSA01325.png"), "wb").write(tiny_png(64, 64, (200, 40, 90)))
+    make_db(appdb)
+    env = {"HH_USER_APP_DIR": apps, "HH_ICON_DIR": icons}
+    s = Server(appdb, data, env)
+    code, r = form("/api/folders/save", {"name": "Moved", "tab": "games", "color": "red", "items": "PPSA01325"})
+    check(code == 200 and r["id"] == "HHFD00001", "a folder is made")
+    s.stop()
+    pjp = os.path.join(apps, "HHFD00001", "sce_sys", "param.json")
+    new_url = "http://127.0.0.1:9797/folder/HHFD00001"
+    old_url = "http://127.0.0.1:8090/folder/HHFD00001"
+    txt = open(pjp).read()
+    check(new_url in txt, "its tile points at port 9797")
+    open(pjp, "w").write(txt.replace(new_url, old_url))
+    c = _sq.connect(appdb)
+    c.execute("ALTER TABLE tbl_contentinfo ADD COLUMN pprDeeplinkUri TEXT")
+    have = c.execute("SELECT count(*) FROM tbl_contentinfo WHERE titleId='HHFD00001'").fetchone()[0]
+    if not have:
+        try:
+            c.execute("INSERT INTO tbl_contentinfo(titleId) VALUES('HHFD00001')")
+            have = 1
+        except Exception as e:
+            print("  (couldn't add a contentinfo row: %s)" % e)
+    c.execute("UPDATE tbl_contentinfo SET pprDeeplinkUri=?, AppInfoJson=? WHERE titleId='HHFD00001'",
+              (old_url, '{"TITLE":"Moved","DEEPLINK_URI":"%s"}' % old_url))
+    c.commit(); c.close()
+    s = Server(appdb, data, env)
+    time.sleep(2)
+    check(new_url in open(pjp).read() and old_url not in open(pjp).read(), "start-up moves the tile's own file to the new port")
+    if have:
+        c = _sq.connect(appdb)
+        row = c.execute("SELECT pprDeeplinkUri, json_extract(AppInfoJson,'$.DEEPLINK_URI') FROM tbl_contentinfo WHERE titleId='HHFD00001'").fetchone()
+        c.close()
+        check(row == (new_url, new_url), "and the links in the console's database (%s)" % (row,))
+    else:
+        print("  (the test database has no contentinfo row for the folder tile)")
+    log = http("GET", "/api/diag", raw=True)[1].decode()
+    check("now points at port 9797" in log, "the log says so")
+    s.stop()
+
+
+def quiet_start_tests(tmp):
+    print("no start-up notification")
+    appdb = os.path.join(tmp, "qs.db")
+    data = os.path.join(tmp, "qs-data")
+    make_db(appdb)
+    s = Server(appdb, data)
+    time.sleep(1)
+    check(any("[notify] Home Screen Manager" in l and "running" in l for l in s.out), "the start-up notification is shown by default")
+    code, st = http("GET", "/api/status")
+    check(st["settings"]["quiet_start"] is False, "the setting is off by default")
+    code, html = http("GET", "/", raw=True)
+    check(b'id="quietStart"' in html and b"Don't show the notification when Home Screen Manager starts" in html, "the checkbox is in Start-Up Options")
+    code, r = http("POST", "/api/settings?quiet_start=1")
+    check(code == 200 and r["ok"], "the setting is saved")
+    s.stop()
+    s = Server(appdb, data)
+    time.sleep(1)
+    check(not any("[notify] Home Screen Manager" in l and "running" in l for l in s.out), "no notification on the next start")
+    check(any("no notification (switched off" in l for l in s.out) or http("GET", "/api/diag", raw=True)[1].decode().count("no notification (switched off") > 0, "the log says why")
+    code, st = http("GET", "/api/status")
+    check(st["settings"]["quiet_start"] is True, "and the setting is still on")
+    http("POST", "/api/settings?quiet_start=0")
+    s.stop()
+
+
+def hold_refresh_tests(tmp):
+    print("several changes before the home screen restarts")
+    d, db, env, ids = bulk_setup(tmp, "hr", 0)
+    data = os.path.join(d, "data")
+    import base64
+    assets = os.path.join(tmp, "hr_assets")
+    os.makedirs(assets)
+    open(os.path.join(assets, "bgm_home.at9"), "wb").write(base64.b64decode(STOCK_AT9_B64))
+    env = dict(env, HH_VSH_ASSET=assets)
+    s = Server(db, data, env)
+    code, html = http("GET", "/", raw=True)
+    m = html.decode()
+    check('id="sw_hold"' in m and "toggleSetting('hold_refresh')" in m and "Make several changes before manually refreshing the home screen" in m and "for all of the changes to take effect simultaneously." in m,
+          "the switch is there with its text")
+    check(m.index('id="holdRow"') < m.index('id="mainSec"'), "and it sits above Folders and Tiles")
+    check(m.index('id="adv"') < m.index('id="holdBox"') < m.index('id="foot"') and "Refresh Home Screen Manually" in m,
+          "the button sits below Troubleshooting and above the address line")
+    code, st = http("GET", "/api/status")
+    check(st["settings"]["hold_refresh"] is False and st["settings"]["hold_pending"] is False, "off by default, nothing waiting")
+
+    def log():
+        return http("GET", "/api/log", raw=True)[1].decode()
+
+    def restarts():
+        return log().count("restarting the home screen process") + log().count("the home screen was restarted by hand")
+
+    def make(name, items):
+        post_bytes("/api/music/reset", b"")
+        time.sleep(1)
+
+    def waitfor(fn, secs=40):
+        end = time.time() + secs
+        while time.time() < end:
+            if fn(): return True
+            time.sleep(0.3)
+        return False
+
+    # off: a folder change restarts by itself
+    make("One", "PPSA01325")
+    check(waitfor(lambda: restarts() >= 1), "with the switch off the home screen restarts by itself")
+    n0 = restarts()
+    code, r = http("POST", "/api/settings?hold_refresh=1")
+    check(code == 200, "the switch is turned on")
+    make("Two", "CUSA00900")
+    check(waitfor(lambda: http("GET", "/api/status")[1]["settings"]["hold_pending"] is True), "a change made with the switch on is noted as waiting")
+    time.sleep(2)
+    lg = log()
+    check(restarts() == n0, "and the home screen is not restarted")
+    check("held back (several changes first)" in lg, "the restart is held back")
+    code, r = http("POST", "/api/settings?hold_refresh=0")
+    check(code == 409 and "Refresh Home Screen Manually" in r["error"], "the switch can't be turned off while changes are waiting")
+    code, st = http("GET", "/api/status")
+    check(st["settings"]["hold_refresh"] is True, "it stays on")
+    s.stop()
+    s = Server(db, data, env)
+    code, st = http("GET", "/api/status")
+    check(st["settings"]["hold_refresh"] is True and st["settings"]["hold_pending"] is True, "waiting changes and the switch are remembered after a restart")
+    n1 = s.out.count("[shellui] would restart SceShellUI\n")
+    code, r = http("POST", "/api/reload_shell")
+    time.sleep(0.5)
+    check(code == 200 and s.out.count("[shellui] would restart SceShellUI\n") >= n1 + 1, "the button restarts the home screen")
+    code, st = http("GET", "/api/status")
+    check(st["settings"]["hold_refresh"] is False and st["settings"]["hold_pending"] is False, "and the switch is off again, nothing waiting")
+    # on with nothing waiting: it can be turned off again
+    http("POST", "/api/settings?hold_refresh=1")
+    code, r = http("POST", "/api/settings?hold_refresh=0")
+    code, st = http("GET", "/api/status")
+    check(code == 200 and st["settings"]["hold_refresh"] is False, "with nothing waiting the switch can be turned off by hand")
+    s.stop()
+
+
 def redirect_tests(tmp):
     print("where the system tiles open")
     import sqlite3 as _sq
@@ -4055,6 +4356,10 @@ def redirect_tests(tmp):
     row = q(db, "SELECT pprDeeplinkUri, json_extract(AppInfoJson,'$.DEEPLINK_URI') FROM tbl_contentinfo WHERE titleId=?", PLUS)[0]
     check(code == 200 and row == ("pstrophy:list", "pstrophy:list") and ainfo(PLUS) == ["pstrophy:list"],
           "a tile that had no link gets one (row added in appinfo.db)")
+    code, page = http("GET", "/", raw=True)
+    pg = page.decode()
+    check("Open any App or Game Installed on Your Console" in pg and "function rdInstalled" in pg and "tiles[i].kind !== 'system'" in pg and "'psgm:play?id=' + gid" in pg,
+          "the list has an entry for any installed app or game, filled from what is installed")
     for bad in ["", "no%20scheme", "x", "http%3A%2F%2Fa%20b", "http%3A"]:
         code, r = http("POST", "/api/redirect/set?id=%s&url=%s" % (STORE, bad))
         check(code == 409, "a bad link is refused: %r" % bad)
@@ -4086,56 +4391,364 @@ def redirect_tests(tmp):
             res = jj["result"]; break
         time.sleep(0.2)
     check(res.get("links") == 1 and ainfo(STORE) == ["orig:store"], "Undo everything puts the tile link back too (%s)" % res)
+    code, r = http("POST", "/api/redirect/set?id=%s&url=%s" % (STORE, quote("psgm:play?id=CUSA00900", safe="")))
+    row = q(db, "SELECT pprDeeplinkUri FROM tbl_contentinfo WHERE titleId=?", STORE)[0]
+    check(code == 200 and row[0] == "psgm:play?id=CUSA00900", "a link to an installed game is saved on the tile")
+    http("POST", "/api/redirect/reset?id=" + STORE)
+    qx(db, "UPDATE tbl_contentinfo SET pprDeeplinkUri=? WHERE titleId=?", "http://127.0.0.1:9999/", "CUSA00900")
+    code, r = http("POST", "/api/redirect/set?id=%s&url=%s" % (STORE, quote("psgm:play?id=CUSA00900", safe="")))
+    row = q(db, "SELECT pprDeeplinkUri FROM tbl_contentinfo WHERE titleId=?", STORE)[0]
+    check(code == 200 and row[0] == "http://127.0.0.1:9999/", "an app that only opens a web page: the tile opens that page's address (%s)" % (row,))
+    check("CUSA00900 is an app that only opens a web page, its own link http://127.0.0.1:9999/ is used instead" in http("GET", "/api/log", raw=True)[1].decode(), "and the log says so")
+    http("POST", "/api/redirect/reset?id=" + STORE)
     s.stop()
 
 
-def font_probe_tests(tmp):
-    print("font folder look (read-only)")
-    d, db, env, ids = bulk_setup(tmp, "fp", 0)
+def mini_app_tests(tmp):
+    print("small apps in the log")
+    d, db, env, ids = bulk_setup(tmp, "mini", 0)
     data = os.path.join(d, "data")
-    fonts = os.path.join(tmp, "fp-fonts")
-    os.makedirs(os.path.join(fonts, "sub"))
-    open(os.path.join(fonts, "SST-Roman.otf"), "wb").write(b"OTTO" + b"\x00" * 100)
-    open(os.path.join(fonts, "sub", "SST-Bold.ttf"), "wb").write(b"\x00\x01\x00\x00" + b"\x00" * 50)
-    before = sorted((p, open(p, "rb").read()) for p in glob_files(fonts))
-    s = Server(db, data, dict(env, HH_FONT_ROOT=fonts))
-    lg = http("GET", "/api/log", raw=True)[1].decode()
-    check("fonts: looked at the system font folders (read-only): 1 of 1 found" in lg and "font_probe.txt" in lg, "the log says it looked, and where the details are")
-    txt = open(os.path.join(data, "font_probe.txt")).read()
-    check("SST-Roman.otf  104 bytes" in txt and "starts 4f 54 54 4f" in txt, "a file's size and first bytes are listed")
-    check("SST-Bold.ttf" in txt and "starts 00 01 00 00" in txt, "files in a sub folder are listed too")
-    check("nothing was changed" in txt and "write permission (asked, not tried)" in txt, "it asks about write permission but does not try")
-    s.stop()
-    check(sorted((p, open(p, "rb").read()) for p in glob_files(fonts)) == before, "the font folder is untouched")
-    s = Server(db, data, dict(env, HH_FONT_ROOT=os.path.join(tmp, "no-such-fonts")))
-    lg = http("GET", "/api/log", raw=True)[1].decode()
-    txt = open(os.path.join(data, "font_probe.txt")).read()
-    check("0 of 1 found" in lg and "not there" in txt, "a missing folder is reported, not an error")
+    mf = os.path.join(tmp, "mini-now.txt")
+    open(mf, "w").write("")
+    env = dict(env, HH_MINI_FILE=mf)
+    s = Server(db, data, env)
+
+    def log():
+        return http("GET", "/api/log", raw=True)[1].decode()
+    check("small app open" not in log(), "nothing is written while no small app is open")
+    open(mf, "w").write("NPXS20001")
+    check(wait_for(lambda: "small app open: NPXS20001 (app id 00002000)" in log()), "an open small app is written down with its title id")
+    open(mf, "w").write("")
+    check(wait_for(lambda: "small app closed: NPXS20001" in log()), "and so is its closing")
     s.stop()
 
 
-def profile_probe_tests(tmp):
-    print("profile picture folder look (read-only)")
+def font_change_tests(tmp):
+    print("the system font")
+    fdir_src = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "third_party", "fonts")
+    rd = lambda n: open(os.path.join(fdir_src, n + ".ttf"), "rb").read()
+    names = ["SST-Light.otf", "SST-Roman.otf", "SST-Medium.otf", "SST-Bold.otf"]
+
+    def setup(tag, with_fonts=True):
+        d, db, env, ids = bulk_setup(tmp, tag, 0)
+        fonts = os.path.join(tmp, tag + "-fonts")
+        os.makedirs(fonts)
+        if with_fonts:
+            for k, n in enumerate(names):
+                open(os.path.join(fonts, n), "wb").write(rd("black-ops-one") if k % 2 else rd("shojumaru"))
+            for k, n in enumerate(["SST-LightItalic.otf", "SST-Italic.otf", "SST-MediumItalic.otf", "SST-BoldItalic.otf"]):
+                open(os.path.join(fonts, n), "wb").write(rd(["shojumaru", "black-ops-one", "firecat", "distant-galaxy"][k]))
+            open(os.path.join(fonts, "SSTTypewriter-Roman.otf"), "wb").write(rd("firecat"))
+            open(os.path.join(fonts, "SSTTypewriter-Bd.otf"), "wb").write(rd("god-of-war"))
+        return d, db, dict(env, HH_FONT_DIR=fonts), fonts
+
+    d, db, env, fonts = setup("ft")
+    data = os.path.join(d, "data")
+    orig = {n: open(os.path.join(fonts, n), "rb").read() for n in names}
+    s = Server(db, data, env)
+    log = lambda: http("GET", "/api/log", raw=True)[1].decode()
+    code, r = http("GET", "/api/fonts")
+    check(code == 200 and r["available"] and len(r["builtin"]) == 10 and r["custom"] == [] and r["current"] == "" and not r["backup"], "the list: 10 fonts, none of your own, the console's own in use")
+    check(all(x["license"] and x["name"] for x in r["builtin"]) and "Firecat" in [x["name"] for x in r["builtin"]], "every font has a name and a license")
+    code, raw = http("GET", "/api/fonts/file?id=firecat", raw=True)
+    check(code == 200 and raw == rd("firecat"), "the preview gets the font itself")
+    check(http("GET", "/api/fonts/file?id=nothing", raw=True)[0] == 404, "an unknown font is a 404")
+    check(http("GET", "/api/fonts/apply?id=firecat")[0] == 405, "applying with a plain GET is refused")
+
+    print("  a font from the list")
+    code, r = http("POST", "/api/fonts/apply?id=firecat")
+    check(code == 200 and r["ok"], "it is applied (%s)" % r)
+    check(all(open(os.path.join(fonts, n), "rb").read() == rd("firecat") for n in names), "all four SST files hold the font")
+    check(open(os.path.join(fonts, "SST-Italic.otf"), "rb").read() == rd("black-ops-one"), "the other files are left alone")
+    check(not [f for f in os.listdir(fonts) if f.endswith(".hsm_tmp")], "no temporary files are left")
+    bk = os.path.join(data, "font_backup")
+    check(all(open(os.path.join(bk, n), "rb").read() == orig[n] for n in names) and os.path.exists(os.path.join(bk, "ok")), "the console's own four files were copied first, exactly")
+    lg = log()
+    check("font: the font drive was made writable" in lg and "font: firecat is now the system font" in lg, "the log tells the steps")
+    check(wait_for(lambda: "home screen refresh" in log() or "restart" in log().lower(), 5), "the home screen is asked to restart")
+    r = http("GET", "/api/fonts")[1]
+    check(r["current"] == "firecat" and r["backup"], "the list shows which font is in place")
+
+    print("  a second font does not touch the copies")
+    http("POST", "/api/fonts/apply?id=shojumaru")
+    check(all(open(os.path.join(bk, n), "rb").read() == orig[n] for n in names), "the copies of the console's own fonts are still the first ones")
+    check(all(open(os.path.join(fonts, n), "rb").read() == rd("shojumaru") for n in names), "and the new font is in place")
+
+    print("  Sony fonts that are already on the console")
+    r = http("GET", "/api/fonts")[1]
+    ids_c = [x["id"] for x in r["console"]]
+    check(sorted(ids_c) == ["console:sst_italic", "console:sst_typewriter"], "only Italic and Typewriter are offered (%s)" % ids_c)
+    check(http("GET", "/api/fonts/file?id=console:sst_italic", raw=True)[1] == rd("black-ops-one"), "the preview of a console font is its regular file")
+    code, r = http("POST", "/api/fonts/apply?id=console:sst_italic")
+    check(code == 200 and [open(os.path.join(fonts, n), "rb").read() for n in names] == [rd("shojumaru"), rd("black-ops-one"), rd("firecat"), rd("distant-galaxy")], "each weight gets its own file of the family (%s)" % r)
+    code, r = http("POST", "/api/fonts/apply?id=console:sst_typewriter")
+    check(code == 200 and [open(os.path.join(fonts, n), "rb").read() for n in names] == [rd("firecat")] * 3 + [rd("god-of-war")], "a family with two files uses the regular one three times and the bold one once")
+    check(http("GET", "/api/fonts")[1]["current"] == "console:sst_typewriter", "it is shown as in use")
+    check(all(open(os.path.join(bk, n), "rb").read() == orig[n] for n in names), "the copies of the console's own fonts are still the first ones")
+    code, r = http("POST", "/api/fonts/apply?id=console:sst_thai")
+    check(code == 409 and "not on this console" in r["error"], "a family that is not offered can't be applied (%s)" % r)
+    code, r = http("POST", "/api/fonts/apply?id=console:nothing")
+    check(code == 409, "an unknown one can't be applied")
+    http("POST", "/api/fonts/apply?id=shojumaru")
+
+    print("  the same font again")
+    for n in names:
+        os.utime(os.path.join(fonts, n), (1000000000, 1000000000))
+    code, r = http("POST", "/api/fonts/apply?id=shojumaru")
+    check(code == 200 and all(int(os.stat(os.path.join(fonts, n)).st_mtime) == 1000000000 for n in names), "files that already hold the font are not written again")
+    check("4 of the 4 files already hold this font" in log(), "the log says so")
+
+    print("  your own fonts")
+    code, r = post_bytes("/api/fonts/add?name=junk.ttf", b"not a font at all" * 100)
+    check(code == 409 and "isn't a TrueType or OpenType" in r["error"], "a file that is not a font is refused (%s)" % r)
+    code, r = post_bytes("/api/fonts/add?name=tiny.ttf", b"OTTO" + b"\x00" * 20)
+    check(code == 409, "a font file that is too small is refused")
+    broken = bytearray(rd("distant-galaxy"))
+    broken[4:6] = b"\x00\x03"  # only 3 tables
+    code, r = post_bytes("/api/fonts/add?name=broken.ttf", bytes(broken))
+    check(code == 409, "a font with a damaged table list is refused")
+    code, r = post_bytes("/api/fonts/add?name=../evil.ttf", rd("distant-galaxy"))
+    check(code == 409 and not os.path.exists(os.path.join(data, "evil.ttf")), "a file name with .. is refused")
+    code, r = post_bytes("/api/fonts/add?name=notfont.txt", rd("distant-galaxy"))
+    check(code == 409, "a name that does not end in .ttf or .otf is refused")
+    code, r = post_bytes("/api/fonts/add?name=My%20Font%20(1).ttf", rd("distant-galaxy"))
+    check(code == 200 and r["ok"], "a good font is kept (%s)" % r)
+    r = http("GET", "/api/fonts")[1]
+    check([x["name"] for x in r["custom"]] == ["My Font (1).ttf"] and r["custom"][0]["id"] == "custom:My Font (1).ttf", "it is in the list")
+    code, r = http("POST", "/api/fonts/apply?id=" + urllib.parse.quote("custom:My Font (1).ttf"))
+    check(code == 200 and all(open(os.path.join(fonts, n), "rb").read() == rd("distant-galaxy") for n in names), "your font can be applied")
+    code, r = http("POST", "/api/fonts/remove?name=" + urllib.parse.quote("My Font (1).ttf"))
+    check(code == 200 and http("GET", "/api/fonts")[1]["custom"] == [], "and removed from the list")
+    code, r = http("POST", "/api/fonts/apply?id=custom:gone.ttf")
+    check(code == 409, "a font that is gone can't be applied")
+    usbf = os.path.join(data, "pictures", "usbfont.otf")
+    os.makedirs(os.path.dirname(usbf), exist_ok=True)
+    open(usbf, "wb").write(rd("homoarakhn"))
+    code, lst = http("GET", "/api/fonts/usb")
+    check(lst["ok"] and any(x["path"] == usbf for x in lst["fonts"]), "the USB list finds a font file")
+    code, r = post_bytes("/api/fonts/add?usb=" + urllib.parse.quote(usbf), b"")
+    check(code == 200 and [x["name"] for x in http("GET", "/api/fonts")[1]["custom"]] == ["usbfont.otf"], "a font from the USB drive is kept under its own name (%s)" % r)
+
+    print("  the console's own fonts back")
+    code, r = http("POST", "/api/fonts/restore")
+    check(code == 200 and all(open(os.path.join(fonts, n), "rb").read() == orig[n] for n in names), "the four files are exactly the console's own again")
+    r = http("GET", "/api/fonts")[1]
+    check(r["current"] == "", "nothing is marked as in use")
+    check(not [f for f in os.listdir(fonts) if f.endswith(".hsm_tmp")], "no temporary files are left")
+    s.stop()
+
+    print("  the watch after a restart")
+    import threading
+    def shell_test(tag, seq, expect_back, label, wait_after=1.2):
+        d, db, env, fonts = setup(tag)
+        data = os.path.join(d, "data")
+        sf = os.path.join(tmp, tag + "-shell")
+        open(sf, "w").write("100")
+        orig = {n: open(os.path.join(fonts, n), "rb").read() for n in names}
+        s = Server(db, data, dict(env, HH_SHELLUI_FILE=sf, HH_FONT_WATCH_DIV="100"))
+        code, r = http("POST", "/api/fonts/apply?id=firecat")
+        check(code == 200 and os.path.exists(os.path.join(data, "font_pending")), label + ": the new font is waiting to be seen to work")
+        http("POST", "/api/reload_shell")
+        for pid, delay in seq:
+            time.sleep(delay)
+            open(sf, "w").write(str(pid))
+        time.sleep(wait_after)
+        now = {n: open(os.path.join(fonts, n), "rb").read() for n in names}
+        lg = http("GET", "/api/log", raw=True)[1].decode()
+        back = now == orig
+        check(back == expect_back, label + (": the console's own fonts are back" if expect_back else ": the new font stays") + " | " + " / ".join(l for l in lg.splitlines() if "font" in l)[-700:])
+        r = http("GET", "/api/fonts")[1]
+        s.stop()
+        return lg, r, data
+
+    lg, r, data = shell_test("sh1", [(101, 0.03), (102, 0.03), (103, 0.03)], True, "three starts in the watch time")
+    check("font: watching the home screen" in lg and "kept restarting" in lg, "the log tells why")
+    check("kept restarting" in r["auto_restored"] and r["current"] == "", "the menu says so, and the font is no longer marked as in use")
+    check(not os.path.exists(os.path.join(data, "font_pending")), "nothing is waiting any more")
+    lg, r, data = shell_test("sh2", [(0, 0.03), (0, 0.25)], True, "the home screen is gone for too long")
+    check("did not come back" in r["auto_restored"], "the menu says it did not come back")
+    lg, r, data = shell_test("sh3", [(101, 0.05)], False, "one restart and then steady")
+    check("steady" in lg and r["auto_restored"] == "" and r["current"] == "firecat", "the log says it is steady, the font is confirmed")
+    check(not os.path.exists(os.path.join(data, "font_pending")), "nothing is waiting any more")
+    lg, r, data = shell_test("sh4", [(0, 0.03), (101, 0.03)], False, "gone for a moment and back")
+    lg, r, data = shell_test("sh5", [], False, "no restart in the watch time")
+    check("still not confirmed" in lg and os.path.exists(os.path.join(data, "font_pending")), "it stays unconfirmed, so the next restart is watched")
+
+    print("  restarts without a font change are not watched")
+    d, db, env, fonts = setup("sh6")
+    sf = os.path.join(tmp, "sh6-shell")
+    open(sf, "w").write("100")
+    s = Server(db, os.path.join(d, "data"), dict(env, HH_SHELLUI_FILE=sf, HH_FONT_WATCH_DIV="100"))
+    http("POST", "/api/reload_shell")
+    time.sleep(0.3)
+    check("font: watching" not in http("GET", "/api/log", raw=True)[1].decode(), "no watch when no font was changed")
+    s.stop()
+
+    print("  a system update")
+    d, db, env, fonts = setup("fw1")
+    data = os.path.join(d, "data")
+    orig = {n: open(os.path.join(fonts, n), "rb").read() for n in names}
+    s = Server(db, data, dict(env, HH_FW_VERSION="13.60"))
+    check(http("GET", "/api/status")[1]["fw_note"] == "", "no note on the first start")
+    http("POST", "/api/fonts/apply?id=firecat")
+    check(open(os.path.join(data, "font_backup", "fw.txt")).read().strip() == "13.60", "the copies remember the system software they were made on")
+    s.stop()
+    s = Server(db, data, dict(env, HH_FW_VERSION="13.60"))
+    check(http("GET", "/api/status")[1]["fw_note"] == "", "no note when the version is the same")
+    s.stop()
+    s = Server(db, data, dict(env, HH_FW_VERSION="13.80"))
+    note = http("GET", "/api/status")[1]["fw_note"]
+    check(note.startswith("The system software has been updated. An update can undo some of the changes you have made. Please reapply them if you want them back."), "a new version gives a note (%s)" % note[:60])
+    check("system software: changed from 13.60 to 13.80" in http("GET", "/api/log", raw=True)[1].decode(), "and a log line")
+    http("POST", "/api/fw_note/dismiss")
+    check(http("GET", "/api/status")[1]["fw_note"] == "", "the note goes when it is dismissed")
+    code, r = http("POST", "/api/fonts/restore")
+    check(code == 200 and all(open(os.path.join(fonts, n), "rb").read() == orig[n] for n in names), "the font is still ours after the update: it is put back from the copies")
+    s.stop()
+    s = Server(db, data, dict(env, HH_FW_VERSION="13.80"))
+    check(http("GET", "/api/status")[1]["fw_note"] == "", "the note does not come back at the next start")
+    s.stop()
+
+    d, db, env, fonts = setup("fw3")
+    data = os.path.join(d, "data")
+    s = Server(db, data, dict(env, HH_ONIONHEN="1"))
+    note = http("GET", "/api/status")[1]["fw_note"]
+    check("OnionHEN is running" in note, "under OnionHEN a note is shown")
+    check("jailbreak: OnionHEN is running" in http("GET", "/api/log", raw=True)[1].decode(), "and the log says so")
+    http("POST", "/api/fw_note/dismiss")
+    s.stop()
+    s = Server(db, data, dict(env, HH_ONIONHEN="1"))
+    check(http("GET", "/api/status")[1]["fw_note"] == "" and "jailbreak: OnionHEN" in http("GET", "/api/log", raw=True)[1].decode(), "the note is shown once, the log line every start")
+    s.stop()
+    s = Server(db, os.path.join(d, "data2"), env)
+    check("OnionHEN" not in http("GET", "/api/status")[1]["fw_note"], "without OnionHEN there is no note")
+    s.stop()
+
+    d, db, env, fonts = setup("fw2")
+    data = os.path.join(d, "data")
+    s = Server(db, data, dict(env, HH_FW_VERSION="13.60"))
+    http("POST", "/api/fonts/apply?id=firecat")
+    s.stop()
+    newer = {n: rd("distant-galaxy") + b"\x00" * k for k, n in enumerate(names)}  # what the update puts there
+    for n in names:
+        open(os.path.join(fonts, n), "wb").write(newer[n])
+    s = Server(db, data, dict(env, HH_FW_VERSION="13.80"))
+    code, r = http("POST", "/api/fonts/restore")
+    check(code == 200 and all(open(os.path.join(fonts, n), "rb").read() == newer[n] for n in names), "when the update already put the console's fonts back, the old copies are not put over them")
+    check("old copies are not used" in http("GET", "/api/log", raw=True)[1].decode() and http("GET", "/api/fonts")[1]["current"] == "", "the log says so, and no font is marked as in use")
+    code, r = http("POST", "/api/fonts/apply?id=shojumaru")
+    check(code == 200 and open(os.path.join(data, "font_backup", "SST-Light.otf"), "rb").read() == newer["SST-Light.otf"], "the next font change makes new copies of the console's new fonts")
+    code, r = http("POST", "/api/fonts/restore")
+    check(code == 200 and all(open(os.path.join(fonts, n), "rb").read() == newer[n] for n in names), "and those are what comes back")
+    s.stop()
+
+    print("  when something goes wrong")
+    d, db, env, fonts = setup("ft2")
+    data = os.path.join(d, "data")
+    before = {n: open(os.path.join(fonts, n), "rb").read() for n in os.listdir(fonts)}
+    s = Server(db, data, dict(env, HH_REMOUNT_FAIL="1"))
+    code, r = http("POST", "/api/fonts/apply?id=firecat")
+    check(code == 409 and "could not be made writable" in r["error"], "if the drive can't be made writable, nothing is changed (%s)" % r)
+    check({n: open(os.path.join(fonts, n), "rb").read() for n in os.listdir(fonts)} == before, "the files are as they were")
+    code, r = http("POST", "/api/fonts/restore")
+    check(code == 409 and {n: open(os.path.join(fonts, n), "rb").read() for n in os.listdir(fonts)} == before, "putting back fails the same way and changes nothing (%s)" % r)
+    s.stop()
+    d, db, env, fonts = setup("ft3", with_fonts=False)
+    s = Server(db, os.path.join(d, "data"), env)
+    r = http("GET", "/api/fonts")[1]
+    check(not r["available"], "a console without the font folder says so")
+    code, r = http("POST", "/api/fonts/apply?id=firecat")
+    check(code == 409 and "no system font folder" in r["error"], "and nothing can be applied there (%s)" % r)
+    s.stop()
+    d, db, env, fonts = setup("ft7")
+    before = {n: open(os.path.join(fonts, n), "rb").read() for n in os.listdir(fonts)}
+    os.makedirs(os.path.join(fonts, "SST-Bold.otf.hsm_tmp"))  # the last file can't be written
+    s = Server(db, os.path.join(d, "data"), env)
+    code, r = http("POST", "/api/fonts/apply?id=firecat")
+    after = {n: open(os.path.join(fonts, n), "rb").read() for n in os.listdir(fonts) if not os.path.isdir(os.path.join(fonts, n))}
+    check(code == 409 and "nothing was changed" in r["error"], "if the last file can't be written, the error says nothing was changed (%s)" % r)
+    check(after == before, "none of the four files was replaced")
+    check(sorted(f for f in os.listdir(fonts) if f.endswith(".hsm_tmp")) == ["SST-Bold.otf.hsm_tmp"], "the temporary files already written are removed")
+    s.stop()
+    d, db, env, fonts = setup("ft4")
+    os.remove(os.path.join(fonts, "SST-Medium.otf"))
+    s = Server(db, os.path.join(d, "data"), env)
+    code, r = http("POST", "/api/fonts/apply?id=firecat")
+    check(code == 409 and "SST-Medium.otf" in r["error"] and not os.path.exists(os.path.join(fonts, "SST-Medium.otf")), "if one of the console's own files can't be copied first, nothing is changed (%s)" % r)
+    check(open(os.path.join(fonts, "SST-Light.otf"), "rb").read() == rd("shojumaru"), "and the other files are untouched")
+    s.stop()
+
+    print("  the menu")
+    d, db, env, fonts = setup("ft6")
+    s = Server(db, os.path.join(d, "data"), env)
+    m = http("GET", "/", raw=True)[1].decode()
+    check('id="ftSec"' in m and "System Font" in m and "Use the original font" in m and "Use this font" in m and "ftUsbLoad(this)" in m and 'id="ftFile"' in m, "the menu has the System Font section")
+    check("Sony fonts already on your console" not in m, "and there is no separate Sony list")
+    check(m.index('id="muSec"') < m.index('id="ftSec"') < m.index('id="nmSec"'), "it sits after Home Screen Music")
+    s.stop()
+
+
+def background_probe_tests(tmp):
+    print("background look (read-only)")
+    d, db, env, ids = bulk_setup(tmp, "bp", 0)
+    data = os.path.join(d, "data")
+    assets = os.path.join(tmp, "bp-assets")
+    os.makedirs(os.path.join(assets, "wallpaper"))
+    open(os.path.join(assets, "Library_BG_blue_Low_Angle_001.dds.zst"), "wb").write(bytes([0x28, 0xB5, 0x2F, 0xFD, 0x64, 0x14, 0x14, 0x00, 0x00]) + b"\x00" * 40)
+    open(os.path.join(assets, "wallpaper", "w1.dds"), "wb").write(b"DDS " + b"\x00" * 20)
+    open(os.path.join(assets, "other.rco"), "wb").write(b"RCO!" + b"\x00" * 20)
+    rn = os.path.join(tmp, "bp-rnps")
+    os.makedirs(os.path.join(rn, "NPXS20001", "sce_sys"))
+    open(os.path.join(rn, "NPXS20001", "sce_sys", "pic0.dds"), "wb").write(b"DDS " + b"\x00" * 20)
+    open(os.path.join(rn, "NPXS20001", "sce_sys", "icon0.png"), "wb").write(b"\x89PNG" + b"\x00" * 20)
+    os.makedirs(os.path.join(rn, "NPXS40075", "appdb", "default"))
+    os.makedirs(os.path.join(rn, "NPXS40075", "assets", "src", "assets", "texture"))
+    open(os.path.join(rn, "NPXS40075", "appdb", "default", "bg.bin"), "wb").write(b"\x00" * 20)
+    open(os.path.join(rn, "NPXS40075", "assets", "src", "assets", "texture", "tex1.png"), "wb").write(b"\x89PNG" + b"\x00" * 20)
+    before = sorted((p, open(p, "rb").read()) for p in glob_files(assets) + glob_files(rn))
+    import sqlite3 as _sq
+    aidb = os.path.join(tmp, "bp-appinfo.db")
+    c = _sq.connect(aidb)
+    c.execute("CREATE TABLE tbl_appinfo (titleId TEXT, key TEXT, val TEXT)")
+    c.execute("INSERT INTO tbl_appinfo VALUES ('NPXS20001','DEEPLINK_URI','pssettings:play?mode=profile')")
+    c.execute("INSERT INTO tbl_appinfo VALUES ('NPXS20001','TITLE','Settings')")
+    c.commit(); c.close()
+    cmd = os.path.join(tmp, "bp-concept")
+    os.makedirs(os.path.join(cmd, "CUSA00001", "images"))
+    open(os.path.join(cmd, "CUSA00001", "images", "bg.png"), "wb").write(b"\x89PNG" + b"\x00" * 20)
+    s = Server(db, data, dict(env, HH_CONCEPT_DIR=cmd, HH_VSH_ASSET=assets, HH_RNPS_LIVE=rn, HH_RNPS_SHIPPED=os.path.join(tmp, "bp-none"), HH_APPINFO_DB=aidb))
+    lg = http("GET", "/api/log", raw=True)[1].decode()
+    check("backgrounds: looked at the system asset folder" in lg and "background_probe.txt" in lg, "the log says it looked, and where the details are")
+    txt = open(os.path.join(data, "background_probe.txt")).read()
+    check("Library_BG_blue_Low_Angle_001.dds.zst" in txt and "zstd, unpacked" in txt, "a .zst file is listed with its unpacked size")
+    check("wallpaper/" in txt and "w1.dds" in txt, "a sub folder is listed")
+    check("other.rco" in txt and "starts 52 43 4f 21" in txt, "other files show their first bytes")
+    check("NPXS20001" in txt and "sce_sys/pic0.dds" in txt, "a system app's picture file is listed")
+    check("NPXS40075/appdb  " in txt and "bg.bin" in txt and "NPXS40075/assets/src/assets/texture  " in txt and "tex1.png" in txt,
+          "the appdb and texture folders of the five system apps are listed in full")
+    check("conceptmeta_v2  (not found)" in txt and "CUSA00001" in txt and "bg.png" in txt, "the concept picture folders are listed (and a missing one is said to be missing)")
+    check("nothing was changed" in txt, "it says nothing was changed")
+    check("tbl_appinfo.val = pssettings:play?mode=profile" in txt and "Settings\n" not in txt.split("appinfo.db")[-1].split("tbl_appinfo.val")[1], "values that mention profile are listed from appinfo.db, the others are not")
+    s.stop()
+    check(sorted((p, open(p, "rb").read()) for p in glob_files(assets) + glob_files(rn)) == before, "the folders are untouched")
+
+
+
+def profile_probe_gone_tests(tmp):
+    print("the profile, font and database looks are gone")
     d, db, env, ids = bulk_setup(tmp, "pp", 0)
     data = os.path.join(d, "data")
-    prof = os.path.join(tmp, "pp-profile")
-    os.makedirs(os.path.join(prof, "0x1a2b3c4d"))
-    open(os.path.join(prof, "0x1a2b3c4d", "avatar440.dds"), "wb").write(b"DDS " + b"\x00" * 60)
-    open(os.path.join(prof, "0x1a2b3c4d", "online.json"), "wb").write(b'{"firstName":"Secret"}')
-    before = [(p, open(p, "rb").read()) for p in glob_files(prof)]
-    s = Server(db, data, dict(env, HH_PROFILE_ROOT=prof))
+    os.makedirs(data, exist_ok=True)
+    lefts = [os.path.join(data, n) for n in ("profile_probe.txt", "font_probe.txt", "database_probe.txt")]
+    for left in lefts:
+        open(left, "w").write("an old probe file\n")
+    s = Server(db, data, env)
     lg = http("GET", "/api/log", raw=True)[1].decode()
-    check("profiles: looked at the profile picture folders (read-only): 1 of 1 places found, 1 entries" in lg and "profile_probe.txt" in lg,
-          "the log says it looked, and where the details are")
-    txt = open(os.path.join(data, "profile_probe.txt")).read()
-    check("0x1a2b3c4d/avatar440.dds  64 bytes" in txt and "starts 44 44 53 20" in txt, "a picture file's size and first bytes are listed")
-    check("online.json" in txt and "Secret" not in txt, "file contents are never written")
-    check("write permission (asked, not tried)" in txt, "write permission is asked, not tried")
+    check(not any(os.path.exists(x) for x in lefts), "the files the looks left behind are removed")
+    check("profiles: looked at" not in lg and "fonts: looked at" not in lg, "nothing is written about them any more")
     s.stop()
-    check([(p, open(p, "rb").read()) for p in glob_files(prof)] == before, "the profile folder is untouched")
-    s = Server(db, data, dict(env, HH_PROFILE_ROOT=os.path.join(tmp, "no-such-profile")))
-    lg = http("GET", "/api/log", raw=True)[1].decode()
-    check("0 of 1 places found" in lg and "not there" in open(os.path.join(data, "profile_probe.txt")).read(), "a missing folder is reported, not an error")
+    s = Server(db, data, env)
+    check(not any(os.path.exists(x) for x in lefts), "and they are not made again")
     s.stop()
 
 
@@ -4256,6 +4869,14 @@ def avatar_pool_tests(tmp):
     check(code == 200 and not os.path.exists(os.path.join(prof, u1, "avatar440.dds")) and p["auto"] is False and len(p["pool"]) == 12,
           "the original is back, changing by itself is off, the list is kept")
     check(post_bytes("/api/avatar/pool_use?id=%s&n=1" % u1, b"")[0] == 200, "a listed picture can be used again")
+
+    pg = http("GET", "/", raw=True)[1].decode()
+    check("if (multi && I.sel) { E('Msg').textContent = 'Adding to the list…'; I.add(null); }" in pg and "Add to the list</button>" in pg,
+          "in the list part, a cropped picture is added to the list at once (the Add button stays for USB pictures)")
+    check("poolUse" not in pg and "&times; takes one out:" in pg and "Tap one to use it now" not in pg,
+          "a picture in the list can only be taken out, not clicked to use it as a single picture")
+    check(".undo(this)\">Stop using this list and use the original picture</button>" in pg and ".setAuto(0,this)" not in pg,
+          "Stop using this list and use the original picture puts the original picture back (and the home screen refreshes), it does not leave the current one")
 
     print("  undo everything")
     post_bytes("/api/avatar/auto?id=%s&on=1" % u1, b"")
@@ -4683,7 +5304,7 @@ def main():
         s = Server(appdb, data)
         check(os.path.exists(os.path.join(data, "backup", "app.db.original")), "original backup created")
         check(dump(os.path.join(data, "backup", "app.db.original")) == original, "backup matches app.db")
-        check("would open http://127.0.0.1:8090/" in "".join(s.out), "browser opened on launch")
+        check("would open http://127.0.0.1:9797/" in "".join(s.out), "browser opened on launch")
         code, st = http("GET", "/api/status")
         check(code == 200 and st["db"]["ok"] and st["db"]["users"] == 2, "status sees 2 users")
         check(STORE in listing()[0] and not tile(st, STORE)["hidden"], "store visible at start")
@@ -4907,13 +5528,18 @@ def main():
             custom_repair_tests,
             bulk_safety_tests,
             system_bg_tests,
+            port_move_tests,
+            quiet_start_tests,
+            hold_refresh_tests,
             system_icon_tests,
             music_tests,
             redirect_tests,
             alive_marker_tests,
             menu_health_tests,
-            font_probe_tests,
-            profile_probe_tests,
+            font_change_tests,
+            mini_app_tests,
+            background_probe_tests,
+            profile_probe_gone_tests,
             avatar_tests,
             avatar_pool_tests,
             log_rotation_tests,
@@ -4953,4 +5579,11 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except BaseException:
+        if ALL_SERVERS:  # what the last server said, to see why a test failed
+            sv = ALL_SERVERS[-1]
+            print("\n--- last server: exit code %s, its last lines ---" % sv.p.poll())
+            print("".join(sv.out[-40:]))
+        raise

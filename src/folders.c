@@ -1,4 +1,5 @@
 #include "folders.h"
+#include "sysredirect.h"
 #include <sys/time.h>
 
 #include <ctype.h>
@@ -45,6 +46,7 @@ static struct {
   char app_db[300];
   int port;
 } F;
+
 
 void folders_set_db_path(const char *path) { snprintf(F.app_db, sizeof(F.app_db), "%s", path ? path : ""); }
 
@@ -322,17 +324,51 @@ static int place_tile(hh_t *h, const char *tid, const char *tab) {
 /* tile files                                                                */
 /* ------------------------------------------------------------------------- */
 
-/* param.json: a launcher whose "game" is our folder page. force=0 only writes when the file differs. */
+/* param.json: a launcher whose "game" is our folder page. The category decides the tab the console puts a new tile in
+ * when it installs it (tested on the console): 0 is the Games tab, 65536 the Media tab. So a folder of the Media tab gets
+ * 65536 and every other one 0, and the tile never starts in the wrong tab. */
+static void folder_tab(hh_t *h, const char *tid, char *tab, size_t n);
+static int tile_category(hh_t *h, const char *tid) {
+  char tab[16];
+  folder_tab(h, tid, tab, sizeof(tab));
+  return strcmp(tab, "media") == 0 ? 65536 : 0;
+}
+
+/* test: how a new folder tile's param.json is written, to find a way to get Start instead of the health, ratings and
+ * privacy link in the Games tab. Taken from the two Breeze versions (v1.9 sits in the Games tab, v1.9.1 in the Media tab):
+ *   0 the category only (as before the test)
+ *   1 category of the tab + all fields, Breeze 1.9.1 values (attribute 0, badge 2)
+ *   2 category of the tab + all fields, Breeze 1.9 values (attribute 1644167168, attribute3 1048576, badge 1, gameIntent)
+ *   3 category 65536 (Media) + all fields, Breeze 1.9 values (HSM puts the tile in the Games tab afterwards)
+ *   4 category of the tab + only the four Breeze 1.9 attribute values, no other extra field */
+static int g_tile_mode;
+/* the category a tile file is written with: the tab's own, or 65536 for test 4 (install as a Media tile, then it is moved) */
+static int param_cat(hh_t *h, const char *tid) { return g_tile_mode == 3 ? 65536 : tile_category(h, tid); }
+void folders_set_tile_mode(int m) { g_tile_mode = (m >= 0 && m <= 4) ? m : 0; }
+
 static int write_param(hh_t *h, const char *tid, const char *name, const char *path) {
   strbuf_t pj;
   sb_init(&pj);
-  sb_printf(&pj, "{\n  \"titleId\": \"%s\",\n  \"applicationCategoryType\": 65536,\n"
-                 "  \"deeplinkUri\": \"http://127.0.0.1:%d/folder/%s\",\n"
+  int cat = param_cat(h, tid);
+  int full = g_tile_mode >= 1 && g_tile_mode <= 3;
+  int b19 = g_tile_mode >= 2;
+  sb_printf(&pj, "{\n");
+  if (full) sb_puts(&pj, "  \"ageLevel\": {\n    \"default\": 0\n  },\n");
+  sb_printf(&pj, "  \"applicationCategoryType\": %d,\n", cat);
+  if (full) sb_puts(&pj, "  \"applicationDrmType\": \"free\",\n");
+  if (g_tile_mode >= 1)
+    sb_printf(&pj, "  \"attribute\": %ld,\n  \"attribute2\": 0,\n  \"attribute3\": %ld,\n", b19 ? 1644167168L : 0L, b19 ? 1048576L : 0L);
+  if (full) sb_printf(&pj, "  \"conceptId\": \"%s\",\n", tid + 4);
+  if (g_tile_mode >= 1) sb_printf(&pj, "  \"contentBadgeType\": %d,\n", b19 ? 1 : 2);
+  if (full) sb_printf(&pj, "  \"contentId\": \"UP9000-%s_00-HSMFOLDER0000001\",\n  \"contentVersion\": \"01.000.000\",\n  \"downloadDataSize\": %d,\n", tid, b19 ? 256 : 0);
+  if (full && b19) sb_puts(&pj, "  \"gameIntent\": {\n    \"permittedIntents\": [\n      {\n        \"intentType\": \"launchActivity\"\n      }\n    ]\n  },\n");
+  sb_printf(&pj, "  \"deeplinkUri\": \"http://127.0.0.1:%d/folder/%s\",\n"
                  "  \"localizedParameters\": {\n    \"defaultLanguage\": \"en-US\",\n"
-                 "    \"en-US\": {\n      \"titleName\": ",
-            tid, F.port, tid);
+                 "    \"en-US\": {\n      \"titleName\": ", F.port, tid);
   sb_json_str(&pj, name);
-  sb_puts(&pj, "\n    }\n  }\n}\n");
+  sb_puts(&pj, "\n    }\n  }");
+  if (full) sb_puts(&pj, ",\n  \"masterVersion\": \"01.00\",\n  \"requiredSystemSoftwareVersion\": \"0x0000000000000000\",\n  \"sdkVersion\": \"0x0000000000000000\",\n  \"versionFileUri\": \"\"");
+  sb_printf(&pj, ",\n  \"titleId\": \"%s\"\n}\n", tid);
   int rc = pj.oom ? -1 : write_file(path, pj.data, pj.len);
   sb_free(&pj);
   if (rc) {
@@ -502,6 +538,37 @@ static void note_folder_deleted(const char *tid) {
   g_del_next = (g_del_next + 1) % 8;
 }
 
+/* A look only, to find out why a deleted folder's tile can stay on the screen: where the tile still is, in the
+ * databases and on disk, at a moment after the delete. */
+void folders_log_delete_state(hh_t *h, const char *label) {
+  int last = (g_del_next + 7) % 8;
+  const char *tid = g_del_id[last];
+  if (!tid[0]) return;
+  long long ic = 0, ci = 0, cm = 0, ct = 0;
+  char cid[64], sql[200], t[80];
+  snprintf(cid, sizeof(cid), "cid:local:%s", tid);
+  for (int i = 0; i < h->nusers; i++) {
+    snprintf(t, sizeof(t), "tbl_iconinfo_%s", h->users[i]);
+    if (table_exists(h, t)) {
+      snprintf(sql, sizeof(sql), "SELECT count(*) FROM main.\"%s\" WHERE titleId=?1", t);
+      ic += count1(h, sql, tid);
+    }
+    snprintf(t, sizeof(t), "tbl_concepticoninfo_%s", h->users[i]);
+    if (table_exists(h, t)) {
+      snprintf(sql, sizeof(sql), "SELECT count(*) FROM main.\"%s\" WHERE localConceptId=?1", t);
+      ci += count1(h, sql, cid);
+    }
+  }
+  if (table_exists(h, "tbl_conceptmetadata")) cm = count1(h, "SELECT count(*) FROM main.tbl_conceptmetadata WHERE localConceptId=?1", cid);
+  if (table_exists(h, "tbl_contentinfo")) ct = count1(h, "SELECT count(*) FROM main.tbl_contentinfo WHERE titleId=?1", tid);
+  char dir[420], mp[600] = "";
+  struct stat sb;
+  snprintf(dir, sizeof(dir), "%s/%s", F.app_dir, tid);
+  if (g_meta_dir[0]) snprintf(mp, sizeof(mp), "%s/%s", g_meta_dir, tid);
+  hh_log("folder %s: after the delete (%s): rows iconinfo %lld, concepticoninfo %lld, conceptmetadata %lld, contentinfo %lld; directory %s, appmeta copy %s",
+         tid, label, ic, ci, cm, ct, stat(dir, &sb) == 0 ? "yes" : "no", mp[0] && stat(mp, &sb) == 0 ? "yes" : "no");
+}
+
 static void log_install_state(hh_t *h, const char *tid) {
   char p[420], del[64] = "never deleted in this run";
   struct stat sb;
@@ -535,7 +602,14 @@ static void log_install_state(hh_t *h, const char *tid) {
 }
 
 /* Writes the files, registers the tile and puts it on its tab. */
-static int install_tile(hh_t *h, const char *tid, char *note, size_t notesz) {
+static int g_soft_ok;
+int folders_take_soft_ok(void) {
+  int v = g_soft_ok;
+  g_soft_ok = 0;
+  return v;
+}
+
+static int install_tile_inner(hh_t *h, const char *tid, char *note, size_t notesz) {
   if (write_tile(h, tid)) {
     hh_log("folder %s: writing tile files failed: %s", tid, h->err);
     return -1;
@@ -580,6 +654,16 @@ static int install_tile(hh_t *h, const char *tid, char *note, size_t notesz) {
   int moved = place_tile(h, tid, tab);
   hh_log("folder %s: placed on %s tab (changed=%d)", tid, tab, moved);
   return 0;
+}
+
+/* The whole install runs with the folder gate closed: the put-back of names, the re-hide, the folder repair and
+ * "folders first" must not write to the database while the console is busy with the tile (an install took 12 to
+ * 32 s with them running, 6 s without). */
+static int install_tile(hh_t *h, const char *tid, char *note, size_t notesz) {
+  folders_hold(1);
+  int rc = install_tile_inner(h, tid, note, notesz);
+  folders_hold(0);
+  return rc;
 }
 
 static void folder_tab(hh_t *h, const char *tid, char *tab, size_t n);
@@ -876,6 +960,21 @@ static int folder_unchanged(hh_t *h, const char *tid, const char *name, const ch
   return same && i == n;
 }
 
+int folders_has_tile(hh_t *h, const char *tid) { return tile_present(h, tid); }
+
+/* register the tile again with the one-tile install; the console may redraw it by itself */
+int folders_soft_install(hh_t *h, const char *tid) {
+  g_soft_ok = 0;
+  if (!tile_present(h, tid)) return 0;
+  long t_soft = now_ms();
+  char dummy[200] = "";
+  int src = install_tile(h, tid, dummy, sizeof(dummy));
+  hh_log("folder %s: soft redraw: the tile was installed again in %ld ms (%s)", tid, now_ms() - t_soft,
+         src == 0 ? "ok, no home screen restart is asked for" : "it failed, the home screen is restarted as usual");
+  g_soft_ok = src == 0;
+  return g_soft_ok;
+}
+
 static int folders_save_impl(hh_t *h, const char *tid_in, const char *name_in, const char *tab,
                              const char *color, int style, const char *items_csv, char *out_tid,
                              char *note, size_t notesz, int *changed) {
@@ -1037,6 +1136,9 @@ static int folders_save_impl(hh_t *h, const char *tid_in, const char *name_in, c
   /* 3. the tile itself */
   int rc = update_tile(h, tid, note, notesz);
   if (rc) goto fail;
+  g_soft_ok = 0;
+  if (!t_defer && tid_in && tid_in[0]) folders_soft_install(h, tid);
+  else if (!t_defer && tile_present(h, tid)) g_soft_ok = 1; /* a new folder: the install above put its tile on the home screen, no restart is needed */
   hh_log("folder %s: saved, %d game(s), %d hide failure(s), %d removed (%ld ms in all)", tid, n, missing, nrem,
          now_ms() - t_start);
   if (missing && note && !note[0])
@@ -1195,9 +1297,13 @@ int folders_delete(hh_t *h, const char *tid) {
   for (int i = 0; i < n; i++) hh_unhide(h, show[i]);
   free(show);
 
+  int row_before = tile_present(h, tid);
   int un = plat_app_uninstall(tid);
+  int row_after_un = tile_present(h, tid);
   purge_tile_rows(h, tid);
   hh_log("folder %s: deleted (uninstall 0x%08X, %d game(s) shown)", tid, (unsigned)un, n);
+  hh_log("folder %s: delete, tile in app.db: before the uninstall %s, right after it %s, after our clean-up %s", tid,
+         row_before ? "yes" : "no", row_after_un ? "yes" : "no", tile_present(h, tid) ? "yes" : "no");
   note_folder_deleted(tid);
   remove_tile_files(tid);
   remove_meta_dir(tid);
@@ -1273,6 +1379,25 @@ static int folders_set_bg_impl(hh_t *h, const char *tid, const unsigned char *im
       return -1;
     }
     hh_log("folder %s: background set (%zu bytes)", tid, dl);
+    /* The tile is already registered: put the picture into its folder and point the database at it, no install. */
+    if (tile_present(h, tid)) {
+      char tp[420];
+      snprintf(tp, sizeof(tp), "%s/%s/sce_sys/pic0.dds", F.app_dir, tid);
+      char tdir[420];
+      snprintf(tdir, sizeof(tdir), "%s/%s/sce_sys", F.app_dir, tid);
+      mkdirs(tdir);
+      unsigned char *d2 = NULL;
+      size_t l2 = 0;
+      if (read_file(dds_path, &d2, &l2) == 0) {
+        int wr = write_file(tp, d2, l2);
+        free(d2);
+        if (!wr && custom_folder_bg_point(h, tid, tp) > 0) {
+          hh_log("folder %s: background put on the tile without an install", tid);
+          return 0;
+        }
+      } else free(d2);
+      hh_log("folder %s: the background could not be put on the tile directly; installing", tid);
+    }
   } else {
     unlink(dds_path);
     unlink(jpg_path);
@@ -1342,7 +1467,58 @@ static int fix_tile_name(hh_t *h, const char *tid) {
       free(old);
     }
   }
-  return custom_fix_folder_name(h, tid, name) > 0;
+  /* a tile file from an earlier version (or of a folder whose tab was changed) can have the wrong category: the console
+   * would put the tile in the other tab whenever it registers it again, so the file is rewritten to match the tab */
+  int moved = 0;
+  {
+    char path[520], wantcat[64];
+    unsigned char *old = NULL;
+    size_t ol = 0;
+    snprintf(path, sizeof(path), "%s/%s/sce_sys/param.json", F.app_dir, tid);
+    snprintf(wantcat, sizeof(wantcat), "\"applicationCategoryType\": %d,", param_cat(h, tid));
+    if (name[0] && read_file(path, &old, &ol) == 0) {
+      char *z = realloc(old, ol + 1);
+      if (z) {
+        old = (unsigned char *)z;
+        old[ol] = 0;
+        if (!strstr((char *)old, wantcat) || (!(g_tile_mode >= 1 && g_tile_mode <= 3) && strstr((char *)old, "\"contentId\""))) {
+          if (write_param(h, tid, name, path) == 0) {
+            hh_log("folder %s: the tile's own file now has category %d", tid, param_cat(h, tid));
+            moved = 1;
+          }
+        }
+      }
+      free(old);
+    }
+  }
+  /* the tile's link must point at the port we listen on now (a folder made while the menu was on another
+   * port still has the old one, in its own file and in the console's databases) */
+  {
+    char path[520], want[220], url[160];
+    unsigned char *old = NULL;
+    size_t ol = 0;
+    snprintf(url, sizeof(url), "http://127.0.0.1:%d/folder/%s", F.port, tid);
+    snprintf(want, sizeof(want), "\"deeplinkUri\": \"%s\"", url);
+    snprintf(path, sizeof(path), "%s/%s/sce_sys/param.json", F.app_dir, tid);
+    if (read_file(path, &old, &ol) == 0) {
+      char *z = realloc(old, ol + 1);
+      if (z) {
+        old = (unsigned char *)z;
+        old[ol] = 0;
+        if (!strstr((char *)old, want) && strstr((char *)old, "\"deeplinkUri\": \"http://127.0.0.1:") && name[0] &&
+            write_param(h, tid, name, path) == 0) {
+          hh_log("folder %s: the tile's own file now points at port %d", tid, F.port);
+          moved = 1;
+        }
+      }
+      free(old);
+    }
+    if (sysredirect_relink(h, tid, url) > 0) {
+      hh_log("folder %s: the tile's link in the console's database now points at port %d", tid, F.port);
+      moved = 1;
+    }
+  }
+  return (custom_fix_folder_name(h, tid, name) > 0) | moved;
 }
 
 static int reapply_impl(hh_t *h, int *fixed, int patient, long quiet) {

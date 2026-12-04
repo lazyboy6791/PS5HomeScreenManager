@@ -504,7 +504,16 @@ function padKey(e) {
   e.preventDefault();
   lastPad = Date.now();
   next.focus();
-  if (next.scrollIntoView) next.scrollIntoView(false);
+  if (next.classList && next.classList.contains('tile')) showTile(next);
+  else if (next.scrollIntoView) next.scrollIntoView(false);
+}
+
+/* Scroll just far enough that the whole highlighted tile is on screen, with some room below it (the highlight frame,
+ * the pop-out and the gap to the next row are outside the tile's own box). */
+function showTile(t) {
+  var r = t.getBoundingClientRect(), h = window.innerHeight || document.documentElement.clientHeight, m = 40;
+  if (r.bottom > h - m) window.scrollBy(0, Math.ceil(r.bottom - h + m));
+  else if (r.top < m) window.scrollBy(0, Math.floor(r.top - m));
 }
 
 function pointerMove(x, y, target) {

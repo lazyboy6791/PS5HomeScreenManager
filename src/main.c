@@ -2,7 +2,7 @@
  *
  * Launch from Payload Manager. The ELF starts a small web server and opens
  * its menu in the PS5 browser. The same menu is reachable from any phone or
- * PC on the network at http://<PS5-IP>:8090/
+ * PC on the network at http://<PS5-IP>:9797/
  */
 #include <arpa/inet.h>
 #include <errno.h>
@@ -45,9 +45,10 @@
 #include "log.h"
 #include "updater.h"
 #include "usbpics.h"
+#include "font.h"
 #include "webui_html.h"
 
-#define HH_PORT 8090
+#define HH_PORT 9797
 
 #ifndef HH_DEFAULT_REPO
 #define HH_DEFAULT_REPO ""
@@ -73,17 +74,93 @@ typedef struct {
   int  folder_edit;   /* folder page: show the "Edit this folder in Home Screen Manager" link under the games */
   int  folder_debug;  /* folder page: show what the controller sends (for testing) */
   int  theme;         /* 0 dark, 1 light: for the menu and the folder page, on every device */
+  int  quiet_start;   /* no "running" notification when Home Screen Manager starts */
+  int  hold_refresh;  /* make several changes first: no automatic home screen restarts, a button restarts it by hand */
+  int  tile_mode;     /* test: extra param.json fields for a new folder tile (0 to 4) */
+  int  bulk_raw;      /* test: the bulk background job writes the picture as it is (a JPG), not converted files */
   char repo[128];     /* GitHub "owner/name" for updates */
 } settings_t;
 
 /* Set when a folder was created or really changed and the home screen should be
  * restarted to show it. The background thread does it (after putting the tile
  * positions right), so two database passes never run at once. */
+static volatile int g_hold_pending;   /* changes were made while restarts were held back: the home screen has not shown them yet */
 static volatile int g_refresh_request;
 static volatile int g_import_running; /* an import is running: folder changes wait */
 static volatile int g_refresh_full;  /* a change that needs the home screen restarted (not only redrawn) */
+static volatile int g_refresh_watch; /* the refresh follows a deleted folder: log where its tile still is (a look only) */
 static volatile int g_refresh_quick; /* the change is done (a bulk run): restart the home screen at once */
 static volatile int g_refresh_hold;  /* a refresh is under way: the repair of custom names waits until it is over */
+/* restarts the home screen; a font change that has not been seen to work is watched */
+static char g_fw_note_path[300];
+static char g_fw_now[32];
+
+/* the system software version is kept; when it changed (an update puts the console's own files back) a note stays in the menu until it is dismissed */
+static void fw_check(const char *data_dir) {
+  char seen_path[300], seen[32] = "";
+  snprintf(seen_path, sizeof(seen_path), "%s/fw_seen.txt", data_dir);
+  snprintf(g_fw_note_path, sizeof(g_fw_note_path), "%s/fw_note.txt", data_dir);
+  if (plat_fw_version(g_fw_now, sizeof(g_fw_now))) g_fw_now[0] = '\0';
+  font_set_fw(g_fw_now);
+  if (plat_onionhen()) { /* restarting the home screen under OnionHEN can crash the new one (the system recovers by itself); said once */
+    hh_log("jailbreak: OnionHEN is running (restarting the home screen can make it crash under OnionHEN)");
+    char hp[300];
+    snprintf(hp, sizeof(hp), "%s/hen_seen.txt", data_dir);
+    if (access(hp, F_OK) != 0) {
+      FILE *n = fopen(g_fw_note_path, "a");
+      if (n) {
+        fputs("OnionHEN is running! Home screen manager depends on refreshing the home screen to see the changes you have made. With OnionHEN running this refresh could result in a crash with a console recovery afterwards. If that happens often please disable OnionHEN only while you are making changes to safely refresh the home screen and enable it again once you are finished. Otherwise there is no conflict between the two programs running alongside.\n", n);
+        fclose(n);
+      }
+      FILE *hf = fopen(hp, "w");
+      if (hf) {
+        fputs("seen\n", hf);
+        fclose(hf);
+      }
+    }
+  }
+  if (!g_fw_now[0]) return;
+  FILE *f = fopen(seen_path, "r");
+  if (f) {
+    if (fgets(seen, sizeof(seen), f)) seen[strcspn(seen, "\r\n")] = '\0';
+    fclose(f);
+  }
+  if (seen[0] && strcmp(seen, g_fw_now) != 0) {
+    FILE *n = fopen(g_fw_note_path, "a");
+    if (n) {
+      fputs("The system software has been updated. An update can undo some of the changes you have made. Please reapply them if you want them back.\n", n);
+      fclose(n);
+    }
+    hh_log("system software: changed from %s to %s; files the update replaced are the console's own again", seen, g_fw_now);
+  }
+  if (strcmp(seen, g_fw_now) != 0) {
+    f = fopen(seen_path, "w");
+    if (f) {
+      fprintf(f, "%s\n", g_fw_now);
+      fclose(f);
+    }
+  }
+}
+
+static void fw_note_get(char *out, size_t n) {
+  out[0] = '\0';
+  FILE *f = fopen(g_fw_note_path, "r");
+  if (!f) return;
+  size_t k = fread(out, 1, n - 1, f);
+  fclose(f);
+  out[k] = '\0';
+  for (size_t i = 0; i < k; i++)
+    if (out[i] == '\n') out[i] = ' ';
+  while (k > 0 && out[k - 1] == ' ') out[--k] = '\0';
+}
+
+static int shell_restart(void) {
+  int old = plat_shellui_pid();
+  int rc = plat_reload_shellui();
+  if (rc == 0) font_shell_restarted(old);
+  return rc;
+}
+
 static void request_home_refresh(void) {
   g_refresh_full = 1;
   g_refresh_request = 1;
@@ -99,7 +176,7 @@ static void request_home_refresh_quick(void) {
  * saved in the settings means "use this one". */
 static const char *g_default_repo = HH_DEFAULT_REPO;
 
-static settings_t g_cfg = {1, 1, 1, 0, 1, 1, 1, 1, 0, 0, HH_DEFAULT_REPO};
+static settings_t g_cfg = {1, 1, 1, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, HH_DEFAULT_REPO};
 static char g_usb_fmt[256];
 static char g_github_api[128];
 static char g_app_dir[256];
@@ -196,6 +273,7 @@ static void setup_paths(void) {
 }
 
 static void load_settings(void) {
+  g_cfg.tile_mode = 2; /* new folder tiles: all fields, Breeze 1.9 values (tested on the console: Games tab, no moving) */
   FILE *f = fopen(g_settings, "r");
   if (!f) return;
   char line[256];
@@ -212,6 +290,10 @@ static void load_settings(void) {
     if (sscanf(line, "folder_edit=%d", &v) == 1) g_cfg.folder_edit = v ? 1 : 0;
     if (sscanf(line, "folder_debug=%d", &v) == 1) g_cfg.folder_debug = v ? 1 : 0;
     if (sscanf(line, "theme=%d", &v) == 1) g_cfg.theme = v ? 1 : 0;
+    if (sscanf(line, "quiet_start=%d", &v) == 1) g_cfg.quiet_start = v ? 1 : 0;
+    if (sscanf(line, "hold_refresh=%d", &v) == 1) g_cfg.hold_refresh = v ? 1 : 0;
+    if (sscanf(line, "bulk_raw=%d", &v) == 1) g_cfg.bulk_raw = v ? 1 : 0;
+    if (sscanf(line, "hold_pending=%d", &v) == 1) g_hold_pending = v ? 1 : 0;
     if (!strncmp(line, "repo=", 5) && line[5] && strlen(line + 5) < sizeof(g_cfg.repo) &&
         upd_valid_repo(line + 5)) /* an empty value means "the default" */
       memcpy(g_cfg.repo, line + 5, strlen(line + 5) + 1);
@@ -225,9 +307,9 @@ static int save_settings(void) {
   FILE *f = fopen(tmp, "w");
   if (!f) return -1;
   fprintf(f, "open_browser=%d\nreapply=%d\nauto_check=%d\nfolders_first=%d\nshow_running=%d\n"
-             "folder_header=%d\nfolder_bar=%d\nfolder_edit=%d\nfolder_debug=%d\ntheme=%d\nrepo=%s\n",
+             "folder_header=%d\nfolder_bar=%d\nfolder_edit=%d\nfolder_debug=%d\ntheme=%d\nquiet_start=%d\nhold_refresh=%d\nhold_pending=%d\nbulk_raw=%d\ntile_mode=%d\nrepo=%s\n",
           g_cfg.open_browser, g_cfg.reapply, g_cfg.auto_check, g_cfg.folders_first,
-          g_cfg.show_running, g_cfg.folder_header, g_cfg.folder_bar, g_cfg.folder_edit, g_cfg.folder_debug, g_cfg.theme, g_cfg.repo);
+          g_cfg.show_running, g_cfg.folder_header, g_cfg.folder_bar, g_cfg.folder_edit, g_cfg.folder_debug, g_cfg.theme, g_cfg.quiet_start, g_cfg.hold_refresh, g_hold_pending ? 1 : 0, g_cfg.bulk_raw, g_cfg.tile_mode, g_cfg.repo);
   fclose(f);
   return rename(tmp, g_settings);
 }
@@ -285,12 +367,13 @@ static void handle_status(int fd) {
   sb_json_str(&sb, ip);
   sb_printf(&sb, ",\"settings\":{\"open_browser\":%d,\"reapply\":%s,\"auto_check\":%s,"
                  "\"folders_first\":%s,\"show_running\":%s,\"folder_header\":%s,\"folder_bar\":%s,"
-                 "\"folder_edit\":%s,\"folder_debug\":%s,\"theme\":\"%s\",\"repo\":",
+                 "\"folder_edit\":%s,\"folder_debug\":%s,\"quiet_start\":%s,\"hold_refresh\":%s,\"hold_pending\":%s,\"bulk_raw\":%s,\"tile_mode\":%d,\"theme\":\"%s\",\"repo\":",
             g_cfg.open_browser, g_cfg.reapply ? "true" : "false",
             g_cfg.auto_check ? "true" : "false", g_cfg.folders_first ? "true" : "false",
             g_cfg.show_running ? "true" : "false", g_cfg.folder_header ? "true" : "false",
             g_cfg.folder_bar ? "true" : "false", g_cfg.folder_edit ? "true" : "false", g_cfg.folder_debug ? "true" : "false",
-            g_cfg.theme ? "light" : "dark");
+            g_cfg.quiet_start ? "true" : "false", g_cfg.hold_refresh ? "true" : "false",
+            g_hold_pending ? "true" : "false", g_cfg.bulk_raw ? "true" : "false", g_cfg.tile_mode, g_cfg.theme ? "light" : "dark");
   sb_json_str(&sb, g_cfg.repo);
   sb_puts(&sb, ",\"default_repo\":");
   sb_json_str(&sb, g_default_repo);
@@ -301,6 +384,10 @@ static void handle_status(int fd) {
   sb_json_str(&sb, who);
   sb_printf(&sb, ",\"released_locked\":%d,\"folders_fixed\":%d", g_released,
             g_folders_fixed);
+  char fwn[900];
+  fw_note_get(fwn, sizeof(fwn));
+  sb_puts(&sb, ",\"fw_note\":");
+  sb_json_str(&sb, fwn);
   sb_puts(&sb, ",\"marker\":");
   sb_json_str(&sb, upd_marker());
   sb_printf(&sb, ",\"reapplied_at_launch\":%d", g_reapplied);
@@ -571,6 +658,107 @@ static void handle_folder_take_out(int fd, const char *query) {
 
 /* ---- USB pictures ---- */
 
+/* ---- the system font ---- */
+
+static void handle_fonts_get(int fd) {
+  strbuf_t sb;
+  sb_init(&sb);
+  font_list_json(&sb);
+  send_json(fd, 200, &sb);
+  sb_free(&sb);
+}
+
+static void handle_fonts_usb(int fd) {
+  strbuf_t sb;
+  sb_init(&sb);
+  sb_puts(&sb, "{\"ok\":true,\"fonts\":");
+  usbpics_list_font_json(&sb);
+  sb_puts(&sb, "}");
+  send_json(fd, 200, &sb);
+  sb_free(&sb);
+}
+
+/* the font itself, for the preview in the menu */
+static void handle_fonts_file(int fd, const char *query) {
+  char id[100] = "";
+  const unsigned char *b = NULL;
+  size_t l = 0;
+  int owned = 0;
+  if (http_query_get(query, "id", id, sizeof(id)) || font_load(id, &b, &l, &owned)) {
+    http_send_text(fd, 404, "text/plain", "no font");
+    return;
+  }
+  http_send(fd, 200, "font/ttf", b, l, "Cache-Control: max-age=3600\r\n");
+  if (owned) free((void *)b);
+}
+
+static void handle_fonts_apply(int fd, http_req_t *r, int restore) {
+  char id[100] = "", err[400] = "";
+  http_query_get(r->query, "id", id, sizeof(id));
+  int rc = restore ? font_restore(err, sizeof(err)) : font_apply(id, err, sizeof(err));
+  if (rc) {
+    send_error(fd, 409, err);
+    return;
+  }
+  request_home_refresh(); /* the home screen reads its fonts when it starts */
+  strbuf_t sb;
+  sb_init(&sb);
+  sb_puts(&sb, "{\"ok\":true}");
+  send_json(fd, 200, &sb);
+  sb_free(&sb);
+}
+
+/* a font of the user's own: the request body (?name=<file name>) or a file on the USB drive (?usb=<path>) */
+static void handle_fonts_add(int fd, http_req_t *r) {
+  char name[100] = "", usb[1024] = "", err[400] = "";
+  http_query_get(r->query, "name", name, sizeof(name));
+  http_query_get(r->query, "usb", usb, sizeof(usb));
+  unsigned char *body = NULL;
+  size_t len = 0;
+  if (usb[0]) {
+    http_drain(fd, r);
+    if (usbpics_read_font(usb, &body, &len)) {
+      send_error(fd, 404, "That font isn't on the USB drive any more. Plug the drive back in and try again.");
+      return;
+    }
+    if (!name[0]) {
+      const char *s = strrchr(usb, '/');
+      snprintf(name, sizeof(name), "%s", s ? s + 1 : usb);
+    }
+  } else {
+    int rc = http_read_body(fd, r, &body, &len, FONT_MAX_BYTES);
+    if (rc) {
+      send_error(fd, rc == -2 ? 413 : 400, "Send a font file (.ttf or .otf, up to 6 MB).");
+      return;
+    }
+  }
+  int rc = font_custom_add(name, body, len, err, sizeof(err));
+  free(body);
+  if (rc) {
+    send_error(fd, 409, err);
+    return;
+  }
+  strbuf_t sb;
+  sb_init(&sb);
+  sb_puts(&sb, "{\"ok\":true}");
+  send_json(fd, 200, &sb);
+  sb_free(&sb);
+}
+
+static void handle_fonts_remove(int fd, http_req_t *r) {
+  char name[100] = "", err[300] = "";
+  http_query_get(r->query, "name", name, sizeof(name));
+  if (font_custom_remove(name, err, sizeof(err))) {
+    send_error(fd, 409, err);
+    return;
+  }
+  strbuf_t sb;
+  sb_init(&sb);
+  sb_puts(&sb, "{\"ok\":true}");
+  send_json(fd, 200, &sb);
+  sb_free(&sb);
+}
+
 static void handle_usb_images(int fd) {
   strbuf_t sb;
   sb_init(&sb);
@@ -680,6 +868,22 @@ static void handle_settings(int fd, const char *query) {
   if (!http_query_get(query, "folder_bar", v, sizeof(v))) g_cfg.folder_bar = atoi(v) ? 1 : 0;
   if (!http_query_get(query, "folder_edit", v, sizeof(v))) g_cfg.folder_edit = atoi(v) ? 1 : 0;
   if (!http_query_get(query, "folder_debug", v, sizeof(v))) g_cfg.folder_debug = atoi(v) ? 1 : 0;
+  if (!http_query_get(query, "quiet_start", v, sizeof(v))) g_cfg.quiet_start = atoi(v) ? 1 : 0;
+  if (!http_query_get(query, "bulk_raw", v, sizeof(v))) {
+    int on = atoi(v) ? 1 : 0;
+    if (on != g_cfg.bulk_raw) hh_log("bulk wallpapers test: %s", on ? "on, the picture is written as it is (a JPG) for the tiles" : "off, converted files as before");
+    g_cfg.bulk_raw = on;
+  }
+  if (!http_query_get(query, "hold_refresh", v, sizeof(v))) {
+    int on = atoi(v) ? 1 : 0;
+    if (!on && g_cfg.hold_refresh && g_hold_pending) {
+      send_error(fd, 409, "Changes are waiting to be shown. Press Refresh Home Screen Manually first; the switch turns off by itself after that.");
+      return;
+    }
+    if (on != g_cfg.hold_refresh) hh_log("several changes first: %s", on ? "on, the home screen is not restarted until the button is pressed" : "off");
+    g_cfg.hold_refresh = on;
+    if (!on) g_hold_pending = 0;
+  }
   if (!http_query_get(query, "theme", v, sizeof(v))) g_cfg.theme = (!strcmp(v, "light") || atoi(v) == 1) ? 1 : 0;
   if (!http_query_get(query, "folders_first", v, sizeof(v))) {
     int on = atoi(v) ? 1 : 0;
@@ -841,8 +1045,17 @@ static void handle_open_menu(int fd, const char *query) {
 
 static void handle_reload(int fd, const char *query) {
   (void)query;
-  if (plat_reload_shellui()) send_error(fd, 500, "Could not find the home screen process.");
-  else send_ok(fd, "Home screen restarting");
+  if (shell_restart()) {
+    send_error(fd, 500, "Could not find the home screen process.");
+    return;
+  }
+  if (g_cfg.hold_refresh) { /* several changes first: the restart by hand ends it, the switch goes off again */
+    g_cfg.hold_refresh = 0;
+    g_hold_pending = 0;
+    save_settings();
+    hh_log("several changes first: the home screen was restarted by hand, the switch is off again");
+  }
+  send_ok(fd, "Home screen restarting");
 }
 
 static void handle_update_status(int fd) {
@@ -954,7 +1167,8 @@ static void *folder_job_worker(void *arg) {
       sb_error_json(&sb, h.err);
     } else {
       sb_saved_json(&sb, &h, out_id, note, changed);
-      if (a->refresh && changed) request_home_refresh();
+      int soft_ok = folders_take_soft_ok();
+      if (a->refresh && changed && !soft_ok) request_home_refresh();
     }
     hh_close(&h);
   }
@@ -1124,7 +1338,8 @@ static void handle_folder_save(int fd, http_req_t *r) {
     sb_saved_json(&sb, &h, out_id, note, changed);
     send_json(fd, 200, &sb);
     sb_free(&sb);
-    if (refresh && changed) request_home_refresh();
+    int soft_ok = folders_take_soft_ok();
+    if (refresh && changed && !soft_ok) request_home_refresh();
   }
   free(items);
   hh_close(&h);
@@ -1144,6 +1359,7 @@ static void handle_folder_delete(int fd, const char *query) {
   }
   if (folders_delete(&h, id)) send_error(fd, 409, h.err);
   else {
+    g_refresh_watch = 1;
     request_home_refresh(); /* the console doesn't repaint by itself: the deleted tile stays until the home screen restarts */
     send_ok(fd, "Folder removed. Its games are back on the home screen.");
   }
@@ -1189,13 +1405,14 @@ static void handle_folder_icon_set(int fd, http_req_t *r) {
   char lv[8] = "";
   int later = !http_query_get(r->query, "later", lv, sizeof(lv)) && atoi(lv);
   if (later) folders_defer_install(1);
+  int existed = want_refresh && !later && folders_has_tile(&h, id);
   int icon_bad = folders_set_icon(&h, id, reset ? NULL : body, len);
   if (later) folders_forget_pending();
   if (icon_bad) {
     send_error(fd, 409, h.err);
   } else {
     send_ok(fd, reset ? "Back to the automatic icon." : "Folder picture updated.");
-    if (want_refresh) request_home_refresh();
+    if (want_refresh && !(existed ? folders_soft_install(&h, id) : folders_has_tile(&h, id))) request_home_refresh(); /* a new tile was installed by the step itself */
   }
   free(body);
   hh_close(&h);
@@ -1316,7 +1533,12 @@ static void handle_custom_bg(int fd, http_req_t *r) {
     send_error(fd, 500, h.err);
     return;
   }
-  if (custom_set_bg(&h, id, reset ? NULL : body, len)) send_error(fd, 409, h.err);
+  char sm[8] = "";
+  http_query_get(r->query, "small", sm, sizeof(sm));
+  custom_set_small(reset ? 0 : atoi(sm));
+  int brc = custom_set_bg(&h, id, reset ? NULL : body, len);
+  custom_set_small(0);
+  if (brc) send_error(fd, 409, h.err);
   else send_ok(fd, reset ? "Original background back." : "Background saved.");
   free(body);
   hh_close(&h);
@@ -1366,13 +1588,14 @@ static void handle_folder_bg_set(int fd, http_req_t *r) {
   char lv[8] = "";
   int later = !http_query_get(r->query, "later", lv, sizeof(lv)) && atoi(lv);
   if (later) folders_defer_install(1);
+  int existed = want_refresh && !later && folders_has_tile(&h, id);
   int bg_bad = folders_set_bg(&h, id, reset ? NULL : body, len);
   if (later) folders_forget_pending();
   if (bg_bad) {
     send_error(fd, 409, h.err);
   } else {
     send_ok(fd, reset ? "Background removed." : "Background saved.");
-    if (want_refresh) request_home_refresh();
+    if (want_refresh && !(existed ? folders_soft_install(&h, id) : folders_has_tile(&h, id))) request_home_refresh(); /* a new tile was installed by the step itself */
   }
   free(body);
   hh_close(&h);
@@ -1830,117 +2053,38 @@ static void send_page(int fd, const char *html, size_t len) {
 
 /* Free space on the drive the backgrounds go to. (The tests can fake it with a file holding a number.) */
 
-/* Read-only look at the folders the system takes its own pictures from, written to the log (nothing is changed).
- * It tells which of the files other theme tools replace exist on this firmware. */
-static void probe_walk(const char *path, int depth, int *budget, int maxdepth, int maxper) {
-  DIR *d = opendir(path);
-  if (!d) {
-    hh_log("probe: %s: cannot open (%s)", path, strerror(errno));
+/* Read-only look for the pictures behind other screens (Settings, Trophies and so on), written to
+ * <data>/background_probe.txt (nothing is changed). It lists every file of the system asset folder with its size and
+ * first bytes (what is inside a .zst file too), and for every system app folder the files that could be pictures,
+ * with the app's name from the home screen database. */
+static void bgprobe_describe(const char *path, long long size, char *out, size_t n) {
+  unsigned char b[18] = {0};
+  FILE *f = fopen(path, "rb");
+  size_t got = f ? fread(b, 1, sizeof(b), f) : 0;
+  if (f) fclose(f);
+  if (got < 4) {
+    snprintf(out, n, "cannot read");
     return;
   }
-  struct dirent *e;
-  int shown = 0, total = 0;
-  while ((e = readdir(d))) {
-    if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
-    total++;
-    if (shown >= maxper || *budget <= 0) continue;
-    char sub[600];
-    snprintf(sub, sizeof(sub), "%s/%s", path, e->d_name);
-    struct stat sb;
-    if (lstat(sub, &sb) != 0) continue;
-    shown++;
-    (*budget)--;
-    if (S_ISDIR(sb.st_mode)) {
-      hh_log("probe: %*s%s/", depth * 2, "", sub);
-      if (depth < maxdepth) probe_walk(sub, depth + 1, budget, maxdepth, maxper);
+  if (b[0] == 0x28 && b[1] == 0xB5 && b[2] == 0x2F && b[3] == 0xFD && got >= 6) {
+    int desc = b[4], fcs = desc >> 6, single = (desc >> 5) & 1, dict = desc & 3;
+    size_t at = 5 + (single ? 0 : 1) + (dict == 3 ? 4 : dict);
+    int fcs_len = fcs == 0 ? (single ? 1 : 0) : (fcs == 1 ? 2 : fcs == 2 ? 4 : 8);
+    unsigned long long cs = 0;
+    if (fcs_len && at + fcs_len <= got) {
+      for (int k = fcs_len - 1; k >= 0; k--) cs = cs << 8 | b[at + k];
+      if (fcs_len == 2) cs += 256;
+      snprintf(out, n, "zstd, unpacked %llu bytes", cs);
     } else {
-      hh_log("probe: %*s%s  %lld bytes", depth * 2, "", sub, (long long)sb.st_size);
+      snprintf(out, n, "zstd, unpacked size not stored");
     }
+    return;
   }
-  closedir(d);
-  if (total > shown) hh_log("probe: %*s%s: %d more entries not listed", depth * 2, "", path, total - shown);
+  (void)size;
+  snprintf(out, n, "starts %02x %02x %02x %02x", b[0], b[1], b[2], b[3]);
 }
 
-static void probe_system_art(void) {
-  if (getenv("HH_NO_PROBE")) return;
-  static const struct { const char *path; int depth, per; } roots[] = {
-      {"/system_ex/vsh_asset", 3, 200},
-      {"/mnt/rnps/apps", 3, 4},
-      {"/system_ex/rnps/apps", 4, 4},
-      {"/user/appmeta", 2, 4},
-  };
-  hh_log("probe: read-only look at the system picture folders starts");
-  for (size_t i = 0; i < sizeof(roots) / sizeof(roots[0]); i++) {
-    int budget = i == 0 ? 300 : 120;
-    hh_log("probe: ---- %s", roots[i].path);
-    probe_walk(roots[i].path, 1, &budget, roots[i].depth, roots[i].per);
-  }
-  /* every system app folder: which of the picture files it has (one short line each) */
-  {
-    DIR *d = opendir("/system_ex/rnps/apps");
-    struct dirent *e;
-    hh_log("probe: ---- picture files per system app (/system_ex/rnps/apps/<id>)");
-    while (d && (e = readdir(d))) {
-      if (e->d_name[0] == '.') continue;
-      char p1[600], p2[600], p3[600];
-      struct stat sb;
-      snprintf(p1, sizeof(p1), "/system_ex/rnps/apps/%s/icon0.png", e->d_name);
-      snprintf(p2, sizeof(p2), "/system_ex/rnps/apps/%s/pic0.dds", e->d_name);
-      snprintf(p3, sizeof(p3), "/system_ex/rnps/apps/%s/sce_sys", e->d_name);
-      hh_log("probe:   %s icon0.png=%s pic0.dds=%s sce_sys=%s", e->d_name, stat(p1, &sb) == 0 ? "yes" : "no",
-             stat(p2, &sb) == 0 ? "yes" : "no", stat(p3, &sb) == 0 ? "yes" : "no");
-    }
-    if (d) closedir(d);
-  }
-  /* the 13 system tile backgrounds: tile name, and what is inside the zstd file (read-only) */
-  {
-    char mnt[300];
-    plat_describe_mount("/system_ex/vsh_asset", mnt, sizeof(mnt));
-    hh_log("probe: /system_ex/vsh_asset is on: %s", mnt);
-    hh_t ph;
-    int have_db = hh_open(&ph, g_app_db, g_state_db) == 0;
-    DIR *d = opendir("/system_ex/vsh_asset");
-    struct dirent *e;
-    hh_log("probe: ---- system tile backgrounds (bg_NPXS*.dds.zst)");
-    while (d && (e = readdir(d))) {
-      if (strncmp(e->d_name, "bg_NPXS", 7) != 0) continue;
-      char path[600], tid[16] = "", name[200] = "";
-      snprintf(path, sizeof(path), "/system_ex/vsh_asset/%s", e->d_name);
-      snprintf(tid, sizeof(tid), "%.9s", e->d_name + 3);
-      if (have_db) hh_title_name(&ph, tid, name, sizeof(name));
-      unsigned char b[18];
-      FILE *f = fopen(path, "rb");
-      size_t got = f ? fread(b, 1, sizeof(b), f) : 0;
-      if (f) fclose(f);
-      char what[160] = "cannot read";
-      if (got >= 6 && b[0] == 0x28 && b[1] == 0xB5 && b[2] == 0x2F && b[3] == 0xFD) {
-        int desc = b[4], fcs = desc >> 6, single = (desc >> 5) & 1, dict = desc & 3;
-        size_t at = 5 + (single ? 0 : 1) + (dict == 3 ? 4 : dict);
-        int fcs_len = fcs == 0 ? (single ? 1 : 0) : (fcs == 1 ? 2 : fcs == 2 ? 4 : 8);
-        unsigned long long size = 0;
-        if (fcs_len && at + fcs_len <= got) {
-          for (int k = fcs_len - 1; k >= 0; k--) size = size << 8 | b[at + k];
-          if (fcs_len == 2) size += 256;
-          snprintf(what, sizeof(what), "zstd frame, content size %llu bytes", size);
-        } else {
-          snprintf(what, sizeof(what), "zstd frame, content size not stored");
-        }
-      } else if (got >= 4) {
-        snprintf(what, sizeof(what), "not a zstd file (starts %02x %02x %02x %02x)", b[0], b[1], b[2], b[3]);
-      }
-      hh_log("probe:   %s  \"%s\"  %s", tid, name[0] ? name : "(no tile name)", what);
-    }
-    if (d) closedir(d);
-    if (have_db) hh_close(&ph);
-  }
-  hh_log("probe: done");
-}
-
-/* Read-only look at where the console keeps its system fonts, written to <data>/font_probe.txt (nothing is
- * changed, and no write test is made: only access() and the mount flags are asked). It tells whether a font
- * changer could work at all on this firmware: which files exist, how big they are, what they start with,
- * and whether the place is writable. */
-static void font_probe_walk(FILE *out, const char *path, int depth, int maxdepth, int *budget) {
+static void bgprobe_walk(FILE *out, const char *path, int depth, int maxdepth, int *budget) {
   DIR *d = opendir(path);
   if (!d) {
     fprintf(out, "%*s%s: cannot open (%s)\n", depth * 2, "", path, strerror(errno));
@@ -1960,101 +2104,212 @@ static void font_probe_walk(FILE *out, const char *path, int depth, int maxdepth
     (*budget)--;
     if (S_ISDIR(sb.st_mode)) {
       fprintf(out, "%*s%s/\n", depth * 2, "", sub);
-      if (depth < maxdepth) font_probe_walk(out, sub, depth + 1, maxdepth, budget);
+      if (depth < maxdepth) bgprobe_walk(out, sub, depth + 1, maxdepth, budget);
     } else {
-      unsigned char b[8] = {0};
-      FILE *f = fopen(sub, "rb");
-      size_t got = f ? fread(b, 1, sizeof(b), f) : 0;
-      if (f) fclose(f);
-      char hex[32] = "cannot read";
-      if (got >= 4) snprintf(hex, sizeof(hex), "starts %02x %02x %02x %02x", b[0], b[1], b[2], b[3]);
-      fprintf(out, "%*s%s  %lld bytes, mode %o, %s\n", depth * 2, "", sub, (long long)sb.st_size,
-              (unsigned)(sb.st_mode & 0777), hex);
+      char what[96];
+      bgprobe_describe(sub, (long long)sb.st_size, what, sizeof(what));
+      fprintf(out, "%*s%s  %lld bytes, %s\n", depth * 2, "", sub, (long long)sb.st_size, what);
     }
   }
   closedir(d);
 }
 
-static void probe_fonts(void) {
-  static const char *roots[] = {"/preinst/common/font", "/system/common/font", "/system_ex/common/font"};
-  const char *over = getenv("HH_FONT_ROOT"); /* tests */
-  char path[400];
-  snprintf(path, sizeof(path), "%s/font_probe.txt", g_data_dir);
-  FILE *out = fopen(path, "w");
-  if (!out) return;
-  fprintf(out, "Home Screen Manager %s: read-only look at the system font folders (nothing was changed)\n", HH_VERSION);
-  int found = 0, writable = 0, files = 0;
-  for (size_t i = 0; i < (over ? 1 : sizeof(roots) / sizeof(roots[0])); i++) {
-    const char *r = over ? over : roots[i];
-    struct stat sb;
-    char mnt[300] = "";
-    fprintf(out, "---- %s\n", r);
-    if (stat(r, &sb) != 0) {
-      fprintf(out, "not there (%s)\n", strerror(errno));
-      continue;
-    }
-    found++;
-    plat_describe_mount(r, mnt, sizeof(mnt));
-    int w = access(r, W_OK) == 0;
-    writable += w;
-    fprintf(out, "on: %s\nwrite permission (asked, not tried): %s\n", mnt, w ? "yes" : "no");
-    int budget = 150;
-    font_probe_walk(out, r, 1, 3, &budget);
-    DIR *d = opendir(r);
-    struct dirent *e;
-    while (d && (e = readdir(d))) files += e->d_name[0] != '.';
-    if (d) closedir(d);
-  }
-  fprintf(out, "---- done\n");
-  fclose(out);
-  hh_log("fonts: looked at the system font folders (read-only): %d of %d found, %d entries in the top folders, write permission asked on %d; details in font_probe.txt",
-         found, over ? 1 : (int)(sizeof(roots) / sizeof(roots[0])), files, writable);
+static int bgprobe_picture_name(const char *name) {
+  static const char *w[] = {"bg", "back", "wall", "pic", "dds", "zst", "hub", "image", "theme", "scene"};
+  char low[260];
+  size_t i = 0;
+  for (; name[i] && i < sizeof(low) - 1; i++) low[i] = (char)((name[i] >= 'A' && name[i] <= 'Z') ? name[i] + 32 : name[i]);
+  low[i] = 0;
+  for (size_t k = 0; k < sizeof(w) / sizeof(w[0]); k++)
+    if (strstr(low, w[k])) return 1;
+  return 0;
 }
 
-/* Read-only look at where the console keeps the profile pictures (the folders of the users), written to
- * <data>/profile_probe.txt. Only names, sizes, modes and the first four bytes of each file are written, never
- * what is inside (online.json can hold names). Nothing is changed and no write is tried. */
-static void probe_profiles(void) {
-  static const struct { const char *path; int maxdepth; } roots[] = {
-      {"/system_data/priv/cache/profile", 3},
-      {"/system_data/priv/cache", 1},
-      {"/user/home", 1},
-  };
-  const char *over = getenv("HH_PROFILE_ROOT"); /* tests */
-  char path[400];
-  snprintf(path, sizeof(path), "%s/profile_probe.txt", g_data_dir);
-  FILE *out = fopen(path, "w");
-  if (!out) return;
-  fprintf(out, "Home Screen Manager %s: read-only look at the profile picture folders (nothing was changed; file contents are not written)\n", HH_VERSION);
-  int found = 0, writable = 0, folders = 0;
-  size_t n = over ? 1 : sizeof(roots) / sizeof(roots[0]);
-  for (size_t i = 0; i < n; i++) {
-    const char *r = over ? over : roots[i].path;
-    struct stat sb;
-    char mnt[300] = "";
-    fprintf(out, "---- %s\n", r);
-    if (stat(r, &sb) != 0) {
-      fprintf(out, "not there (%s)\n", strerror(errno));
-      continue;
-    }
-    found++;
-    plat_describe_mount(r, mnt, sizeof(mnt));
-    int w = access(r, W_OK) == 0;
-    writable += w;
-    fprintf(out, "on: %s\nwrite permission (asked, not tried): %s\n", mnt, w ? "yes" : "no");
-    int budget = 200;
-    font_probe_walk(out, r, 1, over ? 3 : roots[i].maxdepth, &budget);
-    if (i == 0) {
-      DIR *d = opendir(r);
-      struct dirent *e;
-      while (d && (e = readdir(d))) folders += e->d_name[0] != '.';
-      if (d) closedir(d);
+/* every text value in a database that mentions profile or trophy (read-only), one line each: table.column = value */
+static void bgprobe_search_db(FILE *out, sqlite3 *db, const char *label) {
+  sqlite3_stmt *tabs = NULL;
+  int hits = 0, tables = 0;
+  fprintf(out, "\n==== values mentioning profile, trophy or trophies in %s\n", label);
+  if (sqlite3_prepare_v2(db, "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'", -1, &tabs, NULL) != SQLITE_OK) {
+    fprintf(out, "cannot read the table list (%s)\n", sqlite3_errmsg(db));
+    return;
+  }
+  while (sqlite3_step(tabs) == SQLITE_ROW && hits < 400) {
+    char tname[200];
+    snprintf(tname, sizeof(tname), "%s", (const char *)sqlite3_column_text(tabs, 0));
+    tables++;
+    char sql[600];
+    sqlite3_stmt *cols = NULL;
+    snprintf(sql, sizeof(sql), "PRAGMA table_info(\"%s\")", tname);
+    if (sqlite3_prepare_v2(db, sql, -1, &cols, NULL) != SQLITE_OK) continue;
+    char names[64][100];
+    int nc = 0;
+    while (sqlite3_step(cols) == SQLITE_ROW && nc < 64) snprintf(names[nc++], sizeof(names[0]), "%s", (const char *)sqlite3_column_text(cols, 1));
+    sqlite3_finalize(cols);
+    for (int c = 0; c < nc && hits < 400; c++) {
+      sqlite3_stmt *q = NULL;
+      snprintf(sql, sizeof(sql),
+               "SELECT CAST(\"%s\" AS TEXT) FROM \"%s\" WHERE typeof(\"%s\") IN ('text') AND "
+               "(\"%s\" LIKE '%%profile%%' OR \"%s\" LIKE '%%trophy%%' OR \"%s\" LIKE '%%trophies%%') LIMIT 15",
+               names[c], tname, names[c], names[c], names[c], names[c]);
+      if (sqlite3_prepare_v2(db, sql, -1, &q, NULL) != SQLITE_OK) continue;
+      while (sqlite3_step(q) == SQLITE_ROW && hits < 400) {
+        const char *v = (const char *)sqlite3_column_text(q, 0);
+        fprintf(out, "  %s.%s = %.220s%s\n", tname, names[c], v ? v : "", v && strlen(v) > 220 ? "..." : "");
+        hits++;
+      }
+      sqlite3_finalize(q);
     }
   }
-  fprintf(out, "---- done\n");
+  sqlite3_finalize(tabs);
+  fprintf(out, "(%d tables looked at, %d values listed%s)\n", tables, hits, hits >= 400 ? ", more not listed" : "");
+}
+
+static void probe_backgrounds(void) {
+  char path[400];
+  snprintf(path, sizeof(path), "%s/background_probe.txt", g_data_dir);
+  FILE *out = fopen(path, "w");
+  if (!out) return;
+  const char *assets = getenv("HH_VSH_ASSET") && getenv("HH_VSH_ASSET")[0] ? getenv("HH_VSH_ASSET") : "/system_ex/vsh_asset";
+  const char *roots[2] = {getenv("HH_RNPS_LIVE") && getenv("HH_RNPS_LIVE")[0] ? getenv("HH_RNPS_LIVE") : "/mnt/rnps/apps",
+                          getenv("HH_RNPS_SHIPPED") && getenv("HH_RNPS_SHIPPED")[0] ? getenv("HH_RNPS_SHIPPED") : "/system_ex/rnps/apps"};
+  fprintf(out, "Home Screen Manager %s: read-only look for the pictures behind other screens (nothing was changed)\n\n", HH_VERSION);
+  fprintf(out, "==== every entry of %s (3 levels)\n", assets);
+  int budget = 4000;
+  bgprobe_walk(out, assets, 1, 3, &budget);
+  hh_t ph;
+  int have_db = hh_open(&ph, g_app_db, g_state_db) == 0;
+  int apps = 0, with_pics = 0;
+  for (int r = 0; r < 2; r++) {
+    fprintf(out, "\n==== system apps in %s: the files that could be pictures (names with bg, back, wall, pic, dds, zst, hub, image, theme, scene)\n", roots[r]);
+    DIR *d = opendir(roots[r]);
+    if (!d) {
+      fprintf(out, "%s: not there (%s)\n", roots[r], strerror(errno));
+      continue;
+    }
+    struct dirent *e;
+    while ((e = readdir(d))) {
+      if (e->d_name[0] == '.') continue;
+      apps++;
+      char app[600], name[200] = "";
+      snprintf(app, sizeof(app), "%s/%s", roots[r], e->d_name);
+      if (have_db) hh_title_name(&ph, e->d_name, name, sizeof(name));
+      int wanted_all = 0;
+      {
+        char low[200];
+        size_t i = 0;
+        for (; name[i] && i < sizeof(low) - 1; i++) low[i] = (char)((name[i] >= 'A' && name[i] <= 'Z') ? name[i] + 32 : name[i]);
+        low[i] = 0;
+        wanted_all = strstr(low, "setting") || strstr(low, "trophy") || strstr(low, "trophies");
+      }
+      /* the app's files (two levels): all of them for Settings and Trophies, only the picture-like ones otherwise */
+      char buf[16384];
+      size_t bl = 0;
+      int shown = 0;
+      DIR *d1 = opendir(app);
+      struct dirent *e1;
+      while (d1 && (e1 = readdir(d1))) {
+        if (e1->d_name[0] == '.') continue;
+        char p1[1000];
+        struct stat sb;
+        snprintf(p1, sizeof(p1), "%s/%s", app, e1->d_name);
+        if (lstat(p1, &sb) != 0) continue;
+        if (S_ISDIR(sb.st_mode)) {
+          DIR *d2 = opendir(p1);
+          struct dirent *e2;
+          while (d2 && (e2 = readdir(d2))) {
+            if (e2->d_name[0] == '.') continue;
+            if (!wanted_all && !bgprobe_picture_name(e2->d_name)) continue;
+            char p2[1300];
+            struct stat s2;
+            snprintf(p2, sizeof(p2), "%s/%s", p1, e2->d_name);
+            if (lstat(p2, &s2) != 0 || S_ISDIR(s2.st_mode)) continue;
+            char what[96];
+            bgprobe_describe(p2, (long long)s2.st_size, what, sizeof(what));
+            if (bl < sizeof(buf) - 700)
+              bl += (size_t)snprintf(buf + bl, sizeof(buf) - bl, "    %s/%s  %lld bytes, %s\n", e1->d_name, e2->d_name, (long long)s2.st_size, what);
+            shown++;
+          }
+          if (d2) closedir(d2);
+        } else if (wanted_all || bgprobe_picture_name(e1->d_name)) {
+          char what[96];
+          bgprobe_describe(p1, (long long)sb.st_size, what, sizeof(what));
+          if (bl < sizeof(buf) - 700)
+            bl += (size_t)snprintf(buf + bl, sizeof(buf) - bl, "    %s  %lld bytes, %s\n", e1->d_name, (long long)sb.st_size, what);
+          shown++;
+        }
+      }
+      if (d1) closedir(d1);
+      if (shown) {
+        with_pics++;
+        fprintf(out, "  %s  \"%s\"%s\n%s", e->d_name, name[0] ? name : "(no name)", wanted_all ? "  (all files)" : "", buf);
+      }
+    }
+    closedir(d);
+  }
+  { /* the folders another tool writes pictures into: every entry (4 levels) of the appdb folders and the texture folder of five system apps */
+    static const char *ids[5] = {"NPXS40016", "NPXS40037", "NPXS40047", "NPXS40071", "NPXS40075"};
+    static const char *subs[2] = {"appdb", "assets/src/assets/texture"};
+    for (int r = 0; r < 2; r++)
+      for (int i = 0; i < 5; i++)
+        for (int k = 0; k < 2; k++) {
+          char dp[700], name[200] = "";
+          snprintf(dp, sizeof(dp), "%s/%s/%s", roots[r], ids[i], subs[k]);
+          if (access(dp, F_OK) != 0) continue;
+          if (have_db) hh_title_name(&ph, ids[i], name, sizeof(name));
+          fprintf(out, "\n==== %s  \"%s\"  (4 levels)\n", dp, name[0] ? name : "(no name)");
+          int bud = 300;
+          bgprobe_walk(out, dp, 1, 4, &bud);
+        }
+  }
+  { /* where the console keeps the pictures of store concepts (another tool looks here for tiles without pictures of their own) */
+    static const char *cm[3] = {"/user/catalog_downloader/conceptmeta", "/user/catalog_downloader/conceptmeta_v2", "/user/catalog_downloader"};
+#ifdef HH_HOST
+    if (getenv("HH_CONCEPT_DIR")) cm[0] = getenv("HH_CONCEPT_DIR");
+#endif
+    for (int i = 0; i < 3; i++) {
+      if (access(cm[i], F_OK) != 0) {
+        fprintf(out, "\n==== %s  (not found)\n", cm[i]);
+        continue;
+      }
+      fprintf(out, "\n==== %s  (3 levels)\n", cm[i]);
+      int bud = 150;
+      bgprobe_walk(out, cm[i], 1, 3, &bud);
+    }
+    if (have_db) {
+      sqlite3_stmt *st = NULL;
+      if (sqlite3_prepare_v2(ph.db, "SELECT COUNT(*) FROM tbl_conceptmetadata", -1, &st, NULL) == SQLITE_OK) {
+        if (sqlite3_step(st) == SQLITE_ROW) fprintf(out, "\n==== app.db tbl_conceptmetadata: %d rows (first 25: metaDataPath | icon0Info | pic0Info)\n", sqlite3_column_int(st, 0));
+        sqlite3_finalize(st);
+        st = NULL;
+        if (sqlite3_prepare_v2(ph.db, "SELECT metaDataPath, icon0Info, pic0Info FROM tbl_conceptmetadata LIMIT 25", -1, &st, NULL) == SQLITE_OK) {
+          while (sqlite3_step(st) == SQLITE_ROW) {
+            const unsigned char *a0 = sqlite3_column_text(st, 0), *a1 = sqlite3_column_text(st, 1), *a2 = sqlite3_column_text(st, 2);
+            fprintf(out, "  %s | %s | %s\n", a0 ? (const char *)a0 : "", a1 ? (const char *)a1 : "", a2 ? (const char *)a2 : "");
+          }
+          sqlite3_finalize(st);
+        }
+      } else fprintf(out, "\n==== app.db has no tbl_conceptmetadata\n");
+    }
+  }
+  if (have_db) bgprobe_search_db(out, ph.db, "app.db");
+  {
+    const char *ai = "/system_data/priv/mms/appinfo.db";
+#ifdef HH_HOST
+    if (getenv("HH_APPINFO_DB")) ai = getenv("HH_APPINFO_DB");
+#endif
+    sqlite3 *adb = NULL;
+    if (access(ai, F_OK) == 0 && sqlite3_open_v2(ai, &adb, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK) {
+      bgprobe_search_db(out, adb, "appinfo.db");
+    } else {
+      fprintf(out, "\n==== appinfo.db: not there or can't be opened\n");
+    }
+    if (adb) sqlite3_close(adb);
+  }
+  if (have_db) hh_close(&ph);
   fclose(out);
-  hh_log("profiles: looked at the profile picture folders (read-only): %d of %d places found, %d entries in the profile folder, write permission asked on %d; details in profile_probe.txt",
-         found, (int)n, folders, writable);
+  hh_log("backgrounds: looked at the system asset folder and %d system app folders (read-only), %d have picture-like files; details in background_probe.txt",
+         apps, with_pics);
 }
 
 static unsigned long long appmeta_free(void) {
@@ -2429,6 +2684,7 @@ static void *bulk_bg_worker(void *arg) {
     folders_hold(1);
     folders_defer_install(1);
     custom_bulk_begin();
+    custom_set_small(g_cfg.bulk_raw ? 3 : 0); /* test switch: the picture as it is */
     /* Two rounds: the folders first, registered with one install, then the games and the rest. The install
        makes the console put its own pictures back into the PS5 games, so it must come before them. */
     int done_n = 0;
@@ -2519,6 +2775,7 @@ static void *bulk_bg_worker(void *arg) {
       }
     }
     }
+    custom_set_small(0);
     custom_bulk_end(&enc_ms, &reused, &linked, &copied);
     folders_hold(0);
     if (have_sblob) sysbg_blob_free(&sblob);
@@ -2533,6 +2790,14 @@ static void *bulk_bg_worker(void *arg) {
          "%ld ms in all, %ld ms converting, %ld converted file(s) reused (%ld linked, %ld copied)%s",
          applied, no_entry, already, failed, folders, sys, total, enc_ms, reused, linked, copied,
          stopped ? "; STOPPED: the drive is almost full" : "");
+  {
+    long t_find, t_files, t_db, t_clean, t_src;
+    custom_bulk_times(&t_find, &t_files, &t_db, &t_clean, &t_src);
+    hh_log("bulk background timing: %ld ms finding the cells and reading the originals, %ld ms making the files (link, copy or convert), "
+           "%ld ms updating the database, %ld ms removing earlier files, %ld ms for the source pictures and saved records "
+           "(%ld ms in all; the rest is everything else, such as writing the log and the folder tiles)",
+           t_find, t_files, t_db, t_clean, t_src, total);
+  }
   strbuf_t sb;
   sb_init(&sb);
   sb_printf(&sb, "{\"ok\":true,\"applied\":%d,\"no_entry\":%d,\"already_set\":%d,\"failed\":%d,\"folders\":%d,\"system\":%d,\"ms\":%ld,\"converting_ms\":%ld,\"reused\":%ld,\"linked\":%ld,\"copied\":%ld,\"stopped\":%s,\"error\":",
@@ -3419,8 +3684,9 @@ static void handle_client(int fd) {
   int bulk = post && !strncmp(p, "/api/bulk/", 10);      /* reads its own body */
   int mprep = post && !strcmp(p, "/api/music/prepare");  /* reads the song itself */
   int avset = post && (!strcmp(p, "/api/avatar/set") || !strcmp(p, "/api/avatar/pool_add")); /* reads the picture itself */
+  int fontadd = post && !strcmp(p, "/api/fonts/add");  /* reads the font itself */
   if (mprep) bulk = 1;
-  if (!fsave && !ficon && !cname && !cicon && !cbg && !fbg && !asave && !iinspect && !bulk && !avset) http_drain(fd, &r);
+  if (!fsave && !ficon && !cname && !cicon && !cbg && !fbg && !asave && !iinspect && !bulk && !avset && !fontadd) http_drain(fd, &r);
 
   if (!strcmp(p, "/") || !strcmp(p, "/index.html")) {
     send_page(fd, WEBUI_HTML, WEBUI_HTML_LEN);
@@ -3448,6 +3714,12 @@ static void handle_client(int fd) {
     handle_usb_images(fd);
   } else if (!strcmp(p, "/api/usb_pic")) {
     handle_usb_pic(fd, r.query);
+  } else if (!strcmp(p, "/api/fonts")) {
+    handle_fonts_get(fd);
+  } else if (!strcmp(p, "/api/fonts/usb")) {
+    handle_fonts_usb(fd);
+  } else if (!strcmp(p, "/api/fonts/file")) {
+    handle_fonts_file(fd, r.query);
   } else if (!strcmp(p, "/api/avatar")) {
     handle_avatar_get(fd);
   } else if (!strcmp(p, "/api/avatar/picture")) {
@@ -3522,6 +3794,14 @@ static void handle_client(int fd) {
     send_error(fd, 405, "Use POST for this action.");
   } else if (http_is_cross_origin(&r)) {
     send_error(fd, 403, "Requests from other web sites are not allowed.");
+  } else if (!strcmp(p, "/api/fonts/apply")) {
+    handle_fonts_apply(fd, &r, 0);
+  } else if (!strcmp(p, "/api/fonts/restore")) {
+    handle_fonts_apply(fd, &r, 1);
+  } else if (!strcmp(p, "/api/fonts/add")) {
+    handle_fonts_add(fd, &r);
+  } else if (!strcmp(p, "/api/fonts/remove")) {
+    handle_fonts_remove(fd, &r);
   } else if (!strcmp(p, "/api/bulk/info")) {
     handle_bulk_info(fd, &r);
   } else if (!strcmp(p, "/api/bulk/prefs")) {
@@ -3593,6 +3873,9 @@ static void handle_client(int fd) {
     handle_undo_everything(fd, &r);
   } else if (!strcmp(p, "/api/restore")) {
     handle_restore(fd);
+  } else if (!strcmp(p, "/api/fw_note/dismiss")) {
+    unlink(g_fw_note_path);
+    send_ok(fd, "ok");
   } else if (!strcmp(p, "/api/reload_shell")) {
     handle_reload(fd, r.query);
   } else if (!strcmp(p, "/api/open_menu")) {
@@ -3744,20 +4027,30 @@ static long long db_stamp(void) {
 }
 static void custom_repair(hh_t *h) {
   if (g_import_running || g_refresh_hold) return; /* a bulk run, an import or a refresh is under way: later */
+  if (folders_busy()) return; /* a folder is being saved or installed: the console rewrites the database of all apps then, and putting values back at the same time slowed an install from 5 to 103 seconds. The database has changed by the end, so it is all put back right after */
   int force = g_force_custom;
   g_force_custom = 0;
   long long stamp = db_stamp();
   if (!force && stamp == g_custom_stamp) return;
+  int fixed = 0;
   if (custom_rows(h) > 0) {
-    int fixed = 0;
     custom_reapply(h, &fixed);
     if (fixed) hh_log("custom names, pictures and backgrounds: put back %d value(s) the system changed", fixed);
   }
-  g_custom_stamp = db_stamp();
+  if (fixed) {
+    g_custom_stamp = db_stamp(); /* our own writes are not the console's; one more look follows, in case it wrote meanwhile */
+    g_force_custom = 1;
+  } else {
+    g_custom_stamp = stamp; /* the stamp from before the look: a write by the console while this ran is seen at the next pass */
+  }
 }
 
 static void watchdog_pass(hh_t *h) {
   if (h->nusers == 0) return;
+  /* A folder is being saved or installed: the console is rewriting the database for all apps at that moment, and
+     putting values back at the same time made one install take 103 seconds instead of 5. It is all put back
+     right after, because the database has changed by then. */
+  if (folders_busy()) return;
   int rehidden = 0, folders = 0, arranged = 0;
   if (g_cfg.reapply) rehide_now(h, &rehidden);
   if (db_stamp() != g_custom_stamp) g_db_activity = time(NULL);
@@ -3833,6 +4126,7 @@ static void *rehide_watchdog(void *arg) {
   (void)arg;
   char prev[32];
   game_now(prev, sizeof(prev));
+  char mini_prev[64] = "";
   while (g_running) {
     int closed = 0, refresh = 0;
     char closed_tid[32] = "";
@@ -3840,6 +4134,16 @@ static void *rehide_watchdog(void *arg) {
       usleep(250000);
       char now[32];
       game_now(now, sizeof(now));
+      { /* a look only: which small app (the web browser is one) the system says is open; it is written down when it changes */
+        char mt[48] = "", mnow[64] = "";
+        uint32_t mid = 0;
+        if (plat_running_mini(mt, sizeof(mt), &mid) == 0) snprintf(mnow, sizeof(mnow), "%s (app id %08x)", mt[0] ? mt : "unknown title", mid);
+        if (strcmp(mnow, mini_prev)) {
+          if (mnow[0]) hh_log("small app open: %s%s%s", mnow, now[0] ? ", over the game " : "", now);
+          else hh_log("small app closed: %s", mini_prev);
+          snprintf(mini_prev, sizeof(mini_prev), "%s", mnow);
+        }
+      }
       if (prev[0] && !now[0]) {
         hh_log("%s is closed: checking the home screen right away", prev);
         g_force_custom = 1;
@@ -3872,12 +4176,21 @@ static void *rehide_watchdog(void *arg) {
       /* A bulk run is finished: restart the home screen at once. Nothing here opens the database (a
        * lock held by the console could make that wait for up to 10 seconds); the normal checks run
        * again right after the restart. */
+      if (g_cfg.hold_refresh) { /* several changes first: the button restarts the home screen */
+        g_refresh_quick = 0;
+        g_refresh_full = 0;
+        g_refresh_request = 0;
+        g_hold_pending = 1;
+        save_settings();
+        hh_log("home screen refresh: held back (several changes first), the button restarts it");
+        continue;
+      }
       g_refresh_hold = 1;
       g_refresh_quick = 0;
       g_refresh_full = 0;
       g_refresh_request = 0;
       hh_log("home screen refresh: the change is done, restarting right away");
-      int rc = plat_reload_shellui();
+      int rc = shell_restart();
       hh_log("home screen refresh: restarting the home screen process%s", rc ? " (the process wasn't found)" : "");
       g_refresh_hold = 0;
       continue;
@@ -3917,7 +4230,11 @@ static void *rehide_watchdog(void *arg) {
         hh_log("home screen refresh: the change is done, restarting right away");
       } else {
         hh_log("home screen refresh: the folder change is done, putting the tile positions right first");
+        int watch = g_refresh_watch;
+        g_refresh_watch = 0;
+        if (watch) folders_log_delete_state(&h, "at the start");
         for (int i = 0; i < 8 && g_running; i++) usleep(250000);
+        if (watch) folders_log_delete_state(&h, "2 s later");
         watchdog_pass(&h);
         if (!folders_busy() && !g_import_running) { /* a deleted folder's tile can still be in the database: take it away now, so that one restart is enough */
           int left = 0;
@@ -3927,9 +4244,17 @@ static void *rehide_watchdog(void *arg) {
             folders_sweep_tiles_removed();
           }
         }
+        if (watch) folders_log_delete_state(&h, "after the clean-up");
       }
       hh_close(&h);
-      int rc = plat_reload_shellui();
+      if (g_cfg.hold_refresh) { /* the positions are right; only the restart waits for the button */
+        g_hold_pending = 1;
+        save_settings();
+        hh_log("home screen refresh: tile positions put right, the restart is held back (several changes first)");
+        g_refresh_hold = 0;
+        continue;
+      }
+      int rc = shell_restart();
       hh_log("home screen refresh: restarting the home screen process%s", rc ? " (the process wasn't found)" : "");
       g_refresh_hold = 0;
       continue;
@@ -4131,6 +4456,7 @@ int main(void) {
   folders_cfg_t fcfg = {g_data_dir, g_app_dir, HH_PORT};
   folders_init(&fcfg);
   folders_set_appmeta_dir(g_appmeta_dir);
+  folders_set_tile_mode(g_cfg.tile_mode);
   folders_set_db_path(g_app_db);
   {
     char sd[320];
@@ -4138,9 +4464,15 @@ int main(void) {
     plat_set_stage_dir(sd);
     plat_unmask_leftover();
   }
-  if (getenv("HH_PROBE")) probe_system_art(); /* a long read-only listing, only for diagnosis */
-  probe_fonts();
-  probe_profiles();
+  { /* the profile folder, font and database looks are gone: take away the files they left */
+    static const char *gone[] = {"profile_probe.txt", "font_probe.txt", "database_probe.txt"};
+    for (size_t gi = 0; gi < sizeof(gone) / sizeof(gone[0]); gi++) {
+      char old[400];
+      snprintf(old, sizeof(old), "%s/%s", g_data_dir, gone[gi]);
+      unlink(old);
+    }
+  }
+  probe_backgrounds();
   launch_cfg_t lcfg = {g_app_dir, g_appmeta_dir};
   launch_init(&lcfg);
   custom_cfg_t ccfg = {g_data_dir, g_appmeta_dir};
@@ -4156,6 +4488,8 @@ int main(void) {
     if (getenv("HH_APPINFO_DB")) ai = getenv("HH_APPINFO_DB");
 #endif
     sysredirect_init(g_data_dir, ai);
+    font_init(g_data_dir);
+    fw_check(g_data_dir);
   }
   /* safety copies of the home screen database */
   char err[256] = "";
@@ -4197,7 +4531,11 @@ int main(void) {
   char ip[64] = "";
   char url[96];
   snprintf(url, sizeof(url), "http://127.0.0.1:%d/", HH_PORT);
-  if (plat_get_ip(ip, sizeof(ip)) == 0)
+  int first_boot_start = first_start_since_boot();
+  if (g_cfg.quiet_start) {
+    hh_log("startup: no notification (switched off in Start-Up Options)");
+    plat_get_ip(ip, sizeof(ip));
+  } else if (plat_get_ip(ip, sizeof(ip)) == 0)
     plat_notify("Home Screen Manager %s running\nMenu: http://%s:%d%s", HH_VERSION, ip, HH_PORT,
                 g_reapplied ? "\n(re-hid tiles the system restored)" : "");
   else
@@ -4205,7 +4543,6 @@ int main(void) {
 
   if (g_cfg.auto_check && g_cfg.repo[0]) upd_start_check(1);
 
-  int first_boot_start = first_start_since_boot();
   int open_menu = (g_cfg.open_browser == 1 ||
                    (g_cfg.open_browser == 2 && (was_running || !first_boot_start)));
   hh_log("startup: menu mode %d, already running %d, first start since boot %d -> %s",

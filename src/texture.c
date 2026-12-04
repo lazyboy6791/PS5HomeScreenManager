@@ -1,10 +1,12 @@
 #include "texture.h"
 
 #include <math.h>
+#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <unistd.h>
 
 #include "icons.h"
 
@@ -444,20 +446,12 @@ static size_t level_size(unsigned dxgi, int w, int h) {
   return (size_t)w * h * 4;
 }
 
-static void encode_level(const uint8_t *img, int w, int h, unsigned dxgi, uint8_t *out) {
+/* compressed levels: the blocks of rows by0..by1 (pixel rows, a multiple of 4) */
+static void encode_rows(const uint8_t *img, int w, int h, unsigned dxgi, uint8_t *out, int by0, int by1) {
   int bb = block_bytes(dxgi);
-  if (!bb) {
-    int bgr = dxgi == DXGI_BGRA8 || dxgi == DXGI_BGRA8_SRGB;
-    for (size_t i = 0; i < (size_t)w * h; i++) {
-      out[i * 4 + 0] = img[i * 4 + (bgr ? 2 : 0)];
-      out[i * 4 + 1] = img[i * 4 + 1];
-      out[i * 4 + 2] = img[i * 4 + (bgr ? 0 : 2)];
-      out[i * 4 + 3] = img[i * 4 + 3];
-    }
-    return;
-  }
   uint8_t px[16][4];
-  for (int by = 0; by < h; by += 4)
+  out += (size_t)(by0 / 4) * (size_t)((w + 3) / 4) * (size_t)bb;
+  for (int by = by0; by < by1 && by < h; by += 4)
     for (int bx = 0; bx < w; bx += 4) {
       get_block(img, w, h, bx, by, px);
       if (dxgi == DXGI_BC1 || dxgi == DXGI_BC1_SRGB) {
@@ -470,6 +464,68 @@ static void encode_level(const uint8_t *img, int w, int h, unsigned dxgi, uint8_
       }
       out += bb;
     }
+}
+
+typedef struct {
+  const uint8_t *img;
+  int w, h, by0, by1;
+  unsigned dxgi;
+  uint8_t *out;
+} band_t;
+
+static void *band_main(void *a) {
+  band_t *b = a;
+  encode_rows(b->img, b->w, b->h, b->dxgi, b->out, b->by0, b->by1);
+  return NULL;
+}
+
+/* how many threads a big picture is encoded with (HH_ENCODE_THREADS for tests) */
+static int encode_threads(void) {
+  const char *e = getenv("HH_ENCODE_THREADS");
+  long n = e && e[0] ? atol(e) : sysconf(_SC_NPROCESSORS_ONLN);
+  if (n < 1) n = 2;
+  return n > 4 ? 4 : (int)n;
+}
+
+static void encode_level(const uint8_t *img, int w, int h, unsigned dxgi, uint8_t *out) {
+  int bb = block_bytes(dxgi);
+  if (!bb) {
+    int bgr = dxgi == DXGI_BGRA8 || dxgi == DXGI_BGRA8_SRGB;
+    for (size_t i = 0; i < (size_t)w * h; i++) {
+      out[i * 4 + 0] = img[i * 4 + (bgr ? 2 : 0)];
+      out[i * 4 + 1] = img[i * 4 + 1];
+      out[i * 4 + 2] = img[i * 4 + (bgr ? 0 : 2)];
+      out[i * 4 + 3] = img[i * 4 + 3];
+    }
+    return;
+  }
+  int rows = (h + 3) / 4, n = encode_threads();
+  if (n <= 1 || rows < 64) {
+    encode_rows(img, w, h, dxgi, out, 0, h);
+    return;
+  }
+  /* blocks do not depend on each other: bands of block rows are encoded side by side, the result is the same bytes */
+  band_t band[4];
+  pthread_t th[4];
+  int started[4] = {0, 0, 0, 0};
+  int per = (rows + n - 1) / n;
+  pthread_attr_t at;
+  pthread_attr_init(&at);
+  pthread_attr_setstacksize(&at, 512 * 1024);
+  for (int i = 0; i < n; i++) {
+    band[i] = (band_t){img, w, h, i * per * 4, (i + 1) * per * 4, dxgi, out};
+    if (band[i].by0 >= h) {
+      band[i].by1 = band[i].by0;
+      continue;
+    }
+    if (i > 0 && pthread_create(&th[i], &at, band_main, &band[i]) == 0) started[i] = 1;
+  }
+  pthread_attr_destroy(&at);
+  band_main(&band[0]);
+  for (int i = 1; i < n; i++) {
+    if (started[i]) pthread_join(th[i], NULL);
+    else if (band[i].by0 < h) band_main(&band[i]);
+  }
 }
 
 /* Half-size copy (2x2 average). */

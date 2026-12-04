@@ -12,6 +12,7 @@
 
 /* the id the menu uses for the console's default background (a file, not a tile of the home screen) */
 #define SYSBG_DEFAULT_ID "NPXS00000"
+#define SYSBG_LIBRARY_ID "NPXS00001" /* test entry: Library_BG_blue_Low_Angle_001.dds.zst, to find out which screen shows it */
 
 void sysbg_init(const char *data_dir, const char *asset_dir);
 int  sysbg_is(const char *tid);                 /* 1 for the thirteen tiles that can take a background */

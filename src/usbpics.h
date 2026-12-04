@@ -8,6 +8,7 @@
 
 #define USBPIC_MAX_BYTES (32u * 1024 * 1024)
 #define USBAUDIO_MAX_BYTES (100u * 1024 * 1024) /* songs for the home music */
+#define USBFONT_MAX_BYTES (6u * 1024 * 1024)    /* fonts for the system font */
 
 /* local_dir: a folder on internal storage that is also searched, for
  * pictures copied over FTP (created if missing). */
@@ -28,3 +29,8 @@ int  usbpics_thumb(const char *path, unsigned char **png, size_t *len);
 int  usbpics_list_audio_json(strbuf_t *sb);
 int  usbpics_valid_audio_path(const char *path);
 int  usbpics_read_audio(const char *path, unsigned char **buf, size_t *len);
+
+/* The same for fonts (.ttf, .otf) for the system font. */
+int  usbpics_list_font_json(strbuf_t *sb);
+int  usbpics_valid_font_path(const char *path);
+int  usbpics_read_font(const char *path, unsigned char **buf, size_t *len);

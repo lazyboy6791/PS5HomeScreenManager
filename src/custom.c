@@ -18,6 +18,12 @@
 #include "sysicon.h"
 #include "texture.h"
 
+static long cb_now_ms(void);
+
+static void smaller_fmt(tex_fmt_t *f);
+static int small_raw(void);
+static int begin_tx(hh_t *h);
+
 #define MAX_KEYS   8
 #define MAX_CELLS  64
 #define MAX_COLS   96
@@ -347,6 +353,8 @@ static int find_cells(hh_t *h, const char *tid, int kind, cell_t *out, int max) 
         snprintf(ce->keycol, sizeof(ce->keycol), "%s", L->keycol);
         snprintf(ce->keyval, sizeof(ce->keyval), "%s", keys[k]);
         snprintf(ce->value, sizeof(ce->value), "%s", v);
+        char *q = strstr(ce->value, "?elf="); /* see set_cell */
+        if (q) *q = '\0';
       }
       sqlite3_finalize(st);
     }
@@ -354,10 +362,24 @@ static int find_cells(hh_t *h, const char *tid, int kind, cell_t *out, int max) 
   return n;
 }
 
+/* A picture path carries "?elf=<number>" (the number changes with every change, so the home screen does not keep
+ * showing a cached picture; tested on the console: a changed picture shows after the tile is highlighted again, no
+ * restart needed). Everything else in the program sees the path without it: find_cells cuts it off and set_cell
+ * finds the cell with or without it. */
+
+static void elf_path(const char *path, char *out, size_t n) {
+  if (!path || !path[0] || strchr(path, '?')) {
+    snprintf(out, n, "%s", path ? path : "");
+    return;
+  }
+  static long seq = 0;
+  snprintf(out, n, "%s?elf=%ld", path, (long)time(NULL) * 10 + (seq++ % 10));
+}
+
 static int set_cell(hh_t *h, const cell_t *c, const char *from, const char *to) {
-  char sql[400];
-  snprintf(sql, sizeof(sql), "UPDATE main.\"%s\" SET \"%s\"=?1 WHERE \"%s\"=?2 AND \"%s\"=?3",
-           c->tbl, c->col, c->keycol, c->col);
+  char sql[500];
+  snprintf(sql, sizeof(sql), "UPDATE main.\"%s\" SET \"%s\"=?1 WHERE \"%s\"=?2 AND (\"%s\"=?3 OR (?3 IS NOT NULL AND substr(\"%s\",1,length(?3)+5)=?3||'?elf='))",
+           c->tbl, c->col, c->keycol, c->col, c->col);
   return run(h, sql, to, c->keyval, from, NULL);
 }
 
@@ -521,7 +543,7 @@ static int set_name_impl(hh_t *h, const char *tid, const char *name_in, int tool
   const char *new_before = NULL;
   if (tool) new_before = (cur[0] && strcmp(cursrc, "tool")) ? cur : (!strcmp(cursrc, "tool") && before[0] ? before : NULL);
 
-  if (run(h, "BEGIN IMMEDIATE", NULL, NULL, NULL, NULL) < 0) return -1;
+  if (begin_tx(h) < 0) return -1;
   int rc, changed = 0;
   /* A tidy name that is the same as the original, for a game that had a name you gave by hand: the hand
    * name must not be lost, so the tidy name is stored (it looks the same as the original) with the hand
@@ -581,7 +603,9 @@ static int point_icons(hh_t *h, const char *tid, const char *meta, const char *p
     /* anything that isn't ours is the latest original (the system may have
      * changed it since we saved one) */
     if (!ours && save_orig(h, tid, "icon", &cells[i], cells[i].value, 1)) rc = -1;
-    int ch = rc ? -1 : set_cell(h, &cells[i], cells[i].value, meta);
+    char metaq[640];
+    elf_path(meta, metaq, sizeof(metaq));
+    int ch = rc ? -1 : set_cell(h, &cells[i], cells[i].value, metaq);
     if (ch < 0) rc = -1;
     else *changed += ch;
   }
@@ -622,7 +646,7 @@ static int reset_icon(hh_t *h, const char *tid) {
 int custom_set_icon(hh_t *h, const char *tid, const unsigned char *img, size_t len, int clear) {
   if (!can_customize(h, tid)) return -1;
   if (!img) {
-    if (run(h, "BEGIN IMMEDIATE", NULL, NULL, NULL, NULL) < 0) return -1;
+    if (begin_tx(h) < 0) return -1;
     if (reset_icon(h, tid) || run(h, "COMMIT", NULL, NULL, NULL, NULL) < 0) {
       sqlite3_exec(h->db, "ROLLBACK", NULL, NULL, NULL);
       return -1;
@@ -658,7 +682,7 @@ int custom_set_icon(hh_t *h, const char *tid, const unsigned char *img, size_t l
     return -1;
   }
 
-  int changed = 0, found = 0, rc = run(h, "BEGIN IMMEDIATE", NULL, NULL, NULL, NULL) < 0 ? -1 : 0;
+  int changed = 0, found = 0, rc = begin_tx(h) < 0 ? -1 : 0;
   if (rc == 0) rc = point_icons(h, tid, meta, prev, &changed, &found);
   if (rc == 0 && found == 0) {
     cerr(h, "This tile's picture isn't stored in the home screen database, so Home Screen Manager can't change it.");
@@ -828,6 +852,23 @@ static long cb_now_ms(void) {
   return (long)(ts.tv_sec * 1000L + ts.tv_nsec / 1000000L);
 }
 
+/* Where the time of a bulk run goes, in microseconds: 0 finding the cells and reading the originals,
+ * 1 making the files (link, copy or convert), 2 the database update, 3 removing earlier files,
+ * 4 the source picture and the saved record. Only counted in a bulk run; it is only for the log. */
+static long g_bt[5];
+static long cb_now_us(void) {
+  struct timespec ts;
+  clock_gettime(CLOCK_MONOTONIC, &ts);
+  return (long)(ts.tv_sec * 1000000L + ts.tv_nsec / 1000L);
+}
+void custom_bulk_times(long *find_ms, long *files_ms, long *db_ms, long *clean_ms, long *src_ms) {
+  if (find_ms) *find_ms = g_bt[0] / 1000;
+  if (files_ms) *files_ms = g_bt[1] / 1000;
+  if (db_ms) *db_ms = g_bt[2] / 1000;
+  if (clean_ms) *clean_ms = g_bt[3] / 1000;
+  if (src_ms) *src_ms = g_bt[4] / 1000;
+}
+
 void custom_bulk_begin(void) {
   g_bulk = 1;
   memset(g_bgc, 0, sizeof(g_bgc));
@@ -835,6 +876,7 @@ void custom_bulk_begin(void) {
   g_bulk_reused = 0;
   g_bulk_linked = 0;
   g_bulk_copied = 0;
+  memset(g_bt, 0, sizeof(g_bt));
 }
 
 void custom_bulk_end(long *encode_ms, long *reused, long *linked, long *copied) {
@@ -846,7 +888,38 @@ void custom_bulk_end(long *encode_ms, long *reused, long *linked, long *copied) 
   memset(g_bgc, 0, sizeof(g_bgc));
 }
 
+static int begin_tx(hh_t *h) {
+  return run(h, "BEGIN IMMEDIATE", NULL, NULL, NULL, NULL);
+}
+
+/* Size of a PNG or JPG picture from its header; 0 if it is neither. */
+static int pic_dims(const unsigned char *d, size_t n, int *w, int *h) {
+  if (n > 24 && !memcmp(d, "\x89PNG", 4)) {
+    *w = (d[16] << 24) | (d[17] << 16) | (d[18] << 8) | d[19];
+    *h = (d[20] << 24) | (d[21] << 16) | (d[22] << 8) | d[23];
+    return 1;
+  }
+  if (n > 4 && d[0] == 0xFF && d[1] == 0xD8) {
+    size_t i = 2;
+    while (i + 9 < n) {
+      if (d[i] != 0xFF) { i++; continue; }
+      int m = d[i + 1];
+      if (m == 0xFF) { i++; continue; }
+      if (m == 0xD8 || m == 0x01 || (m >= 0xD0 && m <= 0xD7)) { i += 2; continue; }
+      size_t sl = ((size_t)d[i + 2] << 8) | d[i + 3];
+      if ((m >= 0xC0 && m <= 0xCF) && m != 0xC4 && m != 0xC8 && m != 0xCC) {
+        *h = (d[i + 5] << 8) | d[i + 6];
+        *w = (d[i + 7] << 8) | d[i + 8];
+        return 1;
+      }
+      i += 2 + sl;
+    }
+  }
+  return 0;
+}
+
 static int apply_bg_locked(hh_t *h, const char *tid, const unsigned char *img, size_t len, int *changed) {
+  long t_start = g_bulk ? cb_now_us() : 0, t_mark = 0;
   *changed = 0;
   cell_t *cells = calloc(MAX_CELLS, sizeof(cell_t));
   if (!cells) return -1;
@@ -912,6 +985,7 @@ static int apply_bg_locked(hh_t *h, const char *tid, const unsigned char *img, s
     which[i] = -1;
     tex_fmt_t f;
     if (!orig[i][0] || tex_probe(orig[i], &f)) continue; /* not a picture path: leave it */
+    smaller_fmt(&f);
     char desc[96];
     tex_describe(&f, desc, sizeof(desc));
     if (!tex_supported(&f)) {
@@ -936,6 +1010,10 @@ static int apply_bg_locked(hh_t *h, const char *tid, const unsigned char *img, s
     rc = -1;
   }
 
+  if (g_bulk) {
+    t_mark = cb_now_us();
+    g_bt[0] += t_mark - t_start;
+  }
   /* make the files */
   if (rc == 0) {
     char dir[400];
@@ -958,7 +1036,32 @@ static int apply_bg_locked(hh_t *h, const char *tid, const unsigned char *img, s
       long t_enc = cb_now_ms();
       unsigned char *out;
       size_t ol;
-      if (tex_encode(img, len, &fmts[k], &out, &ol)) {
+      /* "the picture as it is" (the default of the tile editor): a PNG or JPG of 16:9 and at most 3840 wide, up to 8 MB,
+         is written as it is under the .dds name. Anything else is made into a JPG of the tile's size (cropped to
+         16:9 like the converted ones) and written the same way; only when that is over 8 MB too, the usual DDS. */
+      int raw_ok = 0, pw = 0, ph = 0;
+      out = NULL;
+      ol = 0;
+      if (small_raw() && fmts[k].kind == TEX_DDS && len > 8 && pic_dims(img, len, &pw, &ph)) {
+        if (len < 8u * 1024 * 1024 && pw > 0 && ph > 0 && pw <= 3840 && ph <= 2160 && llabs((long long)pw * 9 - (long long)ph * 16) * 100 <= (long long)pw * 9) {
+          out = malloc(len);
+          if (out) {
+            memcpy(out, img, len);
+            ol = len;
+            raw_ok = 1;
+          }
+        }
+        if (!raw_ok) {
+          tex_fmt_t jf = fmts[k];
+          jf.kind = TEX_JPG;
+          if (tex_encode(img, len, &jf, &out, &ol) == 0 && ol < 8u * 1024 * 1024) raw_ok = 1;
+          else {
+            free(out);
+            out = NULL;
+          }
+        }
+      }
+      if (raw_ok ? !out : tex_encode(img, len, &fmts[k], &out, &ol)) {
         cerr(h, "That picture couldn't be read. Use a PNG, JPG, BMP, GIF or TGA picture (HEIC and WebP aren't supported).");
         rc = -1;
         break;
@@ -984,14 +1087,22 @@ static int apply_bg_locked(hh_t *h, const char *tid, const unsigned char *img, s
     }
   }
 
+  if (g_bulk) {
+    long now = cb_now_us();
+    g_bt[1] += now - t_mark;
+    t_mark = now;
+  }
   /* point the cells at them */
+  /* one transaction for the tile */
   if (rc == 0 && run(h, "BEGIN IMMEDIATE", NULL, NULL, NULL, NULL) < 0) rc = -1;
   if (rc == 0) {
     for (int i = 0; i < n && rc == 0; i++) {
       if (which[i] < 0 || !strcmp(cells[i].value, files[which[i]])) continue;
       int ours = bg_is_ours(cells[i].value, pre);
       if (!ours && save_orig(h, tid, "bg", &cells[i], cells[i].value, 1)) rc = -1;
-      int ch = rc ? -1 : set_cell(h, &cells[i], cells[i].value, files[which[i]]);
+      char fq[640];
+      elf_path(files[which[i]], fq, sizeof(fq));
+      int ch = rc ? -1 : set_cell(h, &cells[i], cells[i].value, fq);
       if (ch < 0) rc = -1;
       else *changed += ch;
     }
@@ -1003,8 +1114,33 @@ static int apply_bg_locked(hh_t *h, const char *tid, const unsigned char *img, s
       snprintf(h->err, sizeof(h->err), "%s", keep);
     }
   }
+  if (g_bulk) {
+    long now = cb_now_us();
+    g_bt[2] += now - t_mark;
+    t_mark = now;
+  }
+  if (rc == 0 && !g_bulk) {
+    /* a look only, for the background flash: every picture the database has for this tile, read back now, and the
+       game's own picture files with their size and time */
+    cell_t *lk = calloc(MAX_CELLS, sizeof(cell_t));
+    if (lk) {
+      int nb = find_cells(h, tid, K_BG, lk, MAX_CELLS);
+      for (int i = 0; i < nb; i++) hh_log("background %s: after the change %s.%s = %s", tid, lk[i].tbl, lk[i].col, lk[i].value);
+      nb = find_cells(h, tid, K_ICON, lk, MAX_CELLS);
+      for (int i = 0; i < nb; i++) hh_log("background %s: after the change %s.%s = %s", tid, lk[i].tbl, lk[i].col, lk[i].value);
+      free(lk);
+    }
+    static const char *const pf[] = {"pic0.dds", "pic1.dds", "pic0.png", "pic1.png", "icon0.png"};
+    for (int i = 0; i < 5; i++) {
+      char fp[300];
+      struct stat sb;
+      snprintf(fp, sizeof(fp), "/user/app/%s/sce_sys/%s", tid, pf[i]);
+      if (stat(fp, &sb) == 0) hh_log("background %s: %s %lld bytes, changed %lld", tid, fp, (long long)sb.st_size, (long long)sb.st_mtime);
+    }
+  }
   if (rc == 0) {
     bg_cleanup(tid, files, nf); /* earlier backgrounds of ours */
+    if (g_bulk) g_bt[3] += cb_now_us() - t_mark;
   } else {
     for (int k = 0; k < nf; k++) unlink(files[k]);
   }
@@ -1086,10 +1222,13 @@ void custom_shared_gc(hh_t *h) { shared_gc(h); }
 static int reset_bg(hh_t *h, const char *tid) {
   cell_t *cells = calloc(MAX_CELLS, sizeof(cell_t));
   if (!cells) return -1;
+  long t0 = cb_now_ms();
   int n = find_cells(h, tid, K_BG, cells, MAX_CELLS), rc = 0;
+  long t_find = cb_now_ms() - t0, t_db = 0, t_files = 0;
+  t0 = cb_now_ms();
   char pre[400];
   bg_prefix(tid, pre, sizeof(pre));
-  if (run(h, "BEGIN IMMEDIATE", NULL, NULL, NULL, NULL) < 0) rc = -1;
+  if (begin_tx(h) < 0) rc = -1;
   for (int i = 0; i < n && rc == 0; i++) {
     if (!bg_is_ours(cells[i].value, pre)) continue;
     char orig[512];
@@ -1113,12 +1252,19 @@ static int reset_bg(hh_t *h, const char *tid) {
   if (rc == 0 && run(h, "COMMIT", NULL, NULL, NULL, NULL) < 0) rc = -1;
   if (rc) sqlite3_exec(h->db, "ROLLBACK", NULL, NULL, NULL);
   free(cells);
+  t_db = cb_now_ms() - t0;
   if (rc) return -1;
+  t0 = cb_now_ms();
   bg_cleanup(tid, NULL, 0);
   char src[400];
   bg_source(tid, src, sizeof(src));
   unlink(src);
+  long t_clean = cb_now_ms() - t0;
+  t0 = cb_now_ms();
   if (!g_gc_defer) shared_gc(h);
+  t_files = cb_now_ms() - t0;
+  if (t_find + t_db + t_clean + t_files >= 500) /* a slow one: say where the time went */
+    hh_log("background %s: restoring was slow: finding the entries %ld ms, database %ld ms, our files removed %ld ms, shared files %ld ms", tid, t_find, t_db, t_clean, t_files);
   return 0;
 }
 
@@ -1163,7 +1309,7 @@ int custom_refresh_folder_tile(hh_t *h, const char *tid, const char *name, const
     cerr(h, "Out of memory.");
     return -1;
   }
-  int rc = run(h, "BEGIN IMMEDIATE", NULL, NULL, NULL, NULL) < 0 ? -1 : 0;
+  int rc = begin_tx(h) < 0 ? -1 : 0;
   int names = 0, icons = 0, changed = 0;
   if (rc == 0) {
     int n = find_cells(h, tid, K_NAME, cells, MAX_CELLS);
@@ -1239,7 +1385,11 @@ int custom_fix_folder_name(hh_t *h, const char *tid, const char *name) {
 }
 
 int custom_set_bg(hh_t *h, const char *tid, const unsigned char *img, size_t len) {
-  if (!can_customize(h, tid)) return -1;
+  long t_chk = cb_now_ms();
+  int can = can_customize(h, tid);
+  t_chk = cb_now_ms() - t_chk;
+  if (t_chk >= 500) hh_log("background %s: checking the tile took %ld ms", tid, t_chk);
+  if (!can) return -1;
   if (!img) {
     if (reset_bg(h, tid)) return -1;
     hh_log("background %s: original background", tid);
@@ -1273,6 +1423,42 @@ int custom_bg_path(hh_t *h, const char *tid, char *out, size_t n) {
   if (!hh_valid_tid(tid)) return -1;
   if (text1(h, "SELECT bg_file FROM hh.custom WHERE title_id=?1", tid, out, n)) return -1;
   return file_exists(out) ? 0 : -1;
+}
+
+/* A folder tile that is already registered gets its background without an install: the picture is in the
+ * tile's folder, and the database entry (pic0Info always, pic1Info when it already holds something) is
+ * pointed at it. Returns the number of entries set, 0 if the database has no row for the tile. */
+int custom_folder_bg_point(hh_t *h, const char *tid, const char *path) {
+  char cids[MAX_KEYS][96];
+  int ncid = concept_ids(h, tid, cids, MAX_KEYS);
+  lay_t lay[MAX_LAY];
+  int nl = layout_for(h, K_BG, lay, MAX_LAY), done = 0;
+  char saved_err[sizeof(h->err)];
+  memcpy(saved_err, h->err, sizeof(saved_err));
+  char val[560];
+  snprintf(val, sizeof(val), "%s?ts=%ld", path, (long)time(NULL));
+  for (int li = 0; li < nl; li++) {
+    const lay_t *L = &lay[li];
+    int is0 = !strcasecmp(L->col, "pic0Info");
+    const char *keys[MAX_KEYS];
+    int nkeys = 0;
+    if (L->has_tid) keys[nkeys++] = tid;
+    else
+      for (int i = 0; i < ncid; i++) keys[nkeys++] = cids[i];
+    char sql[400];
+    if (is0) snprintf(sql, sizeof(sql), "UPDATE main.\"%s\" SET \"%s\"=?1 WHERE \"%s\"=?2", L->tbl, L->col, L->keycol);
+    else snprintf(sql, sizeof(sql), "UPDATE main.\"%s\" SET \"%s\"=?1 WHERE \"%s\"=?2 AND \"%s\" IS NOT NULL AND \"%s\"<>''", L->tbl, L->col, L->keycol, L->col, L->col);
+    for (int k = 0; k < nkeys; k++) {
+      sqlite3_stmt *st = prep(h, sql);
+      if (!st) continue;
+      sqlite3_bind_text(st, 1, val, -1, SQLITE_TRANSIENT);
+      sqlite3_bind_text(st, 2, keys[k], -1, SQLITE_TRANSIENT);
+      if (sqlite3_step(st) == SQLITE_DONE) done += sqlite3_changes(h->db);
+      sqlite3_finalize(st);
+    }
+  }
+  memcpy(h->err, saved_err, sizeof(saved_err));
+  return done;
 }
 
 int custom_folder_bg_check(hh_t *h, const char *tid, int no_bg) {
@@ -1486,6 +1672,7 @@ int custom_set_bg_prepared(hh_t *h, const char *tid, const unsigned char *jpg, s
   if (!can_customize(h, tid)) return -1;
   int changed = 0;
   if (apply_bg(h, tid, jpg, len, &changed)) return -1;
+  long t_src = g_bulk ? cb_now_us() : 0;
   char src[400], dir[400], orig[256] = "";
   snprintf(dir, sizeof(dir), "%s/backgrounds", C.data_dir);
   mkdirs(dir);
@@ -1498,6 +1685,7 @@ int custom_set_bg_prepared(hh_t *h, const char *tid, const unsigned char *jpg, s
          "bg_file=excluded.bg_file, orig_name=coalesce(hh.custom.orig_name, excluded.orig_name), "
          "updated_at=excluded.updated_at",
       tid, src, orig, NULL);
+  if (g_bulk) g_bt[4] += cb_now_us() - t_src;
   hh_log("background %s: %d value(s) changed", tid, changed);
   return 0;
 }
@@ -1632,6 +1820,20 @@ static int find_slots(hh_t *h, const char *tid, slot_t *out, int max) {
   return n;
 }
 
+/* test: smaller background files (BC1 instead of BC7, optionally 1080p instead of 4K) for the calling thread */
+static __thread int g_small;
+void custom_set_small(int mode) { g_small = mode >= 1 && mode <= 3 ? mode : 0; }
+static int small_raw(void) { return g_small == 3; }
+static void smaller_fmt(tex_fmt_t *f) {
+  if (!g_small || g_small == 3 || f->kind != TEX_DDS || f->dxgi != 98) return;
+  f->dxgi = 71; /* BC1 */
+  f->legacy = 1;
+  if (g_small == 2 && f->w >= 3840) {
+    f->w /= 2;
+    f->h /= 2;
+  }
+}
+
 /* The format to write for an empty slot: the one most other tiles use in the same table and column.
  * With none to copy from: by the kind of title (PS5 games 3840x2160 BC7, PS4 games 1920x1080 BC1). */
 static void guess_bg_format(hh_t *h, const slot_t *s, const char *tid, tex_fmt_t *f, char *how, size_t hn) {
@@ -1725,6 +1927,7 @@ int custom_try_bg(hh_t *h, const char *tid, const unsigned char *jpg, size_t len
     tex_fmt_t f;
     char how[160], desc[96];
     guess_bg_format(h, &slots[i], tid, &f, how, sizeof(how));
+    smaller_fmt(&f);
     tex_describe(&f, desc, sizeof(desc));
     hh_log("experiment %s: %s.%s gets %s (%s)", tid, slots[i].tbl, slots[i].col, desc, how);
     int k;
@@ -1743,6 +1946,20 @@ int custom_try_bg(hh_t *h, const char *tid, const unsigned char *jpg, size_t len
   mkdirs(dir);
   int rc = 0;
   for (int k = 0; k < nf && rc == 0; k++) {
+    if (g_bulk) { /* a file of this kind was made for an earlier tile of this run: link to it (or copy it) instead of converting the picture again */
+      int c;
+      for (c = 0; c < BG_CACHE; c++)
+        if (g_bgc[c].used && !memcmp(&g_bgc[c].f, &fmts[k], sizeof(tex_fmt_t)) && file_exists(g_bgc[c].master)) break;
+      int how = c < BG_CACHE ? (link(g_bgc[c].master, files[k]) == 0 ? 1 : (copy_file(g_bgc[c].master, files[k]) == 0 ? 2 : 0)) : 0;
+      if (how) {
+        g_bulk_reused++;
+        if (how == 1) g_bulk_linked++;
+        else g_bulk_copied++;
+        hh_log("experiment %s: reused the converted file (%s, %s)", tid, files[k], how == 1 ? "linked" : "copied");
+        continue;
+      }
+    }
+    long t_enc = cb_now_ms();
     unsigned char *out;
     size_t ol;
     if (tex_encode(jpg, len, &fmts[k], &out, &ol)) {
@@ -1756,9 +1973,19 @@ int custom_try_bg(hh_t *h, const char *tid, const unsigned char *jpg, size_t len
     }
     hh_log("experiment %s: wrote %s (%zu bytes)", tid, files[k], ol);
     free(out);
+    if (g_bulk && rc == 0) {
+      g_bulk_encode_ms += cb_now_ms() - t_enc;
+      for (int c = 0; c < BG_CACHE; c++)
+        if (!g_bgc[c].used) {
+          g_bgc[c].f = fmts[k];
+          snprintf(g_bgc[c].master, sizeof(g_bgc[c].master), "%.590s", files[k]);
+          g_bgc[c].used = 1;
+          break;
+        }
+    }
   }
   int cells_set = 0;
-  if (rc == 0 && run(h, "BEGIN IMMEDIATE", NULL, NULL, NULL, NULL) < 0) rc = -1;
+  if (rc == 0 && begin_tx(h) < 0) rc = -1;
   for (int i = 0; i < ns && rc == 0; i++) {
     if (slot_file[i] < 0) continue;
     char sql[400];

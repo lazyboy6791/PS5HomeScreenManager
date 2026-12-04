@@ -9,6 +9,7 @@
 
 #include "icons.h"
 #include "log.h"
+#include "samefile.h"
 
 /* tile id -> the file below <root>/ (Prospero Themes' catalog lists the same ten for 13.60 and for older firmware) */
 static const struct {
@@ -82,6 +83,7 @@ static int read_all(const char *path, unsigned char **buf, size_t *len, size_t m
 }
 
 static int write_replace(const char *path, const void *data, size_t len, mode_t mode) {
+  if (file_same(path, data, len)) return 0; /* already holds exactly this */
   char tmp[460];
   snprintf(tmp, sizeof(tmp), "%s.hsmnew", path);
   FILE *f = fopen(tmp, "wb");

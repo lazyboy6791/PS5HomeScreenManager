@@ -21,6 +21,7 @@
 #include <sys/stat.h>
 #include <sys/uio.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <dirent.h>
 #include <sys/sysctl.h>
 #include <sys/time.h>
@@ -132,6 +133,159 @@ void plat_describe_mount(const char *path, char *out, size_t n) {
            (unsigned long long)sf.f_bavail * sf.f_bsize / 1024);
 }
 
+int plat_remount(const char *path, int rw, char *note, size_t n) {
+  struct statfs sf;
+  if (statfs(path, &sf)) {
+    snprintf(note, n, "statfs failed: %s", strerror(errno));
+    return -1;
+  }
+  char fstype[32], from[128], fspath[256];
+  snprintf(fstype, sizeof(fstype), "%s", sf.f_fstypename);
+  snprintf(from, sizeof(from), "%s", sf.f_mntfromname);
+  snprintf(fspath, sizeof(fspath), "%s", sf.f_mntonname);
+  int is_ro = (sf.f_flags & MNT_RDONLY) != 0;
+  if (is_ro == !rw) {
+    /* already as asked: nothing to do (the drive is left writable after a change, see font.c) */
+    snprintf(note, n, "%s %s on %s (%s): already so, nothing done", rw ? "writable" : "read-only", fspath, from, fstype);
+    return 0;
+  }
+  struct iovec iov[] = {
+      {(void *)"from", 5},     {from, strlen(from) + 1},   {(void *)"fspath", 7},     {fspath, strlen(fspath) + 1},
+      {(void *)"fstype", 7},   {fstype, strlen(fstype) + 1}, {(void *)"large", 6},    {(void *)"yes", 4},
+      {(void *)"timezone", 9}, {(void *)"static", 7},      {(void *)"async", 6},      {(void *)"", 1},
+      {(void *)"ignoreacl", 10}, {(void *)"", 1},
+  };
+  int rc = nmount(iov, (unsigned)(sizeof(iov) / sizeof(iov[0])), MNT_UPDATE | (rw ? 0 : MNT_RDONLY));
+  int e = errno;
+  /* checked afterwards: nmount has been seen to report success while the drive stayed read-only */
+  int ok = 0;
+  struct statfs after;
+  if (rc == 0 && statfs(path, &after) == 0) {
+    ok = ((after.f_flags & MNT_RDONLY) != 0) == !rw;
+    if (!ok) e = -1;
+  }
+  snprintf(note, n, "%s %s on %s (%s): %s", rw ? "writable" : "read-only", fspath, from, fstype,
+           ok ? "ok" : (rc == 0 ? "the call said ok but the drive stayed as it was" : strerror(e)));
+  return ok ? 0 : -1;
+}
+
+void plat_remount_check(const char *path, char *out, size_t n) {
+  struct statfs sf;
+  if (n) out[0] = '\0';
+  if (statfs(path, &sf)) {
+    snprintf(out, n, "statfs failed (%s)", strerror(errno));
+    return;
+  }
+  /* the device is only opened and closed again: nothing is written and nothing is mounted */
+  int fd = open(sf.f_mntfromname, O_RDWR);
+  int e = errno;
+  if (fd >= 0) close(fd);
+  snprintf(out, n, "running as uid %d (euid %d); the device %s can%s be opened for writing%s%s%s",
+           (int)getuid(), (int)geteuid(), sf.f_mntfromname, fd >= 0 ? "" : "not", fd >= 0 ? "" : " (",
+           fd >= 0 ? "" : strerror(e), fd >= 0 ? "" : ")");
+}
+
+void plat_mount_flags(const char *path, char *out, size_t n) {
+  struct statfs sf;
+  if (n) out[0] = '\0';
+  if (statfs(path, &sf)) return;
+  snprintf(out, n, "flags 0x%llx:%s%s%s%s", (unsigned long long)sf.f_flags,
+           (sf.f_flags & MNT_RDONLY) ? " read-only" : " read-write", (sf.f_flags & MNT_NOSUID) ? " nosuid" : "",
+           (sf.f_flags & MNT_NOEXEC) ? " noexec" : "", (sf.f_flags & MNT_LOCAL) ? " local" : "");
+}
+
+/* appends a line to out, keeping it terminated; returns 1 when it fitted */
+static int files_line(char *out, size_t n, const char *fmt, ...) __attribute__((format(printf, 3, 4)));
+static int files_line(char *out, size_t n, const char *fmt, ...) {
+  size_t used = strlen(out);
+  if (used + 2 >= n) return 0;
+  va_list ap;
+  va_start(ap, fmt);
+  int w = vsnprintf(out + used, n - used, fmt, ap);
+  va_end(ap);
+  if (w < 0 || (size_t)w >= n - used) {
+    out[used] = '\0';
+    return 0;
+  }
+  return 1;
+}
+
+int plat_files_in_use(const char *prefix, char *out, size_t n) {
+  if (n == 0) return -1;
+  out[0] = '\0';
+#if defined(KERN_PROC_FILEDESC) && defined(KERN_PROC_VMMAP)
+  int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PROC, 0};
+  size_t size = 0;
+  if (sysctl(mib, 4, NULL, &size, NULL, 0) || !size) {
+    snprintf(out, n, "the process list can't be read (%s)", strerror(errno));
+    return -1;
+  }
+  size += size / 4;
+  char *buf = malloc(size);
+  if (!buf) return -1;
+  if (sysctl(mib, 4, buf, &size, NULL, 0)) {
+    snprintf(out, n, "the process list can't be read (%s)", strerror(errno));
+    free(buf);
+    return -1;
+  }
+  size_t plen = strlen(prefix);
+  int lines = 0, denied = 0, procs = 0;
+  for (char *p = buf; p + sizeof(int) <= buf + size;) {
+    struct kinfo_proc *ki = (struct kinfo_proc *)p;
+    if (ki->ki_structsize <= 0) break;
+    pid_t pid = ki->ki_pid;
+    char comm[64];
+    snprintf(comm, sizeof(comm), "%s", ki->ki_comm);
+    p += ki->ki_structsize;
+    procs++;
+    for (int kind = 0; kind < 2; kind++) {
+      int m2[4] = {CTL_KERN, KERN_PROC, kind == 0 ? KERN_PROC_FILEDESC : KERN_PROC_VMMAP, (int)pid};
+      size_t sz = 0;
+      if (sysctl(m2, 4, NULL, &sz, NULL, 0)) {
+        denied += kind == 0;
+        continue;
+      }
+      if (!sz) continue;
+      sz += sz / 4;
+      char *b2 = malloc(sz);
+      if (!b2) continue;
+      if (sysctl(m2, 4, b2, &sz, NULL, 0)) {
+        free(b2);
+        denied += kind == 0;
+        continue;
+      }
+      char last[PATH_MAX] = "";
+      for (char *q = b2; q + sizeof(int) <= b2 + sz;) {
+        const char *path;
+        int step;
+        if (kind == 0) {
+          struct kinfo_file *kf = (struct kinfo_file *)q;
+          step = kf->kf_structsize;
+          path = kf->kf_path;
+        } else {
+          struct kinfo_vmentry *kv = (struct kinfo_vmentry *)q;
+          step = kv->kve_structsize;
+          path = kv->kve_path;
+        }
+        if (step <= 0) break;
+        q += step;
+        if (strncmp(path, prefix, plen) != 0 || !strcmp(path, last)) continue;
+        snprintf(last, sizeof(last), "%s", path);
+        if (files_line(out, n, "%d %s: %s (%s)\n", (int)pid, comm, path, kind == 0 ? "open" : "mapped")) lines++;
+      }
+      free(b2);
+    }
+  }
+  free(buf);
+  files_line(out, n, "(%d processes looked at, %d of them did not let their open files be read)\n", procs, denied);
+  return lines;
+#else
+  (void)prefix;
+  snprintf(out, n, "this system header set can't ask for the open files of other processes");
+  return -1;
+#endif
+}
+
 int plat_user_name(unsigned user_id, char *buf, size_t n) {
   char tmp[64] = "";
   if (n == 0) return -1;
@@ -191,6 +345,21 @@ int plat_running_game(char *title_id, size_t n, uint32_t *app_id) {
   return 0;
 }
 
+int plat_running_mini(char *title_id, size_t n, uint32_t *app_id) {
+  int (*mini)(void) = sysfn("sceSystemServiceGetAppIdOfMiniApp");
+  int (*title)(uint32_t, char *) = sysfn("sceLncUtilGetAppTitleId");
+  if (!mini) return -1;
+  int id = mini();
+  if (!valid_app_id(id)) return -1;
+  char t[64];
+  memset(t, 0, sizeof(t));
+  if (!title || title((uint32_t)id, t) != 0) t[0] = '\0';
+  t[sizeof(t) - 1] = '\0';
+  snprintf(title_id, n, "%s", t);
+  *app_id = (uint32_t)id;
+  return 0;
+}
+
 int plat_kill_app(uint32_t app_id, char *report, size_t n) {
   int rc = sceLncUtilKillApp(app_id);
   if (rc == 0) {
@@ -230,7 +399,16 @@ int plat_get_ip(char *buf, size_t n) {
   return ret;
 }
 
-int plat_reload_shellui(void) {
+int plat_onionhen(void) { return access("/system_tmp/onionhen/ready", F_OK) == 0; }
+
+int plat_fw_version(char *out, size_t n) {
+  unsigned v = (unsigned)kernel_get_fw_version();
+  if (!v) return -1;
+  snprintf(out, n, "%02x.%02x", (v >> 24) & 0xff, (v >> 16) & 0xff);
+  return 0;
+}
+
+int plat_shellui_pid(void) {
   int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PROC, 0};
   size_t size = 0;
   if (sysctl(mib, 4, NULL, &size, NULL, 0) || !size) return -1;
@@ -241,7 +419,7 @@ int plat_reload_shellui(void) {
     free(buf);
     return -1;
   }
-  pid_t target = -1;
+  pid_t target = 0;
   for (char *p = buf; p + sizeof(int) <= buf + size;) {
     struct kinfo_proc *ki = (struct kinfo_proc *)p;
     if (ki->ki_structsize <= 0) break;
@@ -249,9 +427,14 @@ int plat_reload_shellui(void) {
     p += ki->ki_structsize;
   }
   free(buf);
+  return (int)target;
+}
+
+int plat_reload_shellui(void) {
+  int target = plat_shellui_pid();
   if (target <= 0) return -1;
   /* SceShellCore restarts the home screen automatically */
-  return kill(target, SIGKILL) == 0 ? 0 : -1;
+  return kill((pid_t)target, SIGKILL) == 0 ? 0 : -1;
 }
 
 /* ------------------------------------------------------------------------- */

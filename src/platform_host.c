@@ -41,6 +41,73 @@ void plat_describe_mount(const char *path, char *out, size_t n) {
   snprintf(out, n, "host build: no mount information");
 }
 
+int plat_remount(const char *path, int rw, char *note, size_t n) {
+  /* tests: HH_REMOUNT_FAIL makes it fail */
+  if (getenv("HH_REMOUNT_FAIL")) {
+    snprintf(note, n, "host test: refused");
+    return -1;
+  }
+  snprintf(note, n, "host build: %s %s", path, rw ? "writable" : "read-only");
+  return 0;
+}
+
+void plat_remount_check(const char *path, char *out, size_t n) {
+  (void)path;
+  if (n) snprintf(out, n, "host build: not asked");
+}
+
+void plat_mount_flags(const char *path, char *out, size_t n) {
+  (void)path;
+  if (n) snprintf(out, n, "flags: host build, no mount information");
+}
+
+/* host build: looks in /proc (open files and mappings) so that the probe can be tested */
+int plat_files_in_use(const char *prefix, char *out, size_t n) {
+  if (n == 0) return -1;
+  out[0] = '\0';
+  DIR *d = opendir("/proc");
+  if (!d) {
+    snprintf(out, n, "no /proc");
+    return -1;
+  }
+  struct dirent *e;
+  int lines = 0, procs = 0;
+  size_t plen = strlen(prefix);
+  while ((e = readdir(d))) {
+    if (e->d_name[0] < '0' || e->d_name[0] > '9') continue;
+    procs++;
+    char comm[64] = "", p[300];
+    snprintf(p, sizeof(p), "/proc/%s/comm", e->d_name);
+    FILE *f = fopen(p, "r");
+    if (f) {
+      if (fgets(comm, sizeof(comm), f)) comm[strcspn(comm, "\n")] = 0;
+      fclose(f);
+    }
+    char dp[300];
+    snprintf(dp, sizeof(dp), "/proc/%s/fd", e->d_name);
+    DIR *fd = opendir(dp);
+    struct dirent *fe;
+    while (fd && (fe = readdir(fd))) {
+      char lp[600], tgt[600];
+      snprintf(lp, sizeof(lp), "%s/%s", dp, fe->d_name);
+      ssize_t k = readlink(lp, tgt, sizeof(tgt) - 1);
+      if (k <= 0) continue;
+      tgt[k] = 0;
+      if (strncmp(tgt, prefix, plen) != 0) continue;
+      size_t used = strlen(out);
+      if (used + 400 < n) {
+        snprintf(out + used, n - used, "%.20s %.60s: %.300s (open)\n", e->d_name, comm, tgt);
+        lines++;
+      }
+    }
+    if (fd) closedir(fd);
+  }
+  closedir(d);
+  size_t used = strlen(out);
+  if (used + 100 < n) snprintf(out + used, n - used, "(%d processes looked at, 0 of them did not let their open files be read)\n", procs);
+  return lines;
+}
+
 /* tests: HH_USER_NAMES="0x1A2B3C4D=Billy;0x5E6F7A8B=Guest" */
 int plat_user_name(unsigned user_id, char *buf, size_t n) {
   const char *e = getenv("HH_USER_NAMES");
@@ -163,6 +230,21 @@ int plat_running_game(char *title_id, size_t n, uint32_t *app_id) {
   return 0;
 }
 
+int plat_running_mini(char *title_id, size_t n, uint32_t *app_id) {
+  /* tests: HH_MINI_FILE names a file holding the title id of an open small app (empty or missing = none) */
+  const char *mf = getenv("HH_MINI_FILE");
+  char b[32] = "";
+  FILE *fp = mf ? fopen(mf, "r") : NULL;
+  if (fp) {
+    if (fgets(b, sizeof(b), fp)) b[strcspn(b, "\r\n ")] = '\0';
+    fclose(fp);
+  }
+  if (!b[0]) return -1;
+  snprintf(title_id, n, "%s", b);
+  *app_id = 0x2000;
+  return 0;
+}
+
 int plat_kill_app(uint32_t app_id, char *report, size_t n) {
   game_init();
   snprintf(report, n, "kill %08x -> ok", app_id);
@@ -187,6 +269,26 @@ int plat_boot_id(char *out, size_t n) {
   fclose(f);
   out[strcspn(out, "\r\n")] = '\0';
   return out[0] ? 0 : -1;
+}
+
+int plat_onionhen(void) { return getenv("HH_ONIONHEN") != NULL; }
+
+int plat_fw_version(char *out, size_t n) {
+  const char *e = getenv("HH_FW_VERSION");
+  snprintf(out, n, "%s", e && e[0] ? e : "13.60");
+  return 0;
+}
+
+int plat_shellui_pid(void) {
+  /* tests: HH_SHELLUI_FILE holds the pid the "home screen" has right now (0 = none) */
+  const char *f = getenv("HH_SHELLUI_FILE");
+  if (!f) return 1000;
+  FILE *fp = fopen(f, "r");
+  if (!fp) return -1;
+  int v = -1;
+  if (fscanf(fp, "%d", &v) != 1) v = -1;
+  fclose(fp);
+  return v;
 }
 
 int plat_reload_shellui(void) {

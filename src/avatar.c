@@ -14,6 +14,7 @@
 #include "log.h"
 #include "platform.h"
 #include "texture.h"
+#include "samefile.h"
 
 static char g_root[300] = "/system_data/priv/cache/profile";
 static char g_dir[300] = "/data/homescreenmanager/avatar";
@@ -84,6 +85,7 @@ static int read_all(const char *path, unsigned char **buf, size_t *len, size_t m
 
 /* The file is written beside its place under a .tmp name, checked, and renamed over it. */
 static int write_replace(const char *path, const void *data, size_t len, mode_t mode) {
+  if (file_same(path, data, len)) return 0; /* already holds exactly this */
   char tmp[460];
   snprintf(tmp, sizeof(tmp), "%s.tmp", path);
   FILE *f = fopen(tmp, "wb");

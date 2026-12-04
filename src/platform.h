@@ -16,6 +16,14 @@ void plat_notify(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 int  plat_launch_browser(const char *url);
 /* one line about the filesystem a path is on (type, device, read-only or writable) for the log; "" when unknown */
 void plat_describe_mount(const char *path, char *out, size_t n);
+/* the flags of the filesystem a path is on, as a short text (hex value and the main flags); "" when unknown */
+void plat_mount_flags(const char *path, char *out, size_t n);
+/* Read-only look at whether the filesystem a path is on could be made writable: who we run as, and whether its
+ * device can be opened for writing (opened and closed at once, nothing written, no remount tried). One short text. */
+void plat_remount_check(const char *path, char *out, size_t n);
+/* Read-only: every process that has a file under prefix open or mapped, one line each ("pid name: path (open|mapped)").
+ * Returns the number of lines, or -1 when the system can't be asked (out holds the reason). */
+int  plat_files_in_use(const char *prefix, char *out, size_t n);
 /* Writes the console's LAN IPv4 address. Returns 0 on success. */
 int  plat_get_ip(char *buf, size_t n);
 /* The console user's name for a user id (the number in a profile folder name, 0x1B82CFEC). 0 on success. */
@@ -35,6 +43,9 @@ int  plat_launch_app(const char *title_id, uint32_t *app_id);
 int  plat_app_id(const char *title_id, uint32_t *app_id);
 /* The game (big app) running right now. 0 if there is one. */
 int  plat_running_game(char *title_id, size_t n, uint32_t *app_id);
+/* Read-only: the small app on top of the running game or home screen (the web browser is one), if the system says one is open.
+ * 0 and its title id and app id, or -1 when none (or the system can't be asked). Only for a look, nothing is closed. */
+int  plat_running_mini(char *title_id, size_t n, uint32_t *app_id);
 /* Closes a running app. Writes what was tried into report. 0 on success. */
 int  plat_kill_app(uint32_t app_id, char *report, size_t n);
 /* GETs url (https on the console), following redirects. On HTTP 200, *out
@@ -55,5 +66,14 @@ int  plat_app_uninstall(const char *title_id);
 /* Something that changes every time the console starts (the boot time).
  * 0 on success. */
 int  plat_boot_id(char *out, size_t n);
+/* Makes the filesystem a path is on writable (rw=1) or read-only again (rw=0), as a remount of the same device. 0 on success;
+ * note gets what was tried (also on success), for the log. */
+int  plat_remount(const char *path, int rw, char *note, size_t n);
 /* Restarts the home screen process (SceShellUI). Returns 0 if it was signalled. */
 int  plat_reload_shellui(void);
+/* The process id of the home screen (SceShellUI): 0 if none runs right now, -1 if the process list can't be read. */
+int  plat_shellui_pid(void);
+/* The system software version like 13.60; 0 on success, -1 if it can't be read. */
+int  plat_fw_version(char *out, size_t n);
+/* 1 if OnionHEN is running (it creates /system_tmp/onionhen/ready). */
+int  plat_onionhen(void);

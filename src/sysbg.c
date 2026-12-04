@@ -11,6 +11,7 @@
 #include "icons.h"
 #include "log.h"
 #include "texture.h"
+#include "samefile.h"
 
 #define DDS_FILE_BYTES 8294548u /* 148 byte header + 3840 x 2160 x 1 byte (BC7) */
 #define ZSTD_BLOCK     131072u
@@ -26,6 +27,8 @@ static const struct {
     /* not a tile: the console's main background, shown behind every game and app that has no background of its own
        (bg_hub_default.dds.zst, the file Prospero Themes replaces for "apps without their own image") */
     {SYSBG_DEFAULT_ID, "Default background"},
+    /* a test: another background picture of the console, to find out whether the Settings screen shows it */
+    {SYSBG_LIBRARY_ID, "Library background (test)"},
 };
 #define NTILES ((int)(sizeof(kTiles) / sizeof(kTiles[0])))
 
@@ -48,6 +51,7 @@ const char *sysbg_name(const char *tid) {
 
 static void asset_path(const char *tid, char *out, size_t n) {
   if (!strcmp(tid, SYSBG_DEFAULT_ID)) snprintf(out, n, "%s/bg_hub_default.dds.zst", g_assets);
+  else if (!strcmp(tid, SYSBG_LIBRARY_ID)) snprintf(out, n, "%s/Library_BG_blue_Low_Angle_001.dds.zst", g_assets);
   else snprintf(out, n, "%s/bg_%s.dds.zst", g_assets, tid);
 }
 static void orig_path(const char *tid, char *out, size_t n) { snprintf(out, n, "%s/%s.orig", g_dir, tid); }
@@ -121,6 +125,7 @@ static int read_all(const char *path, unsigned char **buf, size_t *len, size_t m
 
 /* writes next to the target and renames over it, so a half-written file never stands in for the real one */
 static int write_replace(const char *path, const void *data, size_t len, mode_t mode) {
+  if (file_same(path, data, len)) return 0; /* already holds exactly this */
   char tmp[420];
   snprintf(tmp, sizeof(tmp), "%s.hsmnew", path);
   FILE *f = fopen(tmp, "wb");
