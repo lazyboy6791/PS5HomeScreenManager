@@ -34,6 +34,7 @@ Create Folders; Change your Music, Avatars, Tile Icons, Wallpapers;<br>Rearrange
    - **[Custom Wallpapers on any Tile or Folder](https://github.com/lazyboy6791/PS5HomeScreenManager#wallpapers)**
    - **[Custom Profile Picture ((Avatar)](https://github.com/lazyboy6791/PS5HomeScreenManager#profile-pictures)**
    - **[Custom Home Screen Music](https://github.com/lazyboy6791/PS5HomeScreenManager#home-screen-music)**
+   - **[Custom System Font](https://github.com/lazyboy6791/PS5HomeScreenManager#system-font)**
    - **[Clean Up Game Names](https://github.com/lazyboy6791/PS5HomeScreenManager#clean-up-game-names)**
    - **[Redirect to Where Your System Tiles Open](https://github.com/lazyboy6791/PS5HomeScreenManager#redirect-where-system-tiles-open)**
    - **[Quiet Autoload](https://github.com/lazyboy6791/PS5HomeScreenManager#start-up-options)**
@@ -92,12 +93,13 @@ There are 2 methods to install home screen manager. For best results use both bu
 3. **Wallpapers**
 4. **Profile Pictures**
 5. **Home Screen Music**
-6. **Clean Up Game Names**
-7. **Redirect Where System Tiles Open**
-8. **Start-Up Options**
-9. **Update Settings**
-10. **Export & Import**
-11. **Troubleshooting & More**
+6. **System Font**
+7. **Clean Up Game Names**
+8. **Redirect Where System Tiles Open**
+9. **Start-Up Options**
+10. **Update Settings**
+11. **Export & Import**
+12. **Troubleshooting & More**
 
 ## Folders
 
