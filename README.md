@@ -149,7 +149,7 @@ Plays your own song on the home screen. In the menu section **Home Screen Music*
 
 Only `/system_ex/vsh_asset/bgm_home.at9` is touched, no other music or sound. The first time, the console's file is copied to `/data/homescreenmanager/music`, and **Use the original music** (and **Undo everything I changed**) puts it back byte for byte. If the file was changed by something else in the meantime (a firmware update, another tool), it is left alone and the menu tells you. If another tool, such as Prospero Themes, changed the music earlier, the "original" HSM keeps is that tool's file; HSM can't tell. The new music may only play after the home screen or the console has restarted. A game or app that has music of its own plays that music when you highlight it; the home screen music only plays on tiles without their own (this is the console's behaviour and has no setting). It is tested on firmware 13.60; other firmware versions may differ.
 
-### System Font
+## System Font
 
 Change the font the whole console draws its text with, from the *System Font* section of the menu.
 
