@@ -327,6 +327,7 @@ See [BUILDING.md](BUILDING.md). It covers the PS5 build, the desktop test suite 
 - Home screen music: the ATRAC9 encoder is a C port of the one in [Prospero Themes](https://github.com/Darkatek7/ProsperoThemes) by Darkatek7 (GPL-3.0-or-later), itself a port of the encoder by [Blaze414](https://github.com/Blaze414/ps5-theme) (GPL-3.0-or-later), which builds on [LibAtrac9](https://github.com/Thealexbarney/LibAtrac9) by Alex Barney (MIT). MP3 files are read with [minimp3](https://github.com/lieff/minimp3) by Lieff (CC0)
 - [JailbreakStore](https://github.com/notmaj0r/JailbreakStore) by notmaj0r (MIT)
 - [PS5 Custom Tool Manager](https://github.com/NikoBellikJR31/PS5-Custom-Tool-Manager-) by NikoBellikJR31 for showing that the font drive can be changed
+- [PS3 Ultimate Toolbox](https://github.com/DeViL303/PS3_Ultimate_Toolbox) by DeViL303 for the font collection
 
 ## License
 
