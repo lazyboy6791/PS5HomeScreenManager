@@ -11,7 +11,7 @@ Create Folders; Change your Music, Avatars, Tile Icons, Wallpapers;<br>Rearrange
 
 ![Platform Playstation 5](https://img.shields.io/badge/Platform-PlayStation%205-003791?style=flat&amp;logo=playstation)
 ![Tested on FW 13.60](https://img.shields.io/badge/tested-FW%2013.60-2ea44f)
-![Version 2.3](https://img.shields.io/badge/version-2.3-7a4bf2)
+![Version 2.4](https://img.shields.io/badge/version-2.4-7a4bf2)
 ![License GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-555)
 
 </div>
@@ -112,9 +112,10 @@ A folder is one tile on the **Games** or **Media** tab. Selecting it opens a pag
 - Use the games as the folder picture (five styles: Grid 2×2, Grid 3×3, Stack, Feature, Single), or choose your own picture and background. Every picture you choose opens a crop and zoom window first.
 - Web apps such as Payload Manager can go in folders too. Selecting one opens its page.
 - If another game is running, the folder page asks before closing it.
-- The d-pad works on the folder page. The first game is highlighted when a folder opens, the d-pad moves the highlight, and X starts the highlighted game. Moving the pointer takes over again. If it doesn't behave, turn on **Folder page: show what the controller sends** in Folder options to see what the browser receives.
+- The d-pad works on the folder page. The first game is highlighted when a folder opens, the d-pad moves the highlight, and X starts the highlighted game. Moving the pointer takes over again.
 - The folder page shows the folder's picture and name at the top, a row with the count, the **Sort by** button and the **View** menu (**Icon** with the pictures, **Compact** with the picture and title in a row, or **List** with the titles only) and a menu next to it for **Tiles per row** (Icon, 5 to 10, default 6) or **Columns** (Compact and List, 1 to 3, default 1); your choices are remembered, and an **Edit this folder in Home Screen Manager** link under the games. Each can be switched off in **Folder options**.
-- Adding a tile goes through the console's installer, which can take about 90 seconds on newer firmware. The folder editor warns about this above its buttons, the menu shows **Creating folder…** and waits, and Home Screen Manager keeps answering meanwhile. When a folder has been created or really changed, Home Screen Manager puts the tile positions right and then restarts the home screen by itself, because the console shuffles tiles while it works and the home screen only shows the repaired layout after a restart. Saving a folder without changing anything does nothing and says **Nothing was changed**.
+- A folder stays in the tab it was created in. The tab is chosen when you create the folder; the edit page has no tab choice. To have a folder in the other tab, create a new one there.
+- Adding a tile goes through the console's installer, which usually takes about 10 seconds but can take up to about 100 seconds on newer firmware. The folder editor warns about this above its buttons, the menu shows **Creating folder…** and waits, and Home Screen Manager keeps answering meanwhile. During the install the console brings back the games hidden in folders; Home Screen Manager hides each one again right away. The new or changed folder shows without a home screen restart. Saving a folder without changing anything does nothing and says **Nothing was changed**.
 - Editing a folder that already exists (name, colour, games, picture) is put straight into the home screen database whenever that is possible, which takes seconds. Creating a folder, changing its background, or a folder whose tile can't be updated that way, go through the installer.
 
 ## Wallpapers
@@ -137,7 +138,12 @@ The picture is converted once for each file format and the result is shared betw
 
 ## Redirect Where System Tiles Open
 
-In the menu section **Redirect Where System Tiles Open**, the PlayStation Store, PlayStation Plus and Welcome tiles can be made to open something else: a link from the list, or one you type (a web page, or a console link). Only that tile's launch link is changed (`pprDeeplinkUri` and `DEEPLINK_URI` in the console's app database, and the `DEEPLINK_URI` row in `appinfo.db`); the name and picture are not touched. The first time a tile is changed, what it held is saved, and **Use the original** (or Undo everything) puts it back, even if the tile had no link at all. If the console writes its own link back, Home Screen Manager puts yours back at the next start. The home screen refreshes by itself after a change. This changes the console's own database: if a tile doesn't open any more, use the original. The idea comes from [JailbreakStore]by maj0r (MIT licence).
+In the menu section **Redirect Where System Tiles Open**, the PlayStation Store, PlayStation Plus and Welcome tiles can be made to open something else: a link from the list, one you type (a web page, or a console link), or **Open any App or Game Installed on Your Console**, which lists what is installed so the tile opens the one you pick. An app that only opens a web page (PS4Mount or ShadowMount+, for example) is opened at its own address. The tile takes the name of what it opens, and the menu shows **Opens …** with that name. Press **Use this link** to apply it; the home screen refreshes by itself.
+
+- **Also use its picture** (next to the list of apps and games) puts that app's or game's picture on the tile too. The picture is written into the tile's own picture file, the way you would replace it by hand, so the console can't put its own picture back during an install. The tile's own picture is kept and comes back when the tile opens something else or gets its own link back.
+- **Clean up Playstation Store background** (PlayStation Store tile only) removes the "You're not signed in" message and the sign in button from the screen behind the tile. It only works together with a link: choose a link, tick the box and press **Use this link**. Untick it and press **Use this link** to turn it off.
+
+The first time a tile is changed, what it held is saved, and **Use the original** (or Undo everything) puts the link, name, picture and clean-up back, even if the tile had no link at all. If the console wrote its own link back while Home Screen Manager wasn't running, Home Screen Manager puts yours back at the next start. This changes the console's own database: if a tile doesn't open any more, use the original. The idea comes from [JailbreakStore]by maj0r (MIT licence).
 
 ## Home Screen Music
 

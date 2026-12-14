@@ -17,6 +17,8 @@ int  sysicon_custom(const char *tid);             /* 1 if it carries a picture o
 int  sysicon_custom_ids(char (*ids)[16], int max);
 /* The file the home screen reads for the tile (the live copy, else the shipped one). 0 if there is one. */
 int  sysicon_path(const char *tid, char *out, size_t outsz);
+/* The path the home screen database has for the tile's picture: when it is one of the two copies, that copy is written. */
+void sysicon_use_db_path(const char *tid, const char *db_path);
 /* img is any picture; clear = keep see-through parts transparent instead of a dark background. */
 int  sysicon_write(const char *tid, const unsigned char *img, size_t len, int clear, char *err, size_t errsz);
 int  sysicon_reset(const char *tid, char *err, size_t errsz);

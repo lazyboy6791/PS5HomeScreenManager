@@ -276,10 +276,6 @@ static int rounded_cov(int x, int y, int s, int r) {
   return hit * 255 / 16;
 }
 
-static void blend(uint8_t *px, const uint8_t *c, int a) {
-  for (int k = 0; k < 3; k++) px[k] = (uint8_t)((px[k] * (255 - a) + c[k] * a) / 255);
-}
-
 static void write_cb(void *ctx, void *data, int size) {
   struct { unsigned char *buf; size_t len, cap; int fail; } *o = ctx;
   if (o->fail) return;
@@ -474,3 +470,4 @@ int icon_dims(const unsigned char *data, size_t len, int *w, int *h) {
   int comp = 0;
   return stbi_info_from_memory(data, (int)len, w, h, &comp) ? 0 : -1;
 }
+

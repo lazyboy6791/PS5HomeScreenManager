@@ -1365,6 +1365,9 @@ typedef struct {
   long window_len;
 } a9_feed_t;
 
+static volatile int g_upmix;
+void a9_set_upmix(int on) { g_upmix = on ? 1 : 0; }
+
 static float feed_sample(const a9_feed_t *f, int which, long t) {
   if (t < 0 || t >= f->n) return 0.f;
   long i = t < f->song ? t : f->loop_from + (t - f->song);
@@ -1670,6 +1673,21 @@ int a9_encode(const uint8_t *stock, size_t stock_len, const int16_t *left, const
     if (cfg->nch > 2) feed->src_of[2] = 1;
   } else {
     feed->src_of[0] = 2;
+  }
+  if (g_upmix && cfg->blocks[0] == A9_STEREO) {
+    /* every speaker: a stereo pair gets left and right, a single speaker the mix, the bass channel nothing */
+    int ch = 2;
+    for (int b = 1; b < cfg->nblocks; b++) {
+      int type = cfg->blocks[b];
+      if (type == A9_STEREO) {
+        feed->src_of[ch] = 0;
+        feed->src_of[ch + 1] = 1;
+        ch += 2;
+      } else {
+        if (type == A9_MONO) feed->src_of[ch] = 2;
+        ch += 1;
+      }
+    }
   }
   for (int c = 0; c < cfg->nch; c++)
     if (feed->src_of[c] >= 0) feed->win[c] = malloc(sizeof(float) * (size_t)feed->window_len);

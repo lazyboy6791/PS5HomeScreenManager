@@ -13,16 +13,30 @@
 #include "strbuf.h"
 
 void sysredirect_init(const char *data_dir, const char *appinfo_db_path);
+/* test: the Games tab folder tiles get a hub link, to show the folder's name under the row: 1 game hub, 2 media hub,
+ * 0 their own back. _on says which (0 off). */
+int  sysredirect_hub_test(hh_t *h, int mode);
+int  sysredirect_hub_test_on(void);
+int  sysredirect_appinfo_forget(const char *tid); /* a removed folder tile (HHFD...) out of appinfo.db too */
+int  sysredirect_hub_now(hh_t *h); /* right after a folder install: the media hub link at once */
+/* log: which values of the Games tab folders changed since the last look (read-only) */
+void sysredirect_folder_watch(hh_t *h);
+int  sysredirect_appinfo_max_folder(void); /* highest HHFD number appinfo.db has anything for */
+/* "Clean up Playstation Store background": the sign-in message and button off the screen behind the Store tile */
+int  sysredirect_clean(hh_t *h, int on);
+int  sysredirect_clean_on(void);
 int  sysredirect_is(const char *tid); /* 1 for a tile whose link can be changed */
 int  sysredirect_custom(const char *tid);
 int  sysredirect_custom_ids(char (*ids)[16], int max);
 /* [{"id":..,"name":..,"available":..,"custom":..,"url":..,"original":..}, ...] */
 void sysredirect_json(hh_t *h, strbuf_t *sb);
 /* url must look like "scheme:..." (up to 400 characters). 0 on success, else err says why. */
-int  sysredirect_set(hh_t *h, const char *tid, const char *url, char *err, size_t errsz);
+int  sysredirect_set(hh_t *h, const char *tid, const char *url, const char *name, char *err, size_t errsz);
 int  sysredirect_reset(hh_t *h, const char *tid, char *err, size_t errsz);
 /* At start-up: puts our link back on a tile the console has changed. Returns how many were put back. */
 int  sysredirect_reapply(hh_t *h);
+int  sysredirect_clean_keep(hh_t *h); /* the Store clean-up again if it was taken away; how many values were written */
+int  sysredirect_startup(hh_t *h); /* the same, plus a link the console changed while HSM wasn't running is written again */
 /* Moves a folder tile's own link (http://127.0.0.1:<port>/...) to url. 1 changed, 0 nothing to do, -1 failed. */
 int  sysredirect_relink(hh_t *h, const char *tid, const char *url);
 /* [{"name":..,"url":..}, ...] the links offered in the menu list */

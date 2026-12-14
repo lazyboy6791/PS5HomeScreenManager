@@ -590,6 +590,12 @@ typedef struct {
   size_t l[N_TARGET];
 } copies_t;
 
+int font_changed(void) {
+  char id[200];
+  current_id(id, sizeof(id));
+  return id[0] ? 1 : 0;
+}
+
 int font_restore(char *err, size_t es) {
   if (!backup_ready()) {
     snprintf(err, es, "The console's own fonts were never replaced, so there is nothing to put back.");

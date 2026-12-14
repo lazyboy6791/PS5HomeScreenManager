@@ -430,7 +430,19 @@ int plat_app_install(const char *title_id, const char *app_dir) {
   const char *dl = getenv("HH_INSTALL_DELAY_MS");
   int delay_ms = dl ? atoi(dl) : 0;
   hh_log("install %s: host test build%s", title_id, delay_ms > 0 ? " (slow install simulated)" : "");
-  if (delay_ms > 0) usleep((useconds_t)delay_ms * 1000);
+  /* tests: HH_INSTALL_SQL is run on app.db half way through a slow install (the console showing hidden tiles again) */
+  const char *isql = getenv("HH_INSTALL_SQL");
+  if (isql && delay_ms > 0) {
+    usleep((useconds_t)delay_ms * 500);
+    sqlite3 *db = open_app_db();
+    if (db) {
+      sqlite3_exec(db, isql, NULL, NULL, NULL);
+      sqlite3_close(db);
+    }
+    usleep((useconds_t)delay_ms * 500);
+  } else if (delay_ms > 0) {
+    usleep((useconds_t)delay_ms * 1000);
+  }
   int rc = host_register(title_id, app_dir);
   /* tests: HH_INSTALL_ALL=1 behaves like the console without the fast function: every tile folder
    * that is waiting gets registered by this one call */
@@ -549,6 +561,8 @@ static int host_register(const char *title_id, const char *app_dir) {
 }
 
 int plat_app_uninstall(const char *title_id) {
+  /* tests: HH_UNINSTALL_KEEPS_ROWS=1 is a console that says the uninstall worked but leaves the tile in app.db */
+  if (getenv("HH_UNINSTALL_KEEPS_ROWS")) return 0;
   sqlite3 *db = open_app_db();
   if (!db) return -3;
   sqlite3_stmt *q;
@@ -588,3 +602,13 @@ int plat_app_uninstall(const char *title_id) {
 void plat_set_process_name(const char *name) { (void)name; }
 void plat_set_stage_dir(const char *dir) { (void)dir; }
 void plat_unmask_leftover(void) {}
+void plat_stage_cleanup(void) {}
+/* host: a folder on another device than its parent is a mount point */
+int plat_is_mount(const char *path) {
+  char parent[1024];
+  snprintf(parent, sizeof(parent), "%s/..", path);
+  struct stat a, b;
+  if (stat(path, &a) || stat(parent, &b)) return 0;
+  return a.st_dev != b.st_dev;
+}
+void plat_app_dir_state(char *out, size_t n) { snprintf(out, n, "host build: no cover"); }

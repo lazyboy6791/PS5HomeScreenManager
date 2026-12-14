@@ -107,9 +107,34 @@ static void set_err(char *err, size_t n, const char *msg) {
 
 int sysicon_is(const char *tid) { return rel_of(tid) != NULL; }
 
+/* the file the home screen database points the tile at, when it is one of the two copies (set by sysicon_use_db_path) */
+static struct { char id[16]; char path[420]; } g_dbp[NTILES];
+
+void sysicon_use_db_path(const char *tid, const char *db_path) {
+  const char *rel = rel_of(tid);
+  if (!rel || !db_path) return;
+  char p[420], live[420], ship[420];
+  snprintf(p, sizeof(p), "%s", db_path);
+  char *q = strchr(p, '?'); /* a stamp at the end is not part of the file name */
+  if (q) *q = 0;
+  snprintf(live, sizeof(live), "%s/%s", g_live, rel);
+  snprintf(ship, sizeof(ship), "%s/%s", g_ship, rel);
+  for (int i = 0; i < NTILES; i++)
+    if (!strcmp(kTiles[i].id, tid)) {
+      snprintf(g_dbp[i].id, sizeof(g_dbp[i].id), "%s", tid);
+      if ((!strcmp(p, live) || !strcmp(p, ship)) && exists(p)) snprintf(g_dbp[i].path, sizeof(g_dbp[i].path), "%s", p);
+      else g_dbp[i].path[0] = 0;
+    }
+}
+
 int sysicon_path(const char *tid, char *out, size_t outsz) {
   const char *rel = rel_of(tid);
   if (!rel || !out || !outsz) return -1;
+  for (int i = 0; i < NTILES; i++) /* the copy the console's database points at, when known: that is the one it reads */
+    if (!strcmp(g_dbp[i].id, tid) && g_dbp[i].path[0] && exists(g_dbp[i].path)) {
+      snprintf(out, outsz, "%s", g_dbp[i].path);
+      return 0;
+    }
   snprintf(out, outsz, "%s/%s", g_live, rel); /* firmware with live copies reads these and ignores the shipped ones */
   if (exists(out)) return 0;
   snprintf(out, outsz, "%s/%s", g_ship, rel);

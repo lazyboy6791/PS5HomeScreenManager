@@ -76,12 +76,6 @@ int sysbg_custom(const char *tid) {
   return exists(p);
 }
 
-int sysbg_ids(char (*ids)[16], int max) {
-  int n = 0;
-  for (int i = 0; i < NTILES && n < max; i++) snprintf(ids[n++], 16, "%s", kTiles[i].id);
-  return n;
-}
-
 int sysbg_custom_ids(char (*ids)[16], int max) {
   int n = 0;
   for (int i = 0; i < NTILES && n < max; i++)

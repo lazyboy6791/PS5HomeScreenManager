@@ -100,6 +100,8 @@ def dump(path, skip_pk=True):
         cols = [r[1] for r in con.execute(f'PRAGMA table_info("{name}")')
                 if not (skip_pk and r[5] == 1 and r[2].upper() == "INTEGER")]
         rows = con.execute(f'SELECT {",".join(chr(34)+c+chr(34) for c in cols)} FROM "{name}"').fetchall()
+        if name == "tbl_version":  # the console's own counters, only that value is left out
+            rows = [r_ for r_ in rows if r_[0] != "access_index"]
         out[name] = sorted(rows, key=repr)
     con.close()
     return out
@@ -110,8 +112,8 @@ def q(path, sql, *args, raw=False):
     r = con.execute(sql, args).fetchall()
     con.close()
     if not raw and ("pic0Info" in sql or "pic1Info" in sql or "icon0Info" in sql):
-        # picture paths in the database end in ?elf=<number>; the files are at the path without it
-        r = [tuple(re.sub(r"\?elf=\d+$", "", c) if isinstance(c, str) else c for c in row) for row in r]
+        # HSM's picture paths in the database end in ?elf=<number> (?ts= for a while); the files are at the path without it
+        r = [tuple(re.sub(r"\?(elf|ts)=\d+$", "", c) if isinstance(c, str) and ("/hh_" in c or "?elf=" in c) else c for c in row) for row in r]
     return r
 
 
@@ -146,7 +148,8 @@ ALL_SERVERS = []
 class Server:
     def __init__(self, appdb, datadir, env_extra=None, wait=True):
         env = dict(os.environ, HH_APP_DB=appdb, HH_DATA_DIR=datadir,
-                   ASAN_OPTIONS="detect_leaks=1", HH_REPAIR_GRACE="1", HH_REPAIR_QUIET="0", HH_SWEEP_EVERY="3600", HH_SWEEP_QUIET="1", HH_NO_QUIET_WAIT="1", HH_NO_PROBE="1", HH_LAUNCH_FILE=os.path.join(datadir + "_launch.txt"), **SAFE_ENV)
+                   ASAN_OPTIONS="detect_leaks=1", HH_REPAIR_GRACE="1", HH_REPAIR_QUIET="0", HH_SWEEP_EVERY="3600", HH_SWEEP_QUIET="1", HH_NO_QUIET_WAIT="1", HH_NO_PROBE="1", HH_ID_WAIT_S="0", HH_LAUNCH_FILE=os.path.join(datadir + "_launch.txt"),
+                   HH_APPMETA_DIR=datadir.rstrip("/") + "-appmeta", **SAFE_ENV)  # never the machine's own /user/appmeta
         env.update(env_extra or {})
         self.p = subprocess.Popen([BIN], env=env, stdout=subprocess.PIPE,
                                   stderr=subprocess.STDOUT, text=True)
@@ -220,6 +223,10 @@ def library_hide_tests(tmp):
     code, st = http("GET", "/api/status")
     check(st["reapplied_at_launch"] >= 1 and vis(appdb, LIBRARY) == [0, 0],
           "Home Screen Manager re-hides Game Library after the system restores it")
+    check(LIBRARY in st.get("reapplied_ids", ""), "the menu is told which tile it was (%s)" % st.get("reapplied_ids"))
+    check(re.search(r"startup: users=\d+ reapplied=\d+ \([^)]*%s" % LIBRARY, http("GET", "/api/log", raw=True)[1].decode()), "and the start-up line names it")
+    pg = http("GET", "/", raw=True)[1].decode()
+    check("s.reapplied_ids.split(' ').map(function (t) { return esc(tileName(t)); })" in pg, "the menu note gives the names")
     http("POST", "/api/unhide?id=" + LIBRARY)
     http("POST", "/api/unhide?id=NPXS40139")
     check(dump(appdb) == original, "showing both Library tiles again restores the original database")
@@ -471,7 +478,7 @@ def folder_tests(tmp):
     name = 'Sports & "Racing" ★'
     code, r = form("/api/folders/save", {"name": name, "tab": "games", "color": "red",
                                          "items": "PPSA01325,CUSA00900,BOGUS,NPXS40071,PPSA01325,HHFD00001"})
-    check(code == 200 and r["id"] == "HHFD00001", "folder created as HHFD00001")
+    check(code == 200 and r["id"] == "HHFD00001", "folder created as HHFD00001 (%s)" % (r.get("id"),))
     f = r["folder"]
     check([i["id"] for i in f["items"]] == ["PPSA01325", "CUSA00900"], "invalid/duplicate/locked items dropped, order kept")
     check(f["name"] == name and f["installed"], "name stored, tile installed")
@@ -479,7 +486,7 @@ def folder_tests(tmp):
     check(pj["titleId"] == "HHFD00001" and pj["deeplinkUri"] == "http://127.0.0.1:9797/folder/HHFD00001",
           "param.json points the tile at the folder page")
     check(pj["localizedParameters"]["en-US"]["titleName"] == name, "tile name survives quotes and unicode")
-    check(pj["applicationCategoryType"] == 0 and pj["attribute"] == 1644167168 and pj["contentBadgeType"] == 1 and "contentId" in pj, "a folder tile is category 0 (Games tab), with the Breeze 1.9 fields")
+    check(pj["applicationCategoryType"] == 67108864 and pj["attribute"] == 1644167168 and pj["contentBadgeType"] == 1 and "contentId" in pj, "a Games folder tile has the Media Gallery's category (67108864), with the Breeze 1.9 fields")
     print("  tiles from an earlier version")
     old_pj = dict(pj, applicationCategoryType=65536, contentId="IV9999-HHFD00001_00-XXXXXXXXXXXXXXXX")
     json.dump(old_pj, open(os.path.join(apps, "HHFD00001", "sce_sys", "param.json"), "w", encoding="utf-8"), indent=2, ensure_ascii=False)
@@ -487,17 +494,21 @@ def folder_tests(tmp):
     s = Server(appdb, data, env)
     time.sleep(3)
     pj_new = json.load(open(os.path.join(apps, "HHFD00001", "sce_sys", "param.json")))
-    check(pj_new["applicationCategoryType"] == 0 and pj_new["contentId"] == "UP9000-HHFD00001_00-HSMFOLDER0000001" and pj_new["titleId"] == "HHFD00001" and
-          pj_new["localizedParameters"]["en-US"]["titleName"] == name, "a tile file with category 65536 is rewritten with category 0 at start (name and link kept)")
-    check("the tile's own file now has category 0" in http("GET", "/api/diag", raw=True)[1].decode(), "and the log says so")
+    check(pj_new["applicationCategoryType"] == 67108864 and pj_new["contentId"] == "UP9000-HHFD00001_00-HSMFOLDER0000001" and pj_new["titleId"] == "HHFD00001" and
+          pj_new["localizedParameters"]["en-US"]["titleName"] == name, "a tile file with category 65536 is rewritten with the Media Gallery's category at start (name and link kept)")
+    check("the tile's own file now has category 67108864" in http("GET", "/api/diag", raw=True)[1].decode(), "and the log says so")
     print("  tile category follows the tab")
     code, rm = form("/api/folders/save", {"name": "Media one", "tab": "media", "color": "blue", "items": "PPSA01325"})
     pjm = os.path.join(apps, rm["id"], "sce_sys", "param.json")
     check(code == 200 and json.load(open(pjm))["applicationCategoryType"] == 65536, "a folder of the Media tab is written with category 65536")
+    # a folder stays in the tab it was created in (13 Dec 2026): an edit asking for the other tab keeps it
     form("/api/folders/save", {"id": rm["id"], "name": "Media one", "tab": "games", "color": "blue", "items": "PPSA01325"})
-    check(json.load(open(pjm))["applicationCategoryType"] == 0, "moving it to the Games tab writes category 0")
-    form("/api/folders/save", {"id": rm["id"], "name": "Media one", "tab": "media", "color": "blue", "items": "PPSA01325"})
-    check(json.load(open(pjm))["applicationCategoryType"] == 65536, "and back to the Media tab writes 65536 again")
+    check(json.load(open(pjm))["applicationCategoryType"] == 65536, "an edit asking for the Games tab leaves a Media folder in the Media tab")
+    check("a move to the games tab was asked for and left out" in http("GET", "/api/log", raw=True)[1].decode(), "and the log says so")
+    code, r = http("POST", "/api/tab?id=%s&to=games" % rm["id"])
+    check(code == 409 and "stays in the tab it was created in" in r["error"], "the tile editor's tab move is refused for a folder (%s)" % (r,))
+    pg = http("GET", "/", raw=True)[1].decode()
+    check('id="fmTabField"' in pg and "fm.id ? 'none'" in pg, "the folder edit page has no tab choice, only the create page")
     s.stop()
     pj_m = json.load(open(pjm))
     pj_m["applicationCategoryType"] = 0
@@ -515,6 +526,9 @@ def folder_tests(tmp):
     code, r6 = form("/api/folders/save", {"name": "Brand new", "tab": "games", "color": "red", "items": "PPSA01325"})
     check(code == 200 and "id" in r6, "a new folder is made (%s %s)" % (code, str(r6)[:200]))
     check(http("GET", "/api/diag", raw=True)[1].decode().count("soft redraw: the tile was installed again") == n0, "a new folder is not installed twice")
+    check("game(s) of the folders hidden again right after the install" in http("GET", "/api/diag", raw=True)[1].decode(), "the folder games are hidden again right after the install")
+    dg = http("GET", "/api/diag", raw=True)[1].decode()
+    check("install watch HHFD" in dg and "hidden tile(s) are on screen" in dg and "the install ended after" in dg, "the install watch logs before and after the install")
     code, r7 = form("/api/folders/save?later=1", {"id": "HHFD00001", "name": "Soft steps", "tab": "games", "color": "red", "items": "PPSA01325"})
     check(http("GET", "/api/diag", raw=True)[1].decode().count("soft redraw: the tile was installed again") == n0, "an edit with a background: the first step does not install")
     code, r8 = post_bytes("/api/folders/bg?id=HHFD00001&refresh=1", tiny_png(1600, 900, (90, 20, 30)))
@@ -524,7 +538,7 @@ def folder_tests(tmp):
     rows = tile_rows(appdb, "HHFD00001")
     check(all(r_ and r_[0][0] == 1 and r_[0][1] & 2 and not r_[0][1] & 4 for r_ in rows), "tile visible on the Games tab")
     check(vis(appdb, "PPSA01325") == [0, 0] and vis(appdb, "CUSA00900") == [0, 0], "games inside are hidden")
-    code, d = http("GET", "/api/diag", raw=True)
+    code, d = http("GET", "/api/log", raw=True)
     d = d.decode()
     check("folder HHFD00001: app install returned 0x00000000" in d and "placed on games tab" in d,
           "folder steps written to the log shown in Diagnostics")
@@ -557,40 +571,43 @@ def folder_tests(tmp):
     check(code == 200 and png[:4] == b"\x89PNG", "folder icon served")
 
     print("  edit")
-    code, r = form("/api/folders/save", {"id": "HHFD00001", "name": "Sports", "tab": "media", "color": "teal",
+    code, r = form("/api/folders/save", {"id": "HHFD00001", "name": "Sports", "tab": "games", "color": "teal",
                                          "items": "CUSA00900,CUSA01065"})
     check(code == 200, "folder edited")
     check(vis(appdb, "PPSA01325") == [1, 1], "game taken out is shown again")
     check(vis(appdb, "CUSA01065") == [0, 0], "game added is hidden")
     rows = tile_rows(appdb, "HHFD00001")
-    check(all(r_[0][1] & 4 and not r_[0][1] & 2 for r_ in rows), "tile moved to the Media tab")
+    check(all(r_[0][1] & 2 and not r_[0][1] & 4 for r_ in rows), "the tile stays on the Games tab")
     code, r = form("/api/folders/save", {"name": "Favourites", "items": "CUSA01065,PPSA02000"})
-    check(code == 200 and r["id"] == "HHFD00002", "second folder created")
+    F2 = r.get("id", "")
+    check(code == 200 and F2.startswith("HHFD") and F2 != "HHFD00001", "second folder created (%s)" % F2)
     code, j = http("GET", "/api/folder?id=HHFD00001")
     check([i["id"] for i in j["folder"]["items"]] == ["CUSA00900", "CUSA01065"],
           "a game put in a second folder stays in the first")
-    code, j = http("GET", "/api/folder?id=HHFD00002")
+    lg = http("GET", "/api/log", raw=True)[1].decode()
+    check("start-up: " in lg and "without a tile in app.db" in lg, "start-up lists the app folders that have no tile")
+    code, j = http("GET", "/api/folder?id=" + F2)
     check([i["id"] for i in j["folder"]["items"]] == ["CUSA01065", "PPSA02000"], "second folder has its games")
     check(vis(appdb, "CUSA01065") == [0, 0], "a game in two folders stays hidden")
     by_id, _ = listing()
-    check(by_id["CUSA01065"]["folders"] == ["HHFD00001", "HHFD00002"] and by_id["CUSA01065"]["folder"] == "HHFD00001",
+    check(by_id["CUSA01065"]["folders"] == ["HHFD00001", F2] and by_id["CUSA01065"]["folder"] == "HHFD00001",
           "the list reports every folder a game is in")
     check(by_id["CUSA00900"]["folders"] == ["HHFD00001"] and by_id["CUSA02000"]["folders"] == [] if "CUSA02000" in by_id
           else by_id["CUSA00900"]["folders"] == ["HHFD00001"], "single-folder and no-folder games listed right")
 
     print("  pictures")
-    before = open(os.path.join(apps, "HHFD00002", "sce_sys", "icon0.png"), "rb").read()
-    code, r = post_bytes("/api/folders/icon?id=HHFD00002", b"definitely not an image" * 10)
+    before = open(os.path.join(apps, F2, "sce_sys", "icon0.png"), "rb").read()
+    code, r = post_bytes("/api/folders/icon?id=" + F2, b"definitely not an image" * 10)
     check(code == 409 and "picture" in r["error"], "bad picture refused")
-    code, r = post_bytes("/api/folders/icon?id=HHFD00002", tiny_png(800, 400, (10, 200, 30)))
+    code, r = post_bytes("/api/folders/icon?id=" + F2, tiny_png(800, 400, (10, 200, 30)))
     check(code == 200, "custom picture accepted")
-    after = open(os.path.join(apps, "HHFD00002", "sce_sys", "icon0.png"), "rb").read()
-    check(after != before and png_size(os.path.join(apps, "HHFD00002", "sce_sys", "icon0.png")) == (512, 512),
+    after = open(os.path.join(apps, F2, "sce_sys", "icon0.png"), "rb").read()
+    check(after != before and png_size(os.path.join(apps, F2, "sce_sys", "icon0.png")) == (512, 512),
           "picture cropped to a 512x512 tile icon")
-    code, j = http("GET", "/api/folder?id=HHFD00002")
+    code, j = http("GET", "/api/folder?id=" + F2)
     check(j["folder"]["custom_icon"], "custom picture remembered")
-    code, r = http("POST", "/api/folders/icon?id=HHFD00002&reset=1")
-    check(code == 200 and not http("GET", "/api/folder?id=HHFD00002")[1]["folder"]["custom_icon"], "back to collage")
+    code, r = http("POST", "/api/folders/icon?id=" + F2 + "&reset=1")
+    check(code == 200 and not http("GET", "/api/folder?id=" + F2)[1]["folder"]["custom_icon"], "back to collage")
 
     print("  show everything / repair at launch")
     code, r = http("POST", "/api/unhide_all")
@@ -598,15 +615,15 @@ def folder_tests(tmp):
     s.stop()
     con = sqlite3.connect(appdb)
     for u in USERS:
-        con.execute(f'DELETE FROM "tbl_iconinfo_{u}" WHERE titleId=?', ("HHFD00002",))
-        con.execute(f'UPDATE "tbl_iconinfo_{u}" SET dispLocation=138 WHERE titleId=?', ("HHFD00001",))
+        con.execute(f'DELETE FROM "tbl_iconinfo_{u}" WHERE titleId=?', (F2,))
+        con.execute(f'UPDATE "tbl_iconinfo_{u}" SET dispLocation=140 WHERE titleId=?', ("HHFD00001",))  # a Games folder on the Media tab
     con.commit()
     con.close()
     s = Server(appdb, data, env)
     code, st = http("GET", "/api/status")
     check(st["folders_fixed"] == 2, "missing tile reinstalled and moved tile put back")
-    check(all(r_ and r_[0][1] & 4 for r_ in tile_rows(appdb, "HHFD00001")), "tile back on the Media tab")
-    check(all(r_ for r_ in tile_rows(appdb, "HHFD00002")), "deleted tile reinstalled")
+    check(all(r_ and r_[0][1] & 2 and not r_[0][1] & 4 for r_ in tile_rows(appdb, "HHFD00001")), "tile back on the Games tab")
+    check(all(r_ for r_ in tile_rows(appdb, F2)), "deleted tile reinstalled")
 
     print("  a name the console took back")
     code, j = http("GET", "/api/folder?id=HHFD00001")
@@ -624,10 +641,10 @@ def folder_tests(tmp):
     check(st["folders_fixed"] >= 1, "and it counts as a repair")
 
     print("  delete")
-    code, r = http("POST", "/api/folders/delete?id=HHFD00002")
+    code, r = http("POST", "/api/folders/delete?id=" + F2)
     check(code == 200, "folder deleted")
-    check(all(not r_ for r_ in tile_rows(appdb, "HHFD00002")), "tile removed")
-    check(not os.path.exists(os.path.join(apps, "HHFD00002")), "tile files removed")
+    check(all(not r_ for r_ in tile_rows(appdb, F2)), "tile removed")
+    check(not os.path.exists(os.path.join(apps, F2)), "tile files removed")
     check(vis(appdb, "PPSA02000") == [1, 1], "a game only in the deleted folder is shown again")
     check(vis(appdb, "CUSA01065") == [0, 0], "a game still in another folder stays hidden")
     code, r = http("POST", "/api/folders/delete?id=HHFD00001")
@@ -637,11 +654,11 @@ def folder_tests(tmp):
     check(dump(appdb) == original, "database back to the original after folders come and go")
 
     print("  restore original backup removes folder tiles")
-    form("/api/folders/save", {"name": "Temp", "items": "PPSA01325"})
-    check(all(r_ for r_ in tile_rows(appdb, "HHFD00001")), "temp folder installed")
+    T = form("/api/folders/save", {"name": "Temp", "items": "PPSA01325"})[1].get("id", "")
+    check(all(r_ for r_ in tile_rows(appdb, T)), "temp folder installed")
     code, r = http("POST", "/api/restore")
     check(code == 200 and dump(appdb) == original, "original restored")
-    check(not os.path.exists(os.path.join(apps, "HHFD00001")), "folder tile files removed")
+    check(not os.path.exists(os.path.join(apps, T)), "folder tile files removed")
     code, j = http("GET", "/api/folders")
     check(j["folders"] == [], "folder list cleared")
     s.stop()
@@ -715,12 +732,12 @@ def multi_folder_tests(tmp):
     check(dump(appdb) == original, "database back to the original")
 
     print("  deleting a folder keeps shared games hidden")
-    form("/api/folders/save", {"name": "C", "items": "PPSA01325,CUSA01065"})
-    form("/api/folders/save", {"name": "D", "items": "PPSA01325"})
-    code, r = http("POST", "/api/folders/delete?id=HHFD00001")
+    C = form("/api/folders/save", {"name": "C", "items": "PPSA01325,CUSA01065"})[1].get("id", "")
+    D = form("/api/folders/save", {"name": "D", "items": "PPSA01325"})[1].get("id", "")
+    code, r = http("POST", "/api/folders/delete?id=" + C)
     check(vis(appdb, "CUSA01065") == [1, 1], "game only in the deleted folder is shown")
     check(vis(appdb, "PPSA01325") == [0, 0], "game also in another folder stays hidden")
-    http("POST", "/api/folders/delete?id=HHFD00002")
+    http("POST", "/api/folders/delete?id=" + D)
     check(vis(appdb, "PPSA01325") == [1, 1], "shown when the last folder is deleted")
     check(dump(appdb) == original, "nothing left behind")
     s.stop()
@@ -1018,7 +1035,7 @@ def startup_mode_tests(tmp):
           and "successfully edited.\\nPlease check the PS5 home screen" in m and "successfully deleted.\\nPlease check the PS5 home screen" in m and "successfully created.\\nPlease check" in m and "white-space:pre-line" in m,
           "the save asks Home Screen Manager to restart the home screen after the last step, and says so (or says nothing changed)")
     attn_new = "!ATTENTION!</b> Creating a folder can take up to 90 seconds depending on your firmware. Please do not open any apps or games during the process. There will be tile movement on the home screen until the process is finished. Once the folder is created it will appear in the chosen tab."
-    attn_edit = "!ATTENTION!</b> Editing a folder takes about 5 to 10 seconds. Please do not open any apps or games during this process. Once it has finished you will get a short pop-up message. Deletion of a folder follows the same pattern."
+    attn_edit = "!ATTENTION!</b> Editing a folder can take up to 90 seconds depending on your firmware. Please do not open any apps or games during this process. Once it has finished you will get a short pop-up message. Deletion of a folder follows the same pattern."
     js_text = m.replace("' +\n  '", "")   # the texts are written in pieces in the page script
     check(attn_new in js_text and attn_edit in js_text, "the editor has both attention messages, in your wording")
     check(m.index('id="fmPick"') < m.index('id="fmAttn"') < m.index('id="fmMsg"') < m.index('onclick="saveFolder(this)"'),
@@ -1291,6 +1308,18 @@ def custom_tests(tmp):
     check(b"editTile" in menu and b"first frame" in menu, "menu has the editor and explains GIFs")
     s.stop()
 
+
+def titleid_tests(tmp):
+    print("title id on the tiles (taken out): no setting, no switch")
+    appdb = os.path.join(tmp, "tid.db")
+    data = os.path.join(tmp, "tid-data")
+    make_db(appdb)
+    s = Server(appdb, data, {"HH_APPMETA_DIR": os.path.join(tmp, "tid-appmeta"), "HH_USER_APP_DIR": os.path.join(tmp, "tid-apps")})
+    st = http("GET", "/api/status")[1]["settings"]
+    check("title_id" not in st and "title_id_top" not in st, "the menu has no title id setting any more")
+    pg = http("GET", "/", raw=True)[1].decode()
+    check("Show the title id on the tiles" not in pg and "tidPos" not in pg, "and no switch for it")
+    s.stop()
 
 def dds_header(w, h, mips, fourcc=b"DX10", dxgi=98):
     """Just the header of a DDS file (enough for Home Screen Manager to read the format)."""
@@ -1608,7 +1637,13 @@ def folder_style_tests(tmp):
     import hashlib
     appdb = os.path.join(tmp, "sty.db")
     make_db(appdb)
+    qx(appdb, "INSERT INTO tbl_version(category, status) VALUES('conceptinfo_sync_index', 1000)")
+    qx(appdb, "INSERT INTO tbl_version(category, status) VALUES('appinfo_sync_index', 2000)")
     s = Server(appdb, os.path.join(tmp, "sty-data"), {"HH_USER_APP_DIR": os.path.join(tmp, "sty-apps")})
+    cnt = lambda c: q(appdb, "SELECT status FROM tbl_version WHERE category=?", c)[0][0]
+    check(cnt("conceptinfo_sync_index") == 1000 and cnt("appinfo_sync_index") == 2000
+          and "were lowered by 2 again" not in http("GET", "/api/log", raw=True)[1].decode(),
+          "start-up leaves the console's two sync counters alone (the one-time lowering was taken out)")
     items = "PPSA01325,CUSA00900,PPSA04288,CUSA00363,PPSA03952,CUSA00010"
     hashes = []
     for st in range(5):
@@ -1647,6 +1682,7 @@ def folder_style_tests(tmp):
     s.stop()
     # waiting for other tools: the database keeps changing, then goes still
     s = Server(appdb, os.path.join(tmp, "sty-data"), {"HH_USER_APP_DIR": os.path.join(tmp, "sty-apps"), "HH_NO_QUIET_WAIT": ""})
+    check(cnt("conceptinfo_sync_index") == 1000 and cnt("appinfo_sync_index") == 2000, "and so does the next start")
     stop_noise = threading.Event()
     def noise():
         end = time.time() + 4
@@ -1669,16 +1705,107 @@ def folder_style_tests(tmp):
     code, r = form("/api/folders/save", {"name": "No wait", "tab": "games", "color": "blue", "items": "PPSA01325,CUSA00900"})
     check(code == 200 and time.time() - t < 3.5, "with nothing going on, it is only one second slower")
     s.stop()
-    s = Server(appdb, os.path.join(tmp, "sty-data"), {"HH_USER_APP_DIR": os.path.join(tmp, "sty-apps")})
-    # deleting a folder restarts the home screen (the console doesn't repaint by itself)
+    s = Server(appdb, os.path.join(tmp, "sty-data"), {"HH_USER_APP_DIR": os.path.join(tmp, "sty-apps"), "HH_ID_WAIT_S": "600"})
+    # deleting a folder only uninstalls its tile: no home screen restart, and there is no switch for it
+    check("delete_plain" not in http("GET", "/api/status")[1]["settings"], "there is no delete switch in the settings")
     code, r = form("/api/folders/save", {"name": "Delete me", "tab": "games", "color": "red", "items": "PPSA01325,CUSA00900"})
     code, lst = http("GET", "/api/folders")
-    n_restart = lg().count("restarting the home screen process")
     did = [f["id"] for f in lst.get("folders", []) if f.get("name") == "Delete me"]
     check(len(did) == 1, "a folder to delete exists")
+    n_restart = lg().count("restarting the home screen process")
     code, r = http("POST", "/api/folders/delete?id=" + did[0])
     check(code == 200, "a folder can be deleted")
-    check(wait_for(lambda: lg().count("restarting the home screen process") == n_restart + 1, 15), "the home screen is restarted once after the delete")
+    time.sleep(3)
+    check(lg().count("restarting the home screen process") == n_restart, "the home screen is not restarted after a delete")
+    check("folder %s: deleted" % did[0] in lg(), "the delete is logged")
+
+    # the Media Gallery switches are gone: a Games folder always has the Media Gallery's category
+    st_ = http("GET", "/api/status")[1]["settings"]
+    check("mg_tile" not in st_ and "mg_cat" not in st_, "there are no Media Gallery switches in the settings")
+
+    # a deleted folder's number is not used again for a while
+    code, r = form("/api/folders/save", {"name": "After delete", "tab": "games", "color": "red", "items": "PPSA01325"})
+    check(code == 200 and r.get("id") and r["id"] != did[0], "a new folder does not get the number of the folder deleted a moment ago (%s, deleted %s)" % (r.get("id"), did[0]))
+    check(os.path.exists(os.path.join(tmp, "sty-data", "folders", "deleted_numbers.txt")) and did[0] in open(os.path.join(tmp, "sty-data", "folders", "deleted_numbers.txt")).read(),
+          "the deleted number is kept in a file")
+    nid = r["id"]
+    # only the games change: the tile is left alone
+    n_inst = lg().count("folder %s: app install returned" % nid)
+    n_soft = lg().count("soft redraw: the tile was installed again")
+    code, r = form("/api/folders/save", {"id": nid, "name": "After delete", "tab": "games", "color": "red", "items": "PPSA01325,CUSA00900"})
+    check(code == 200 and r.get("ok"), "a save that only adds a game works")
+    check("folder %s: only the games changed, the tile is left alone (no install)" % nid in lg(), "and says that the tile is left alone")
+    check(lg().count("soft redraw: the tile was installed again") == n_soft, "no install is made for it")
+    n_restart = lg().count("restarting the home screen process")
+    # the console's counters are never raised by us (a game started from a folder was no longer shown after that)
+    for _ in range(2):
+        qx(appdb, "INSERT OR IGNORE INTO tbl_version(category, status) VALUES('content_ver', 100)")
+        time.sleep(8)
+    qx(appdb, "UPDATE tbl_version SET status=status+150 WHERE category='content_ver'")
+    time.sleep(6)
+    n_cnt = q(appdb, "SELECT status FROM tbl_version WHERE category='content_ver'")[0][0]
+    # only the colour changes: no install
+    n_soft_c = lg().count("soft redraw: the tile was installed again")
+    code, r = form("/api/folders/save", {"id": nid, "name": "After delete", "tab": "games", "color": "blue", "items": "PPSA01325,CUSA00900"})
+    check(code == 200 and r.get("ok") and "folder %s: only the colour changed" % nid in lg() and lg().count("soft redraw: the tile was installed again") == n_soft_c, "a colour-only change is saved without an install")
+    check(q(appdb, "SELECT status FROM tbl_version WHERE category='content_ver'")[0][0] == n_cnt and "change counter raised" not in lg()
+          and "the tile's name field was touched" not in lg(), "no counter is raised and no name field is written back (taken out)")
+    # the redraw test switch (a folder opened and closed in the browser) was taken out: the browser couldn't be closed
+    check("redraw_test" not in http("GET", "/api/status")[1]["settings"] and "redrawTest" not in http("GET", "/", raw=True)[1].decode(),
+          "the redraw test switch is gone")
+    form("/api/folders/save", {"id": nid, "name": "After delete", "tab": "games", "color": "green", "items": "PPSA01325,CUSA00900"})
+    time.sleep(1)
+    check("redraw test:" not in lg(), "a change opens nothing in the browser")
+    n_ren = q(appdb, "SELECT status FROM tbl_version WHERE category='content_ver'")[0][0]
+    code, _ = post_bytes("/api/bulk/rename", json.dumps([{"id": "CUSA00900", "name": "Counter Test"}]).encode())
+    check(code == 200 and q(appdb, "SELECT status FROM tbl_version WHERE category='content_ver'")[0][0] == n_ren, "a rename raises no counter either")
+    post_bytes("/api/bulk/rename_undo", json.dumps({"ids": ["CUSA00900"]}).encode())
+    n_soft = lg().count("soft redraw: the tile was installed again")
+    code, r = form("/api/folders/save", {"id": nid, "name": "After delete 2", "tab": "games", "color": "red", "items": "PPSA01325,CUSA00900"})
+    check(lg().count("soft redraw: the tile was installed again") == n_soft + 1, "a changed name is installed again")
+    dgx = lg()
+    check("install watch %s: tiles in the home screen database that were not there before the install" % nid in dgx and "tiles that were there before and are gone" in dgx,
+          "the install watch lists the tiles that are new or gone after an install")
+    check("right after the install: folder %s opened like the console does" % nid in dgx and "the tile's name field was touched" not in dgx, "the nudge goes to the folder that was installed")
+    check(lg().count("restarting the home screen process") == n_restart, "and nothing restarts the home screen")
+    http("POST", "/api/folders/delete?id=" + nid)
+    # the log of what the console writes when a folder is opened was taken out
+    code, r = form("/api/folders/save", {"name": "Probe me", "tab": "games", "color": "red", "items": "PPSA01325"})
+    pid_ = r.get("id")
+    time.sleep(9)
+    for u in USERS:
+        qx(appdb, 'UPDATE "tbl_iconinfo_%s" SET lastAccessIndex=COALESCE(lastAccessIndex,0)+7 WHERE titleId=?' % u, pid_)
+    time.sleep(8)
+    check("folder opened: what changed in the home screen database" not in lg(), "opening a folder no longer logs every changed database value (taken out)")
+    http("POST", "/api/folders/delete?id=" + pid_)
+
+    # start-up message and wait
+    st = http("GET", "/api/status")[1]["settings"]
+    DEF_MSG = "\U0001F579\ufe0f All of Your Payloads are Loaded. Time to Start Playing! \U0001F3AE"
+    check(st["start_delay"] == 0 and st["start_msg"] == DEF_MSG, "no wait, and a ready-made message with emojis is in the field (%s)" % st["start_msg"])
+    http("POST", "/api/settings?start_delay=4")
+    http("POST", "/api/settings?start_msg=" + urllib.parse.quote("  All payloads loaded 100%\n "))
+    st = http("GET", "/api/status")[1]["settings"]
+    check(st["start_delay"] == 4 and st["start_msg"] == "All payloads loaded 100%", "the wait and a cleaned message are saved (%s)" % st["start_msg"])
+    http("POST", "/api/settings?start_delay=99")
+    check(http("GET", "/api/status")[1]["settings"]["start_delay"] == 10, "the wait is at most 10 seconds")
+    check(http("GET", "/api/status")[1]["settings"]["avatar_every"] == 0, "the profile picture timer is off by default")
+    http("POST", "/api/settings?avatar_every=30")
+    check(http("GET", "/api/status")[1]["settings"]["avatar_every"] == 30, "the profile picture timer is saved (30 minutes)")
+    http("POST", "/api/settings?avatar_every=7")
+    check(http("GET", "/api/status")[1]["settings"]["avatar_every"] == 0, "a value that is not in the menu turns the timer off")
+    http("POST", "/api/settings?avatar_every=120")
+    check(http("GET", "/api/status")[1]["settings"]["avatar_every"] == 120, "the profile picture timer takes 120 minutes")
+    http("POST", "/api/settings?avatar_every=0")
+    http("POST", "/api/settings?start_msg=" + urllib.parse.quote("x" * 300))
+    check(len(http("GET", "/api/status")[1]["settings"]["start_msg"]) == 120, "the message is cut at 120 characters")
+    http("POST", "/api/settings?start_msg=" + urllib.parse.quote("x" * 118 + "\U0001F3AE"))
+    check(http("GET", "/api/status")[1]["settings"]["start_msg"] == "x" * 118, "an emoji is never cut in half")
+    http("POST", "/api/settings?start_msg=" + urllib.parse.quote("\U0001F3AE hi \U0001F579\ufe0f"))
+    check(http("GET", "/api/status")[1]["settings"]["start_msg"] == "\U0001F3AE hi \U0001F579\ufe0f", "emojis are kept")
+    http("POST", "/api/settings?start_delay=0&start_msg=")
+    st = http("GET", "/api/status")[1]["settings"]
+    check(st["start_delay"] == 0 and st["start_msg"] == "", "they can be cleared again")
     # the launcher app asks HSM to open its menu after the app has closed
     code, r = http("POST", "/api/open_menu?delay=0")
     check(code == 200, "the launcher can ask HSM to open the menu")
@@ -1929,10 +2056,10 @@ def folder_move_tests(tmp):
     fid = r["id"]
     check(code == 200 and all((d & 2) and not (d & 4) for _, d in disp(fid)), "folder tile starts on the Games tab")
 
-    # move the whole folder to Media through the same endpoint apps use
+    # a folder stays in the tab it was created in (13 Dec 2026): the move apps use is refused for a folder
     code, r = http("POST", "/api/tab?id=" + fid + "&to=media")
-    check(code == 200 and all((d & 4) and not (d & 2) for _, d in disp(fid)), "folder tile moved to the Media tab")
-    check(http("GET", "/api/folders")[1]["folders"][0]["tab"] == "media", "folder remembers the Media tab")
+    check(code == 409 and all((d & 2) and not (d & 4) for _, d in disp(fid)), "moving the folder to the Media tab is refused, it stays on the Games tab")
+    check(http("GET", "/api/folders")[1]["folders"][0]["tab"] == "games", "folder still has the Games tab")
     code, r = http("POST", "/api/tab?id=" + fid + "&to=sideways")
     check(code == 409, "an unknown tab is refused for a folder too")
 
@@ -1973,6 +2100,38 @@ def folder_move_tests(tmp):
     check(code == 200 and http("GET", "/api/folders")[1]["folders"] == [], "last app out removes the empty folder")
     check(vis(appdb, "CUSA00900") == [1, 1], "the last app is shown again")
     check(all(r_ == [] for r_ in tile_rows(appdb, fid)), "the folder tile is uninstalled")
+    s.stop()
+
+
+def front_rebuild_tests(tmp):
+    print("folders first after the console rebuilt its database")
+    import sqlite3 as _sq
+    d, db, env, ids = bulk_setup(tmp, "frb", 0)
+    data = os.path.join(d, "data")
+    s = Server(db, data, env)
+    lg = lambda: http("GET", "/api/log", raw=True)[1].decode()
+    counter = lambda: q(db, "SELECT status FROM tbl_version WHERE category='access_index'")[0][0]
+    http("POST", "/api/settings?folders_first=1")
+    code, g = form("/api/folders/save", {"name": "A", "tab": "games", "color": "red", "items": "PPSA01325"})
+    gid = g["id"]
+    acc = lambda t, u=0: q(db, f'SELECT lastAccessIndex FROM "tbl_iconinfo_{USERS[u]}" WHERE titleId=?', t)[0][0] or 0
+    others = lambda u=0: max(v or 0 for t, v in q(db, f'SELECT titleId, lastAccessIndex FROM "tbl_iconinfo_{USERS[u]}"') if t != gid)
+    # the numbers get high over time
+    con = _sq.connect(db)
+    for u in USERS:
+        con.execute(f'UPDATE "tbl_iconinfo_{u}" SET lastAccessIndex=lastAccessIndex+165000 WHERE titleId<>?', (gid,))
+    con.execute("UPDATE tbl_version SET status=165200 WHERE category='access_index'")
+    con.commit(); con.close()
+    check(wait_for(lambda: acc(gid) > others() and counter() >= acc(gid), 20), "the folder is first with high numbers")
+    # the console rebuilds its database: small numbers everywhere, a fresh counter
+    con = _sq.connect(db)
+    for u in USERS:
+        con.execute(f'UPDATE "tbl_iconinfo_{u}" SET lastAccessIndex=lastAccessIndex%1000')
+    con.execute("UPDATE tbl_version SET status=343 WHERE category='access_index'")
+    con.commit(); con.close()
+    check(wait_for(lambda: "the console's order counter went back from" in lg(), 20), "the log notices the rebuild")
+    check(wait_for(lambda: acc(gid) > others() and acc(gid) < 10000, 20), "the folder is first again with the console's own numbers (%s)" % acc(gid))
+    check(counter() < 10000, "the console's fresh counter isn't raised to the old high number (%s)" % counter())
     s.stop()
 
 
@@ -2051,6 +2210,8 @@ def front_folders_tests(tmp):
     check(order(fids) == natural, "the folders keep the PS5's own order among themselves")
     check(counter() >= max(acc(f) for f in fids), "the PS5's counter is at the top of the folders")
     check(max(acc(f) for f in fids) < 10000, "the numbers stay small (just above the PS5's own)")
+    lgt = http("GET", "/api/log", raw=True)[1].decode()
+    check("folders first: wrote" not in lgt, "the order numbers folders first writes are not in the log (too many lines)")
     v1 = ([acc(f) for f in fids], counter())
     mt = os.stat(appdb).st_mtime_ns
     time.sleep(8)
@@ -2085,13 +2246,25 @@ def front_folders_tests(tmp):
     held = ([acc(f) for f in fids], acc("PPSA02000"), counter())
     time.sleep(8)
     check(([acc(f) for f in fids], acc("PPSA02000"), counter()) == held, "nothing moves or climbs while it runs")
-    check("is running, kept in front of the folders" in http("GET", "/api/diag", raw=True)[1].decode(),
+    check("is running, kept in front of the folders" in http("GET", "/api/log", raw=True)[1].decode(),
           "the log says the game is held in front")
+    # another tile is opened while the game runs (the settings, say): it gets the console's next number and the
+    # folders follow it up; the running game is put back in front of them
+    ps5_opens("NPXS40053")
+    check(wait_for(lambda: all(acc("PPSA02000", u) > max(acc(f, u) for f in fids) for u in range(len(USERS)))
+                   and ahead(fids, skip=("PPSA02000",)), 14),
+          "after another tile is opened, the folders are in front of it and the running game in front of the folders")
+    check("PPSA02000 is running and had fallen behind the folders" in http("GET", "/api/log", raw=True)[1].decode(),
+          "the log says the game was put back in front")
+    check(order(fids) == ordr, "the folders keep their order")
+    held = ([acc(f) for f in fids], acc("PPSA02000"), counter())
+    time.sleep(8)
+    check(([acc(f) for f in fids], acc("PPSA02000"), counter()) == held, "and nothing climbs after that")
     open(running_file, "w").write("")  # the game is closed
     check(wait_for(lambda: ahead(fids), 4), "when it is closed the folders go back in front of it within seconds")
-    check("PPSA02000 is closed: checking the home screen right away" in http("GET", "/api/diag", raw=True)[1].decode(),
+    check(wait_for(lambda: "PPSA02000 is closed: checking the home screen right away" in http("GET", "/api/log", raw=True)[1].decode(), 6),
           "the log says the close was noticed")
-    check("was closed, the folders go back in front" in http("GET", "/api/diag", raw=True)[1].decode(),
+    check(wait_for(lambda: "was closed, the folders go back in front" in http("GET", "/api/log", raw=True)[1].decode(), 6),
           "and that it was let go")
     check(order(fids) == ordr, "in the same order")
     check(counter() >= max(acc(f) for f in fids), "and the counter is back at the top of the folders")
@@ -2277,8 +2450,8 @@ def folder_page_options_tests(tmp):
     code, r = form("/api/folders/save", {"name": "Games", "items": "PPSA01325"})
     fid = r["id"]
 
-    def page(header, bar, edit):
-        return {"header": header, "bar": bar, "edit": edit, "debug": False}  # debug: the test display, off by default
+    def page(header, bar, edit, names=True):
+        return {"header": header, "bar": bar, "edit": edit, "names": names}
 
     st = http("GET", "/api/status")[1]["settings"]
     check(st["folder_header"] is True and st["folder_bar"] is True and st["folder_edit"] is True,
@@ -2310,6 +2483,25 @@ def folder_page_options_tests(tmp):
     check(http("GET", "/api/folder?id=" + fid)[1]["page"] == page(False, False, True), "and the folder page gets them")
     http("POST", "/api/settings?folder_header=1&folder_bar=1&folder_edit=1")
     check(http("GET", "/api/folder?id=" + fid)[1]["page"] == page(True, True, True), "all can be changed in one go")
+
+    print("  the game name in icon view")
+    check(http("GET", "/api/status")[1]["settings"]["folder_names"] is True, "the name under the picture shows by default")
+    http("POST", "/api/settings?folder_names=0")
+    check(http("GET", "/api/status")[1]["settings"]["folder_names"] is False and http("GET", "/api/folder?id=" + fid)[1]["page"] == page(True, True, True, False),
+          "it can be hidden, and the folder page is told")
+    s.stop()
+    s = Server(appdb, data, env)
+    check(http("GET", "/api/folder?id=" + fid)[1]["page"] == page(True, True, True, False), "still hidden after a restart")
+    fp = http("GET", "/folder/" + fid, raw=True)[1].decode()
+    check("body.nonames .grid:not(.compact):not(.list) .tile .name{display:none}" in fp and "pg.names === false ? ' nonames'" in fp,
+          "the page hides it in icon view only; compact and list keep their names")
+    check("body.nonames .grid:not(.compact):not(.list){grid-gap:18px;gap:18px}" in fp and "gap:44px 18px" in fp,
+          "without names the rows are as far apart as the games in a row (18px), with names they keep their room (44px)")
+    http("POST", "/api/settings?folder_names=1")
+    check(http("GET", "/api/folder?id=" + fid)[1]["page"] == page(True, True, True), "and it can be shown again")
+
+    check("next.top + next.height * 0.25" in fp and "viewMode === 'grid'" in fp.split("function showTile")[1].split("function pointerMove")[0],
+          "icon view: moving down to a row shows a quarter of the row below it too")
 
     print("  the three views")
     pg = http("GET", "/folder/" + fid, raw=True)[1].decode()
@@ -2584,11 +2776,10 @@ def folder_refresh_tests(tmp):
     code, r = form("/api/folders/save?async=1&refresh=1", {"id": fid, "name": "  Fresh  ", "color": "blue", "items": "PPSA01325"})
     check(result(r["job"], 6)["changed"] is False, "spaces around the name are not a change")
     code, r = form("/api/folders/save?async=1&refresh=1", {"id": fid, "name": "Fresh", "color": "blue", "tab": "media", "items": "PPSA01325"})
-    check(result(r["job"], 6)["changed"] is True, "another tab is a change")
+    # a folder stays in the tab it was created in (13 Dec 2026): asking for another tab changes nothing
+    check(result(r["job"], 6)["changed"] is False, "another tab is not a change, the folder stays in its tab")
     time.sleep(3.5)
-    check(restarts() == 0, "and that one does not restart the home screen, the tile is installed again instead")
-    code, r = form("/api/folders/save?async=1", {"id": fid, "name": "Fresh", "color": "blue", "tab": "games", "items": "PPSA01325"})
-    check(result(r["job"], 6)["changed"] is True, "back to the first tab is a change too (no restart asked for)")
+    check(restarts() == 0, "and the home screen is not restarted")
 
     print("  a step that is not the last one asks for no restart")
     code, r = form("/api/folders/save?async=1", {"id": fid, "name": "Fresh 2", "color": "red", "items": "PPSA01325"})
@@ -3017,7 +3208,7 @@ def menu_new_sections_tests(tmp):
           "Folders and Tiles has Create a New Folder, then the search and the list, no count and no folder options")
     check("sw_ff" in fo and "sw_fh" in fo and "sw_fb" in fo and "sw_fe" in fo and "sw_fd" not in fo and fo.index("sw_ff") < fo.index("sw_fh") < fo.index("sw_reapply"),
           "Folder and Tile Options has Keep folders first first, then the three folder page switches, then the tile switches, and not the controller test switch")
-    check("sw_fd" in m[m.index('id="adv"'):] and "Folder page: show what the controller sends" in m[m.index('id="adv"'):], "the controller test switch is in Troubleshooting & More")
+    check("sw_fd" not in m and "Folder page: show what the controller sends" not in m, "the controller test switch is gone")
     check(m.count('id="sw_ff"') == 1 and m.index('id="sw_ff"') > m.index('id="hideOpts"'), "Keep folders first is inside Folder and Tile Options, only once")
     bg = m[m.index('id="bgSec"'):m.index('id="nmSec"')]
     check("Background for many games" not in bg and "Choose from PS5 USB Drive" in bg and 'id="bgFile"' in bg, "the wallpapers section has no inner title, and the two ways to choose a picture")
@@ -3031,7 +3222,7 @@ def menu_new_sections_tests(tmp):
     check("Tidy names" not in nm and "Remove &trade;, &reg; and &copy;" in nm and "Remove platform tags such as (PS4) and (PS5)" in nm and "Clean up spaces" in nm and 'id="nmWordIn"' in nm and "nmAdd()" in nm,
           "Clean Up Game Names has no inner title, the three rules and a field for your own words")
     check('id="nmSel"' in nm and 'id="nmDone"' in nm and nm.index('id="nmDone"') < nm.index('id="nmApplyBtn"'), "and a place for the select buttons, and for the list of names you've changed above Apply")
-    check(nm.index('id="nmUndoInfo"') < nm.index('id="nmDone"') < nm.index('id="nmAttn"') < nm.index('id="nmApplyBtn"') < nm.index("nmUndo(this)") < nm.index('id="nmHand"') < nm.index('id="nmMsg"'),
+    check(nm.index('id="nmUndoInfo"') < nm.index('id="nmDone"') < nm.index('id="nmApplyBtn"') < nm.index("nmUndo(this)") < nm.index('id="nmHand"') < nm.index('id="nmMsg"'),
           "the changed names come first, then the attention message, then Apply, Use the original names and the hand-names tick box together")
     check(nm.index('<div class="subhead">Games</div>') < nm.index('id="nmUndoInfo"') and nm.index('id="nmSummary"') < nm.index('<div class="subhead">Games</div>'),
           "a Games header sits above the changed names (and above \"No names are changed.\")")
@@ -3082,8 +3273,8 @@ def menu_new_sections_tests(tmp):
           and "document.addEventListener('mousemove'" in fp and "document.addEventListener('click', redirectClick, true)" in fp,
           "the folder page has one highlight (no separate hover look) and passes X on to the highlighted item, from the moment the button goes down")
     check("tiles[0].focus(); lastPad = Date.now();" in fp, "the first game is highlighted when a folder opens, and X starts it")
-    check('id="dbg"' in fp and "dbgOn = !!pg.debug" in fp, "the folder page can show what the controller sends")
-    check("toggleSetting('folder_debug')" in m and 'id="sw_fd"' in m, "and there is a switch for it in Folder options")
+    check('id="dbg"' not in fp and "dbg(" not in fp and "folder_debug" not in m and 'id="sw_fd"' not in m,
+          "the controller test display and its switch are gone (the d-pad works)")
 
 
 def release_tests(tmp):
@@ -3106,7 +3297,9 @@ def release_tests(tmp):
     check(open(os.path.join(out, "HomeScreenManager.elf.sha256")).read() == "%s  HomeScreenManager.elf\n" % digest, "the checksum file is in the format sha256sum -c reads")
     check(open(os.path.join(out, "HomeScreenManager.elf"), "rb").read() == open(elf, "rb").read(), "the file is the build")
     notes = open(os.path.join(out, "RELEASE_NOTES.md"), encoding="utf-8").read()
-    check(notes.startswith("# Home Screen Manager v%s" % ver) and digest in notes and "What's new" in notes and "port 9797" in notes,
+    cl = open(os.path.join(root, "CHANGELOG.md"), encoding="utf-8").read()
+    first = cl[cl.index("## %s\n" % ver):].split("\n- ", 1)[1].split("\n")[0]  # the first entry of this version
+    check(notes.startswith("# Home Screen Manager v%s" % ver) and digest in notes and "What's new" in notes and first in notes,
           "the note has the title, the changelog entry and the checksum")
     r = run(elf, "--out", out, "--version", "9.9.9")
     check(r.returncode != 0 and "not version 9.9.9" in r.stderr, "it stops if the build isn't the version it is releasing")
@@ -3197,6 +3390,7 @@ def bulk_tests(tmp):
     check(info["PPSA01325"]["can_rename"] and info["CUSA90003"]["orig_name"] == "Game 3", "names and the original name are there")
 
     print("  tidy names")
+    restarts0 = log().count("home screen refresh: restarting the home screen process")
     code, r = post_bytes("/api/bulk/rename", jbody([{"id": "CUSA90001", "name": "Game One"}, {"id": "CUSA90002", "name": "Zwei – 日本語 “quotes” é😀"},
                                                     {"id": "CUSA90003", "name": ""}, {"id": "NOPE00000", "name": "x"}]))
     check(code == 200 and r["changed"] == 2 and r["failed_count"] == 1 and r["failed"][0]["id"] == "NOPE00000", "two renamed, an empty name skipped, an unknown tile reported")
@@ -3205,7 +3399,8 @@ def bulk_tests(tmp):
           "the names are saved, including quotes, accents, Japanese and emoji")
     check(by_id["CUSA90003"]["name"] == "Game 3" and not by_id["CUSA90003"]["renamed"], "an empty name changes nothing")
     check(os.path.exists(os.path.join(data, "backup", "app.db.before-bulk")), "a copy of the home screen database was made first")
-    check(wait_for(lambda: "home screen refresh: restarting the home screen process" in log(), 10), "and the home screen is restarted afterwards")
+    time.sleep(3)
+    check(log().count("home screen refresh: restarting the home screen process") == restarts0, "and the home screen is not restarted (the library shows the names by itself)")
     code, r = post_bytes("/api/bulk/rename_undo", jbody({"ids": ["CUSA90001"]}))
     by_id, _ = listing()
     check(r["changed"] == 1 and by_id["CUSA90001"]["name"] == "Game 1" and not by_id["CUSA90001"]["renamed"], "undo for one game puts its original name back")
@@ -3274,7 +3469,7 @@ def bulk_tests(tmp):
     check(a_stat.st_ino == b_stat.st_ino and a_stat.st_nlink >= 3, "two games share one converted file (a hard link), so it costs no space or time")
     keep = q(db, 'SELECT pic0Info FROM "tbl_concepticoninfo_%s" WHERE localConceptId=?' % USERS[0], "cid:local:CUSA90005")[0][0]
     check("hh_" in keep, "the game that already had its own background was left alone")
-    check(wait_for(lambda: log().count("home screen refresh: restarting the home screen process") >= 2, 12), "the home screen is restarted at the end")
+    check(wait_for(lambda: log().count("home screen refresh: restarting the home screen process") >= restarts0 + 1, 12), "the home screen is restarted at the end")
     by_id, _ = listing()
     check(by_id["CUSA90010"]["custom_bg"] and by_id["CUSA01065"]["custom_bg"] and not by_id["NPXS40047"]["custom_bg"], "the list shows who has a custom background now, the filled-in game too, not the system tile")
     inf = {t["id"]: t for t in post_bytes("/api/bulk/info", jbody({"ids": ["CUSA90010", "CUSA01065", "NPXS40085"]}))[1]["tiles"]}
@@ -3539,6 +3734,64 @@ def music_tests(tmp):
     make_wav(six, 4, rate=48000, ch=6)
     code, r = run("/api/music/prepare?volume=3&name=six.wav", open(six, "rb").read())
     check(code == 200 and r["ok"], "six channels are mixed down and accepted (%s)" % r)
+    print("  front pair only, or every speaker")
+    before_up = open(target, "rb").read()
+    code, r = run("/api/music/prepare?volume=0&upmix=1&name=all.wav", open(six, "rb").read())
+    up = open(target, "rb").read()
+    check(code == 200 and r["ok"], "a song is converted for all speakers and passes the check of the encoder (%s)" % r)
+    check(up[:4] == b"RIFF" and up != before_up and "all speakers (5.1)" in log(), "the file is another one and the log says all speakers")
+    code, r = run("/api/music/prepare?volume=0&upmix=0&name=front.wav", open(six, "rb").read())
+    front = open(target, "rb").read()
+    check(code == 200 and r["ok"] and front != up, "front pair only gives a different file than all speakers")
+    check(abs(len(front) - len(up)) < 64, "both have the same size (%d and %d bytes)" % (len(front), len(up)))
+    print("  the list of kept songs")
+    songs = http("GET", "/api/music")[1]["songs"]
+    check(len(songs) >= 3 and sum(1 for x in songs if x["active"]) == 1, "converted songs are kept, one is on the console (%d)" % len(songs))
+    check(any(x["upmix"] for x in songs) and any(not x["upmix"] for x in songs), "the list knows which ones are for all speakers")
+    other = [x for x in songs if not x["active"]][0]
+    code, r = post_bytes("/api/music/use?id=" + other["id"], b"")
+    check(code == 200 and r["ok"], "a kept song is put back without converting (%s)" % r)
+    sid = hashlib.sha256(open(target, "rb").read()).hexdigest()
+    check(sid.startswith(other["id"]), "and it is the file on the console now")
+    check([x["id"] for x in http("GET", "/api/music")[1]["songs"] if x["active"]] == [other["id"]], "the list shows it as the one in use")
+    code, r = post_bytes("/api/music/use?id=0000000000000000", b"")
+    check(code == 400, "an unknown song is refused")
+    code, r = post_bytes("/api/music/use?id=../../etc/passwd", b"")
+    check(code == 400, "a made-up id is refused")
+    keep_id = other["id"]
+    victim = [x for x in http("GET", "/api/music")[1]["songs"] if not x["active"]][0]["id"]
+    code, r = post_bytes("/api/music/remove?id=" + victim, b"")
+    check(code == 200 and victim not in [x["id"] for x in r["songs"]], "a song can be taken out of the list")
+    check(keep_id in [x["id"] for x in r["songs"]], "the others stay")
+    print("  convert and only add to the songs")
+    n_before = len(http("GET", "/api/music")[1]["songs"])
+    on_console = open(target, "rb").read()
+    code, r = run("/api/music/prepare?add=1&volume=-9&upmix=1&name=added.wav", open(six, "rb").read())
+    check(code == 200 and r["ok"] and r.get("added") is True, "a song is converted with add=1 (%s)" % r)
+    after = http("GET", "/api/music")[1]["songs"]
+    check(len(after) == n_before + 1 and any(x["name"] == "added.wav" and not x["active"] for x in after), "it is in the list and not in use")
+    check(open(target, "rb").read() == on_console, "the console's music file was not touched")
+    check("song added to your songs, the home screen music was not changed" in log(), "the log says so")
+
+    print("  random song at start-up")
+    check(http("GET", "/api/status")[1]["settings"]["music_random"] is False, "the random song at start-up is off by default")
+    http("POST", "/api/settings?music_random=1")
+    check(http("GET", "/api/status")[1]["settings"]["music_random"] is True, "it can be switched on")
+    http("POST", "/api/settings?music_random=1")
+    act0 = [x["id"] for x in http("GET", "/api/music")[1]["songs"] if x["active"]]
+    check(len(http("GET", "/api/music")[1]["songs"]) >= 2 and len(act0) == 1, "there are two or more kept songs and one plays")
+    s.stop()
+    s = Server(db, data, env)
+    time.sleep(1.5)
+    act1 = [x["id"] for x in http("GET", "/api/music")[1]["songs"] if x["active"]]
+    check(len(act1) == 1 and act1 != act0, "a start with the box ticked writes another kept song")
+    check("random song written at start-up" in log(), "the log says which one")
+    check(hashlib.sha256(open(target, "rb").read()).hexdigest().startswith(act1[0]), "and it is the file on the console")
+    http("POST", "/api/settings?music_random=0")
+    s.stop()
+    s = Server(db, data, env)
+    act2 = [x["id"] for x in http("GET", "/api/music")[1]["songs"] if x["active"]]
+    check(act2 == act1, "with the box off a start leaves the song alone")
     mono = os.path.join(tmp, "mono.wav")
     make_wav(mono, 4, rate=22050, ch=1)
     code, r = run("/api/music/prepare?volume=99&name=mono.wav", open(mono, "rb").read())
@@ -3850,6 +4103,40 @@ def custom_repair_tests(tmp):
     check("custom CUSA90031: background needs fixing" not in log() and q(db, 'SELECT pic1Info FROM "tbl_concepticoninfo_%s" WHERE localConceptId=?' % USERS[0], "cid:local:CUSA90031")[0][0] == "something.xyz",
           "a value that isn't a picture path is left alone, so it can't set off the repair again and again")
 
+    print("  an app update empties some cells and leaves a missing file in another (found on 13.20)")
+    def pic(tid):
+        return q(db, 'SELECT pic0Info, pic1Info FROM "tbl_concepticoninfo_%s" WHERE localConceptId=?' % USERS[0], "cid:local:" + tid)[0]
+    for u in USERS:
+        qx(db, f'UPDATE "tbl_concepticoninfo_{u}" SET pic0Info=?, pic1Info=NULL WHERE localConceptId=?', "/nonexistent/app/pic0.bin", "cid:local:CUSA90032")
+        qx(db, f'UPDATE "tbl_iconinfo_{u}" SET lastAccessIndex=lastAccessIndex+1 WHERE titleId=?', "CUSA90032")
+    check(wait_for(lambda: all(x and "hh_" in x for x in pic("CUSA90032")), 10),
+          "a missing file next to an empty cell: both get our background back (%s)" % (pic("CUSA90032"),))
+    lg = log()
+    check("custom CUSA90032: background cell tbl_concepticoninfo_" in lg and "points at a missing file" in lg, "the log says which cell pointed at a missing file")
+    check("custom CUSA90032: background cells:" in lg, "and lists the tile's background cells once")
+    mine = pic("CUSA90033")[0]
+    for u in USERS:
+        qx(db, f'UPDATE "tbl_concepticoninfo_{u}" SET pic1Info=NULL WHERE localConceptId=?', "cid:local:CUSA90033")
+        qx(db, f'UPDATE "tbl_iconinfo_{u}" SET lastAccessIndex=lastAccessIndex+1 WHERE titleId=?', "CUSA90033")
+    check(wait_for(lambda: pic("CUSA90033")[1] and "hh_" in pic("CUSA90033")[1], 10), "one cell emptied while the other is still ours: the empty one is filled (%s)" % (pic("CUSA90033"),))
+    check(pic("CUSA90033")[0] == mine, "and the cell that was fine is not touched")
+    sdb = os.path.join(d, "data", "state.db")
+    orig_before = q(sdb, "SELECT orig FROM custom_cells WHERE title_id='CUSA90033' AND kind='bg' AND col='pic1Info' ORDER BY tbl")
+    check(orig_before and all(o for o in orig_before), "the original saved when the wallpaper was set is still kept (for Use the original)")
+    # a cell Home Screen Manager never wrote (empty before the wallpaper was set) stays empty
+    qx(sdb, "DELETE FROM custom_cells WHERE title_id='CUSA90034' AND kind='bg' AND col='pic1Info'")
+    for u in USERS:
+        qx(db, f'UPDATE "tbl_concepticoninfo_{u}" SET pic1Info=NULL WHERE localConceptId=?', "cid:local:CUSA90034")
+        qx(db, f'UPDATE "tbl_iconinfo_{u}" SET lastAccessIndex=lastAccessIndex+1 WHERE titleId=?', "CUSA90034")
+    time.sleep(4)
+    check(pic("CUSA90034")[1] is None and "hh_" in pic("CUSA90034")[0], "a cell Home Screen Manager never wrote stays empty, only its own cells are filled")
+    n1 = log().count("put the background back")
+    time.sleep(4)
+    check(log().count("put the background back") == n1, "and nothing is rewritten again and again")
+    code, r = post_bytes("/api/custom/bg?id=CUSA90033&reset=1", b"")
+    check(code == 200 and pic("CUSA90033")[1] == orig_before[0][0] and "hh_" not in (pic("CUSA90033")[0] or ""),
+          "Use the original still puts the console's own values back after a refill (%s)" % (pic("CUSA90033"),))
+
     print("  nothing to fix costs almost nothing")
     pid = s.p.pid
     tick = os.sysconf("SC_CLK_TCK")
@@ -3916,10 +4203,9 @@ def bulk_safety_tests(tmp):
     check(res and res["applied"] == 12 and "put back" not in run and "put the background back" not in run, "and no game was touched twice (%s)" % (res or {}).get("applied"))
     check(wait_for(lambda: listing()[0]["CUSA90001"]["name"] == "My Game One", 5), "when the run is over, the repair puts the name back")
     check(wait_for(lambda: "custom names, pictures and backgrounds: put back" in log(), 4), "and the repair says how many it put back")
-    lg = log()
-    tail = lg[lg.index("bulk background: 12 applied"):]
-    check("home screen refresh: the change is done, restarting right away" in tail and tail.index("restarting the home screen process") < tail.index("custom names, pictures and backgrounds: put back"),
-          "the home screen is restarted first, right away, and the repair comes after it")
+    # the restart waits for a quiet database in its own thread; the repair doesn't wait for it (chosen 13 Dec 2026)
+    check(wait_for(lambda: "restarting the home screen process" in log()[log().index("bulk background: 12 applied"):], 15),
+          "the home screen is restarted once the database is quiet (the repair already ran while it waited)")
     check(post_bytes("/api/bulk/bg/undo", jbody({"all": True}))[0] == 200, "set up: undo")
     time.sleep(2)
 
@@ -4040,14 +4326,26 @@ def experiment_tests(tmp):
     def cells(tid, u=0):
         return q(db, 'SELECT pic0Info, pic1Info FROM "tbl_concepticoninfo_%s" WHERE localConceptId=?' % USERS[u], "cid:local:" + tid)[0]
 
-    check(post_bytes("/api/bulk/bg/try", jb({"id": "CUSA01065"}))[0] == 409, "without a prepared picture it asks for one first")
+    def run_job(job_ids):
+        code, r = post_bytes("/api/bulk/bg/apply", jb({"ids": job_ids, "overwrite": False}))
+        if code != 200:
+            return code, r
+        for _ in range(300):
+            j = http("GET", "/api/bulk/job?job=%d" % r["job"])[1]
+            if j.get("done"):
+                return 200, j["result"]
+            time.sleep(0.2)
+        return 0, None
+
+    # (the separate action that started this by hand for one tile was taken out: the bulk wallpaper job does it)
+    check(run_job(["CUSA01065"])[0] == 409, "without a prepared picture the job asks for one first")
     buf = io.BytesIO()
     Image.new("RGB", (1920, 1080), (30, 60, 200)).save(buf, "PNG")
     post_bytes("/api/bulk/bg/prepare", buf.getvalue())
     check(cells("CUSA01065") == (None, None), "set up: this game has no background entry")
     check(not post_bytes("/api/bulk/info", jb({"ids": ["CUSA01065"]}))[1]["tiles"][0]["can_bg"], "and the normal way can't give it one")
-    code, r = post_bytes("/api/bulk/bg/try", jb({"id": "CUSA01065"}))
-    check(code == 200 and r["wrote"] is True, "the experiment writes a background for it (%s)" % r)
+    code, res = run_job(["CUSA01065"])
+    check(code == 200 and res and res["applied"] == 1 and res["no_entry"] == 0 and res["failed"] == 0, "the bulk wallpaper job writes a background for it (%s)" % res)
     c = cells("CUSA01065")
     check(all(x and x.startswith(d + "/meta/CUSA01065/hh_bg_") and os.path.exists(x.split("?")[0]) for x in c), "the empty slots now point at files of ours in the game's own folder (%s)" % (c,))
     dds = [x for x in c if x.endswith(".dds")][0]
@@ -4059,30 +4357,19 @@ def experiment_tests(tmp):
           "the log reports the slots it found, the format it chose and why, and how many cells it filled")
     by_id, _ = listing()
     check(by_id["CUSA01065"]["custom_bg"] and post_bytes("/api/bulk/info", jb({"ids": ["CUSA01065"]}))[1]["tiles"][0]["can_bg"], "the game now counts as having a background of yours")
-    check(post_bytes("/api/bulk/bg/try", jb({"id": "CUSA01065"}))[0] == 409, "and trying again is refused: it already has an entry")
+    code, res = run_job(["CUSA01065"])
+    check(code == 200 and res["applied"] == 0 and res["already_set"] == 1, "a second run leaves it alone: it already has yours (%s)" % res)
     code, r = post_bytes("/api/custom/bg?id=CUSA01065&reset=1", b"")
     check(code == 200 and cells("CUSA01065") == (None, None) and cells("CUSA01065", 1) == (None, None), "Use the original puts the empty slots back, exactly as they were (empty)")
     check(not any(f.startswith("hh_bg_") for f in os.listdir(d + "/meta/CUSA01065")) if os.path.isdir(d + "/meta/CUSA01065") else True, "and removes our files")
-    post_bytes("/api/bulk/bg/try", jb({"id": "CUSA01065"}))
+    run_job(["CUSA01065"])
     code, r = post_bytes("/api/bulk/bg/undo", jb({"all": True}))
     for _ in range(100):
         if http("GET", "/api/bulk/job?job=%d" % r["job"])[1].get("done"): break
         time.sleep(0.2)
     check(cells("CUSA01065") == (None, None), "the undo for all does the same")
-    code, r = post_bytes("/api/bulk/bg/try", jb({"id": "NPXS40047", "report": True}))
-    check(code == 200 and r["wrote"] is False and "check only" in r["message"] and cells("NPXS40047") == (None, None) and not os.path.isdir(d + "/meta/NPXS40047"),
-          "the check on a system tile writes nothing (%s)" % r.get("message"))
-    check("experiment NPXS40047: report only" in log(), "and the log has the report")
-    code, r = post_bytes("/api/bulk/bg/try", jb({"id": "NPXS40047"}))
-    c = cells("NPXS40047")
-    check(code == 200 and r["wrote"] is True and all(x and "/NPXS40047/hh_bg_" in x for x in c), "a system tile can take a background too (%s)" % (c,))
-    code, r = post_bytes("/api/custom/bg?id=NPXS40047&reset=1", b"")
-    check(code == 200 and cells("NPXS40047") == (None, None), "and Use the original puts its empty slots back")
-    code, r = post_bytes("/api/bulk/bg/try", jb({"id": "PPSA01325"}))
-    check(code == 409 and "already has a background entry" in r["error"], "a tile that has an entry is sent to the normal list")
-    code, r = post_bytes("/api/bulk/bg/try", jb({"id": "CUSA99999"}))
-    check(code == 409 and "no background slot at all" in r["error"] and "experiment CUSA99999: no table" in log(), "a tile the database knows nothing about gets a clear message, and the log says why")
-    check(post_bytes("/api/bulk/bg/try", jb({"id": "bad id"}))[0] == 400, "a bad id is refused")
+    check("/api/bulk/bg/try" not in http("GET", "/", raw=True)[1].decode() and http("POST", "/api/bulk/bg/try", raw=True)[0] == 404,
+          "the separate one-tile action is gone")
 
     s.stop()
 
@@ -4226,7 +4513,7 @@ def quiet_start_tests(tmp):
     code, st = http("GET", "/api/status")
     check(st["settings"]["quiet_start"] is False, "the setting is off by default")
     code, html = http("GET", "/", raw=True)
-    check(b'id="quietStart"' in html and b"Don't show the notification when Home Screen Manager starts" in html, "the checkbox is in Start-Up Options")
+    check(b'id="quietStart"' in html and b"Don't show Home Screen Manager's default debug start-up notification" in html and b"Don't show the notification when Home Screen Manager starts" not in html, "the checkbox is in Start-Up Options")
     code, r = http("POST", "/api/settings?quiet_start=1")
     check(code == 200 and r["ok"], "the setting is saved")
     s.stop()
@@ -4237,6 +4524,39 @@ def quiet_start_tests(tmp):
     code, st = http("GET", "/api/status")
     check(st["settings"]["quiet_start"] is True, "and the setting is still on")
     http("POST", "/api/settings?quiet_start=0")
+    s.stop()
+
+    print("  a wait and a message of your own")
+    s = Server(appdb, data)
+    html = http("GET", "/", raw=True)[1]
+    check(b'id="muKeep"' in html and b'id="muUpmix"' in html and b"upmix=" in html, "the two speaker boxes are in the home music section")
+    check(b'id="muRandom"' in html, "the random song box is in the home music section")
+    check(b'id="avEvery"' in html, "the picture timer is in the playlist section")
+    check(b'id="startDelay"' in html and b'id="startMsg"' in html, "the wait and the message are in Start-Up Options")
+    check(http("GET", "/api/status")[1]["settings"]["start_msg_on"] is False, "showing the message is off by default")
+    check(b'id="startMsgOn"' in html, "with a checkbox in Start-Up Options")
+    http("POST", "/api/settings?start_delay=3&start_msg=" + urllib.parse.quote("All payloads loaded"))
+    s.stop()
+    s = Server(appdb, data)
+    time.sleep(5)
+    check(not any("All payloads loaded" in l for l in s.out), "a saved message is not shown while the box is not ticked")
+    http("POST", "/api/settings?start_msg_on=1")
+    s.stop()
+    s = Server(appdb, data)
+    time.sleep(1)
+    check(any("[notify] Home Screen Manager" in l and "running" in l for l in s.out), "the start-up notification comes at once")
+    check(not any("All payloads loaded" in l for l in s.out), "your own message is not shown during the wait")
+    check(wait_for(lambda: any("[notify] All payloads loaded" in l for l in s.out), 6), "it is shown after the wait")
+    http("POST", "/api/settings?start_delay=0&start_msg=&start_msg_on=0")
+    s.stop()
+    s = Server(appdb, data)
+    time.sleep(1)
+    check(any("[notify] Home Screen Manager" in l and "running" in l for l in s.out) and not any("All payloads loaded" in l for l in s.out), "with no wait and no message it is as before")
+    check(b'id="nowMsg"' in html, "the send now box is in Start-Up Options")
+    code, r = http("POST", "/api/notify_now?msg=" + urllib.parse.quote("  Hello from HSM \n"))
+    check(code == 200 and r["ok"] and wait_for(lambda: any("[notify] Hello from HSM" in l for l in s.out), 3), "a message is sent now")
+    check(http("POST", "/api/notify_now?msg=%20%20")[0] == 400, "an empty message is refused")
+    check(http("POST", "/api/notify_now")[0] == 400, "so is a missing one")
     s.stop()
 
 
@@ -4326,6 +4646,8 @@ def redirect_tests(tmp):
     c.commit(); c.close()
     data = os.path.join(d, "data")
     s = Server(db, data, dict(env, HH_APPINFO_DB=ai))
+    lg0 = http("GET", "/api/log", raw=True)[1].decode()
+    check("appinfo.db check:" not in lg0, "start-up no longer logs the appinfo.db check (opening it directly works)")
 
     def ainfo(tid):
         c = _sq.connect(ai)
@@ -4337,7 +4659,7 @@ def redirect_tests(tmp):
     tl = {t["id"]: t for t in j["tiles"]}
     check(set(tl) == {STORE, PLUS, "NPXS40063"}, "the menu lists the Store, Plus and Welcome tiles")
     check(tl[STORE]["available"] and not tl[STORE]["custom"] and tl[STORE]["url"] == "orig:store", "the Store tile shows its own link")
-    check({"name": "Trophies", "url": "pstc:browse"} in j["presets"], "the list offers the Trophies link")
+    check({"name": "Trophies", "url": "pstc:browse", "tileName": "Trophies"} in j["presets"], "the list offers the Trophies link")
     check(len(j["presets"]) == 11 and all(p["url"] for p in j["presets"]), "and the other console links")
     for p in j["presets"]:
         from urllib.parse import quote
@@ -4391,6 +4713,16 @@ def redirect_tests(tmp):
             res = jj["result"]; break
         time.sleep(0.2)
     check(res.get("links") == 1 and ainfo(STORE) == ["orig:store"], "Undo everything puts the tile link back too (%s)" % res)
+    # the background check no longer looks at the links: a link the console changed stays as it is
+    http("POST", "/api/redirect/set?id=%s&url=%s" % (STORE, quote("pstc:browse", safe="")))
+    n0 = http("GET", "/api/log", raw=True)[1].decode().count("ours is back")
+    qx(db, "UPDATE tbl_contentinfo SET pprDeeplinkUri='orig:store' WHERE titleId=?", STORE)
+    time.sleep(8)
+    lg = http("GET", "/api/log", raw=True)[1].decode()
+    check(q(db, "SELECT pprDeeplinkUri FROM tbl_contentinfo WHERE titleId=?", STORE)[0][0] == "orig:store"
+          and lg.count("ours is back") == n0 and "still has our link" not in lg, "the regular check no longer checks or writes the links")
+    http("POST", "/api/redirect/set?id=%s&url=%s" % (STORE, quote("pstc:browse", safe="")))
+    http("POST", "/api/redirect/reset?id=" + STORE)
     code, r = http("POST", "/api/redirect/set?id=%s&url=%s" % (STORE, quote("psgm:play?id=CUSA00900", safe="")))
     row = q(db, "SELECT pprDeeplinkUri FROM tbl_contentinfo WHERE titleId=?", STORE)[0]
     check(code == 200 and row[0] == "psgm:play?id=CUSA00900", "a link to an installed game is saved on the tile")
@@ -4400,12 +4732,555 @@ def redirect_tests(tmp):
     row = q(db, "SELECT pprDeeplinkUri FROM tbl_contentinfo WHERE titleId=?", STORE)[0]
     check(code == 200 and row[0] == "http://127.0.0.1:9999/", "an app that only opens a web page: the tile opens that page's address (%s)" % (row,))
     check("CUSA00900 is an app that only opens a web page, its own link http://127.0.0.1:9999/ is used instead" in http("GET", "/api/log", raw=True)[1].decode(), "and the log says so")
+    st_app = [x for x in http("GET", "/api/redirect")[1]["tiles"] if x["id"] == STORE][0]
+    check(st_app.get("app") == "CUSA00900", "the menu is told which app it is, so it shows the app's name (%s)" % st_app.get("app"))
     http("POST", "/api/redirect/reset?id=" + STORE)
+    st_app = [x for x in http("GET", "/api/redirect")[1]["tiles"] if x["id"] == STORE][0]
+    check(st_app.get("app") == "", "after Use the original it isn't")
+
+    print("renaming a redirected tile (like JailbreakStore): every place the name lives")
+    qx(db, "ALTER TABLE tbl_contentinfo ADD COLUMN localConceptId TEXT")
+    qx(db, "UPDATE tbl_contentinfo SET localConceptId='cid:rdstore' WHERE titleId=?", STORE)
+    # the tile's own param.json (its metaDataPath folder): an install reads the name from there
+    pdir = os.path.join(tmp, "rd-meta", STORE)
+    os.makedirs(pdir, exist_ok=True)
+    pjson = os.path.join(pdir, "param.json")
+    porig = ('{\n  "localizedParameters": {\n    "defaultLanguage": "en-US",\n    "en-US": {\n      "titleName": "PlayStation Store"\n    },\n'
+             '    "de-DE": {\n      "titleName" : "PS Store"\n    }\n  },\n  "titleId": "%s"\n}\n' % STORE)
+    open(pjson, "w").write(porig)
+    qx(db, "ALTER TABLE tbl_contentinfo ADD COLUMN metaDataPath TEXT")
+    qx(db, "UPDATE tbl_contentinfo SET metaDataPath=? WHERE titleId=?", pdir, STORE)
+    qx(db, "CREATE TABLE tbl_conceptmetadata(localConceptId TEXT PRIMARY KEY, conceptName TEXT)")
+    qx(db, "INSERT INTO tbl_conceptmetadata VALUES('cid:rdstore','PlayStation Store')")
+    for u in USERS:
+        qx(db, f'ALTER TABLE "tbl_concepticoninfo_{u}" ADD COLUMN primaryTitleName TEXT')
+        qx(db, f'UPDATE "tbl_iconinfo_{u}" SET localConceptId=? WHERE titleId=?', "cid:rdstore", STORE)
+        qx(db, f'UPDATE "tbl_concepticoninfo_{u}" SET localConceptId=?, conceptName=?, primaryTitleName=? WHERE localConceptId=?',
+           "cid:rdstore", "PlayStation Store", "PlayStation Store", "cid:local:" + STORE)
+    c = _sq.connect(ai)
+    c.execute("CREATE TABLE tbl_conceptinfo(local_concept_id TEXT, key TEXT, val TEXT)")
+    c.execute("INSERT INTO tbl_conceptinfo VALUES('cid:rdstore','concept_name','PlayStation Store')")
+    c.execute("INSERT INTO tbl_conceptinfo VALUES('cid:rdstore','concept_name_01','PlayStation Store')")
+    c.commit(); c.close()
+
+    def cinfo(key):
+        c = _sq.connect(ai)
+        r = c.execute("SELECT val FROM tbl_conceptinfo WHERE local_concept_id='cid:rdstore' AND key=?", (key,)).fetchall()
+        c.close()
+        return [x[0] for x in r]
+
+    code, r = http("POST", "/api/redirect/set?id=%s&url=%s&name=%s" % (STORE, quote("pstc:browse", safe=""), quote("Trophies", safe="")))
+    check(code == 200 and r["ok"], "a redirect with a tile name is accepted")
+    row = q(db, "SELECT titleName, json_extract(AppInfoJson,'$.TITLE'), json_extract(AppInfoJson,'$.TITLE_01') FROM tbl_contentinfo WHERE titleId=?", STORE)[0]
+    check(row == ("Trophies", "Trophies", "Trophies"), "tbl_contentinfo: titleName and AppInfoJson TITLE/TITLE_01 all renamed (%s)" % (row,))
+    check(q(db, "SELECT conceptName FROM tbl_conceptmetadata WHERE localConceptId='cid:rdstore'")[0][0] == "Trophies",
+          "tbl_conceptmetadata.conceptName renamed")
+    for u in USERS:
+        check(q(db, f'SELECT titleName FROM "tbl_iconinfo_{u}" WHERE titleId=?', STORE)[0][0] == "Trophies",
+              "tbl_iconinfo_%s.titleName renamed" % u)
+        crow = q(db, f'SELECT conceptName, primaryTitleName FROM "tbl_concepticoninfo_{u}" WHERE localConceptId=?', "cid:rdstore")[0]
+        check(crow == ("Trophies", "Trophies"), "tbl_concepticoninfo_%s conceptName and primaryTitleName renamed (%s)" % (u, crow))
+    check(cinfo("concept_name") == ["Trophies"] and cinfo("concept_name_01") == ["Trophies"],
+          "appinfo.db's own tbl_conceptinfo (a separate database from app.db) is renamed too, not left on the original name")
+    pj = json.load(open(pjson))
+    check(pj["localizedParameters"]["en-US"]["titleName"] == "Trophies" and pj["localizedParameters"]["de-DE"]["titleName"] == "Trophies"
+          and pj["titleId"] == STORE, "the tile's own param.json gets the name in every language, the rest is unchanged")
+    pbak = os.path.join(data, "redirect", STORE + ".param.json.orig")
+    check(os.path.exists(pbak) and open(pbak).read() == porig, "and the original param.json is kept")
+    check("is written into the tile's own param.json too" in http("GET", "/api/log", raw=True)[1].decode(), "the log says so")
+    # an install puts the file's old name back: the background check writes ours again, file included
+    open(pjson, "w").write(porig)
+    for u in USERS:
+        qx(db, f'UPDATE "tbl_iconinfo_{u}" SET titleName=? WHERE titleId=?', "PlayStation Store", STORE)
+    check(wait_for(lambda: json.load(open(pjson))["localizedParameters"]["en-US"]["titleName"] == "Trophies", 15),
+          "when the console puts the old name back, the param.json gets ours again too")
+    check(open(pbak).read() == porig, "the kept original stays the real original")
+
+    http("POST", "/api/redirect/reset?id=" + STORE)
+    row = q(db, "SELECT titleName FROM tbl_contentinfo WHERE titleId=?", STORE)[0][0]
+    check(row == "PlayStation Store", "tbl_contentinfo.titleName restored after reset")
+    check(q(db, "SELECT conceptName FROM tbl_conceptmetadata WHERE localConceptId='cid:rdstore'")[0][0] == "PlayStation Store",
+          "tbl_conceptmetadata.conceptName restored after reset")
+    check(cinfo("concept_name") == ["PlayStation Store"] and cinfo("concept_name_01") == ["PlayStation Store"],
+          "appinfo.db's tbl_conceptinfo restored after reset too")
+    check(open(pjson).read() == porig and not os.path.exists(pbak), "the tile's own param.json is put back exactly and the kept copy removed")
+    for u in USERS:
+        crow = q(db, f'SELECT conceptName, primaryTitleName FROM "tbl_concepticoninfo_{u}" WHERE localConceptId=?', "cid:rdstore")[0]
+        check(crow == ("PlayStation Store", "PlayStation Store"), "tbl_concepticoninfo_%s restored after reset (%s)" % (u, crow))
+
+    s.stop()
+
+
+def store_clean_tests(tmp):
+    print("Clean up Playstation Store background")
+    d, db, env, ids = bulk_setup(tmp, "sc", 0)
+    have = [r[1] for r in q(db, "PRAGMA table_info(tbl_contentinfo)")]
+    for col, typ in (("appType", "INTEGER"), ("appDrmType", "INTEGER"), ("contentBadgeType", "INTEGER"), ("pprAttribute3", "INTEGER"),
+                     ("pprAgeLevel", "TEXT"), ("hubAppUri", "TEXT"), ("pprHubAppUri", "TEXT"), ("sortPriority", "INTEGER"),
+                     ("pprDeeplinkUri", "TEXT")):
+        if col not in have:
+            qx(db, f"ALTER TABLE tbl_contentinfo ADD COLUMN {col} {typ}")
+    qx(db, "UPDATE tbl_contentinfo SET pprDeeplinkUri='orig:store' WHERE titleId=?", STORE)  # a launch link, so a link can be set
+    for u in USERS:
+        if "hubAppUri" not in [r[1] for r in q(db, f'PRAGMA table_info("tbl_iconinfo_{u}")')]:
+            qx(db, f'ALTER TABLE "tbl_iconinfo_{u}" ADD COLUMN hubAppUri TEXT')
+        qx(db, f'UPDATE "tbl_iconinfo_{u}" SET hubAppUri=\'pshome:gamestore\' WHERE titleId=?', STORE)
+    qx(db, "UPDATE tbl_contentinfo SET appType=0, appDrmType=0, contentBadgeType=0, pprAttribute3=0, pprAgeLevel=NULL, "
+           "hubAppUri='pshome:gamestore', pprHubAppUri='pshome:gamestore', sortPriority=6 WHERE titleId=?", STORE)
+    cols = "appType, appDrmType, contentBadgeType, pprAttribute3, pprAgeLevel, hubAppUri, pprHubAppUri, sortPriority"
+    row = lambda: q(db, f"SELECT {cols} FROM tbl_contentinfo WHERE titleId=?", STORE)[0]
+    icons = lambda: [q(db, f'SELECT hubAppUri, dispLocation, pinnedStatus FROM "tbl_iconinfo_{u}" WHERE titleId=?', STORE)[0] for u in USERS]
+    own, own_ic = row(), icons()
+    data = os.path.join(d, "data")
+    s = Server(db, data, env)
+    lg = lambda: http("GET", "/api/log", raw=True)[1].decode()
+    store = lambda j: [t for t in j["tiles"] if t["id"] == STORE][0]
+    pg = http("GET", "/", raw=True)[1].decode()
+    check("Clean up Playstation Store background. This removes the" in pg and "/api/redirect/clean?on=" in pg, "the menu has the checkbox")
+    check("if (!url && cleanChange && cb.checked && !rdTiles[i].custom)" in pg, "the menu only turns the clean-up on together with a link (turning it off always works)")
+    check('id="sw_cleanhub"' not in pg and "clean_hub_only" not in http("GET", "/api/status")[1]["settings"], "the 'only the hub link' test switch is gone")
+    check(store(http("GET", "/api/redirect")[1])["clean"] is False, "it is off at first")
+    code, j = http("POST", "/api/redirect/clean?on=1")
+    check(code == 200 and store(j)["clean"] is True, "it switches on without a folder (%s)" % (j if code != 200 else "",))
+    check(row() == (5, 5, 1, 1048576, '{"default":0}', None, None, 6), "the values are written, sortPriority stays the tile's own (%s)" % (row(),))
+    check([x[0] for x in icons()] == [None] * len(USERS) and [x[1:] for x in icons()] == [x[1:] for x in own_ic],
+          "every user's row: the hub link is empty, its spot stays (%s)" % (icons(),))
+    check("store clean-up: %s cleaned up" % STORE in lg(), "the log says so")
+    qx(db, "UPDATE tbl_contentinfo SET hubAppUri='pshome:gamestore' WHERE titleId=?", STORE)
+    check(wait_for(lambda: row()[5] is None, 14), "a value the console puts back is written again by the regular check")
+    check("had lost some of the clean-up, written again" in lg(), "and the log says so")
+    code, j = http("POST", "/api/redirect/clean?on=0")
+    check(code == 200 and store(j)["clean"] is False and row() == own and icons() == own_ic, "unticked, the tile has exactly its own values back (%s)" % (row(),))
+    check(not os.path.exists(os.path.join(data, "redirect", STORE + ".clean.orig")), "the kept values file is removed")
+    code, j = http("POST", "/api/redirect/set?id=%s&url=%s&name=Web" % (STORE, urllib.parse.quote("https://example.com")))
+    http("POST", "/api/redirect/clean?on=1")
+    check(code == 200 and row()[0] == 5, "set up: a link and the clean-up on (%s %s)" % (code, row()))
+    code, j = http("POST", "/api/redirect/reset?id=" + STORE)
+    check(code == 200 and store(j)["clean"] is False and row() == own and icons() == own_ic,
+          "Use the original turns the clean-up off too, the tile has its own values back (%s)" % (row(),))
+    check("the clean-up is off too, it only goes with a link" in lg(), "and the log says so")
+    time.sleep(7)
+    check(row() == own, "and the regular check doesn't write it again")
+    http("POST", "/api/redirect/clean?on=1")
+    code, r = http("POST", "/api/undo_everything")
+    for _ in range(150):
+        if http("GET", "/api/bulk/job?job=%d" % r["job"])[1].get("done"):
+            break
+        time.sleep(0.2)
+    check(row() == own and icons() == own_ic and store(http("GET", "/api/redirect")[1])["clean"] is False, "Undo everything I changed puts the tile's own values back too")
+    s.stop()
+    # during a folder install the console writes the tile's own values back: the clean-up is written again during it
+    sql = "UPDATE tbl_contentinfo SET hubAppUri='pshome:gamestore' WHERE titleId='%s'" % STORE
+    s = Server(db, data, dict(env, HH_INSTALL_DELAY_MS="5000", HH_INSTALL_SQL=sql))
+    http("POST", "/api/redirect/clean?on=1")
+    form("/api/folders/save", {"name": "Clean", "tab": "games", "color": "red", "items": "PPSA01325"})
+    check(wait_for(lambda: "the install ended after" in lg(), 30), "set up: a folder install ran, the console wrote the hub link back half way")
+    L = lg()
+    i_fix = L.rfind("had lost some of the clean-up, written again")
+    check(0 <= i_fix < L.rfind("the install ended after") and row()[5] is None, "the clean-up is written again during the install, before it ends")
+    http("POST", "/api/redirect/clean?on=0")
+    s.stop()
+
+
+def folder_watch_tests(tmp):
+    print("log: how a folder is opened, what the console says is open, what changed in the folder's values")
+    import sqlite3 as _sq
+    d, db, env, ids = bulk_setup(tmp, "fw", 0)
+    qx(db, "ALTER TABLE tbl_contentinfo ADD COLUMN watchCol INTEGER")
+    for u in USERS:
+        qx(db, f'ALTER TABLE "tbl_iconinfo_{u}" ADD COLUMN watchCol INTEGER')
+    mini = os.path.join(tmp, "fw-mini")
+    open(mini, "w").write("")
+    ai = os.path.join(tmp, "fw-appinfo.db")
+    c = _sq.connect(ai)
+    c.execute("CREATE TABLE tbl_appinfo(titleId TEXT, metaDataId TEXT, key TEXT, val TEXT)")
+    c.commit(); c.close()
+    data = os.path.join(d, "data")
+    s = Server(db, data, dict(env, HH_MINI_FILE=mini, HH_APPINFO_DB=ai))
+    lg = lambda: http("GET", "/api/log", raw=True)[1].decode()
+    code, g = form("/api/folders/save", {"name": "Watch", "tab": "games", "color": "red", "items": "PPSA01325"})
+    gid = g["id"]
+    qx(db, "INSERT OR IGNORE INTO tbl_contentinfo(titleId, titleName, AppInfoJson) VALUES(?, 'Watch', '{}')", gid)
+    req = urllib.request.Request(BASE + "/folder/" + gid + "?x=1", headers={"Referer": "psmediahub:main", "User-Agent": "TestBrowser/1"})
+    urllib.request.urlopen(req, timeout=20).read()
+    check("folder page: opened /folder/%s?x=1, came from: psmediahub:main, browser: TestBrowser/1" % gid in lg(), "the folder page logs how it was opened")
+    urllib.request.urlopen(BASE + "/folder/" + gid, timeout=20).read()
+    check("folder page: opened /folder/%s, came from: (not said)" % gid in lg(), "and says so when the browser doesn't tell")
+    card = urllib.request.urlopen(urllib.request.Request(BASE + "/folder/" + gid, headers={"User-Agent": "rnps-action-cards/13.6.0 RNPS/13.60"}), timeout=20).read()
+    check(len(card) > 1000 and "the console's card got an empty page" not in lg(), "the console's card gets the folder page as before (the empty-page test is out)")
+    open(mini, "w").write("NPXS40140")
+    check(wait_for(lambda: "open now: small app NPXS40140 (app id 00002000) (before: none), game none" in lg(), 5), "a small app that opens is logged")
+    open(mini, "w").write("")
+    check(wait_for(lambda: "open now: small app none (before: NPXS40140 (app id 00002000))" in lg(), 5), "and when it closes")
+    time.sleep(8)  # the first look takes the values
+    before = lg().count("folder watch %s" % gid)
+    qx(db, "UPDATE tbl_contentinfo SET watchCol=4242 WHERE titleId=?", gid)
+    check(wait_for(lambda: "tbl_contentinfo[0].watchCol: NULL -> 4242" in lg(), 14),
+          "a value of the folder that changes is logged with its old and new value")
+    n = lg().count("folder watch %s" % gid)
+    time.sleep(8)
+    check(lg().count("folder watch %s" % gid) == n, "nothing more is logged while nothing changes")
+    c = _sq.connect(ai)
+    c.execute("INSERT INTO tbl_appinfo VALUES(?,?,?,?)", (gid, "m", "SOMEKEY", "v1"))
+    c.commit(); c.close()
+    check(wait_for(lambda: "appinfo.SOMEKEY: (none) -> v1" in lg(), 14), "appinfo.db values are looked at too")
+    # the last played game: the game with the highest order number
+    game = [i for i in ids if i != "PPSA01325"][0]
+    u0 = USERS[0]
+    qx(db, f'UPDATE "tbl_iconinfo_{u0}" SET lastAccessIndex=999999 WHERE titleId=?', game)
+    check(wait_for(lambda: "last played game watch: the last played game is %s" % game in lg(), 14), "the last played game is found and logged")
+    time.sleep(7)
+    qx(db, f'UPDATE "tbl_iconinfo_{u0}" SET watchCol=77 WHERE titleId=?', game)
+    check(wait_for(lambda: ("last played game watch %s:" % game) in lg() and "tbl_iconinfo_%s[0].watchCol: NULL -> 77" % u0 in lg(), 14),
+          "a value of the last played game that changes is logged")
+    s.stop()
+
+
+def delete_leftover_tests(tmp):
+    print("folder delete: the console says the uninstall worked but leaves the tile")
+    d, db, env, ids = bulk_setup(tmp, "dl", 0)
+    data = os.path.join(d, "data")
+    import sqlite3 as _sq
+    ai = os.path.join(tmp, "dl-appinfo.db")
+    c = _sq.connect(ai)
+    c.execute("CREATE TABLE tbl_appinfo(titleId TEXT, metaDataId TEXT, key TEXT, val TEXT)")
+    c.execute("CREATE TABLE tbl_conceptinfo(local_concept_id TEXT, key TEXT, val TEXT)")
+    c.commit(); c.close()
+    s = Server(db, data, dict(env, HH_UNINSTALL_KEEPS_ROWS="1", HH_APPINFO_DB=ai))
+    lg = lambda: http("GET", "/api/log", raw=True)[1].decode()
+    code, g = form("/api/folders/save", {"name": "Gone", "tab": "games", "color": "red", "items": "PPSA01325"})
+    gid = g["id"]
+    c = _sq.connect(ai)
+    c.execute("INSERT INTO tbl_appinfo VALUES(?,?,?,?)", (gid, "m", "TITLE", "Gone"))
+    c.execute("INSERT INTO tbl_appinfo VALUES(?,?,?,?)", ("PPSA01325", "m", "TITLE", "a game"))
+    c.execute("INSERT INTO tbl_conceptinfo VALUES(?,?,?)", ("cid:local:" + gid, "concept_name", "Gone"))
+    c.commit(); c.close()
+    present = lambda: sum(q(db, f'SELECT count(*) FROM "tbl_iconinfo_{u}" WHERE titleId=?', gid)[0][0] for u in USERS)
+    check(wait_for(lambda: present() > 0, 10), "the folder tile is in app.db")
+    code, r = http("POST", "/api/folders/delete?id=" + gid)
+    check(code == 200, "the folder is deleted (%s)" % (r,))
+    # as before 13 Dec 2026: the delete is left to the console; a tile it leaves behind is found by the regular check
+    check("delete, tile in app.db: before the uninstall yes, right after it yes, after our clean-up yes" in lg(), "the delete is left to the console, the log says it left the tile")
+    check(wait_for(lambda: present() == 0, 30), "the regular check finds the leftover tile and removes it")
+    check("no folder of ours behind this tile" in lg(), "and logs it")
+    c = _sq.connect(ai)
+    left = c.execute("SELECT count(*) FROM tbl_appinfo WHERE titleId=?", (gid,)).fetchone()[0] + c.execute("SELECT count(*) FROM tbl_conceptinfo WHERE local_concept_id=?", ("cid:local:" + gid,)).fetchone()[0]
+    games = c.execute("SELECT count(*) FROM tbl_appinfo WHERE titleId='PPSA01325'").fetchone()[0]
+    c.close()
+    check(left == 0 and games == 1, "its rows in appinfo.db are gone too, a game's are left alone")
+    s.stop()
+
+
+def rehide_during_tests(tmp):
+    print("folder install: hidden tiles hidden again during the install")
+    d, db, env, ids = bulk_setup(tmp, "rhd", 0)
+    data = os.path.join(d, "data")
+    sql = ";".join(f'UPDATE "tbl_iconinfo_{u}" SET visible=1 WHERE titleId=\'PPSA01325\'' for u in USERS)
+    s = Server(db, data, dict(env, HH_INSTALL_DELAY_MS="5000", HH_INSTALL_SQL=sql))
+    lg = lambda: http("GET", "/api/log", raw=True)[1].decode()
+    vis = lambda: [q(db, f'SELECT visible FROM "tbl_iconinfo_{u}" WHERE titleId=?', "PPSA01325")[0][0] for u in USERS]
+    pg = http("GET", "/", raw=True)[1].decode()
+    check('id="sw_rhd"' not in pg and "rehide_during" not in http("GET", "/api/status")[1]["settings"], "always on: the switch is gone")
+    code, g = form("/api/folders/save", {"name": "One", "tab": "games", "color": "red", "items": "PPSA01325"})
+    check(wait_for(lambda: vis() == [0] * len(USERS), 20), "the game is hidden in its folder")
+    code, g2 = form("/api/folders/save", {"name": "Two", "tab": "games", "color": "blue", "items": "CUSA00900"})
+    gid2 = g2.get("id") or g2.get("job")
+    check(wait_for(lambda: "came back: PPSA01325" in lg(), 20), "during the next install the console shows it again")
+    check(wait_for(lambda: "hid 1 tile(s) again during the install" in lg(), 5), "and it is hidden again at once, during the install")
+    check(vis() == [0] * len(USERS), "it is hidden in the database")
+    i_end = lg().find("the install ended after")
+    i_hid = lg().find("hid 1 tile(s) again during the install")
+    check(0 <= i_hid < lg().rfind("the install ended after"), "before the install ended")
+    s.stop()
+
+
+def appinfo_label_tests(tmp):
+    print("appinfo.db: links under the console's own label, old extra copies taken away")
+    import sqlite3 as _sq
+    d, db, env, ids = bulk_setup(tmp, "ail", 0)
+    qx(db, "ALTER TABLE tbl_contentinfo ADD COLUMN pprDeeplinkUri TEXT")
+    qx(db, "UPDATE tbl_contentinfo SET pprDeeplinkUri='orig:store', AppInfoJson='{\"TITLE\":\"Store\",\"DEEPLINK_URI\":\"orig:store\"}' WHERE titleId=?", STORE)
+    ai = os.path.join(tmp, "ail-appinfo.db")
+    c = _sq.connect(ai)
+    c.execute("CREATE TABLE tbl_appinfo(titleId TEXT, metaDataId TEXT, key TEXT, val TEXT)")
+    c.execute("CREATE TABLE tbl_conceptinfo(local_concept_id TEXT, key TEXT, val TEXT)")
+    c.execute("INSERT INTO tbl_appinfo VALUES('NPXS40047','prior','#_access_index','5')")  # a first row with another label
+    c.execute("INSERT INTO tbl_appinfo VALUES('NPXS40047','prior:shellapp','TITLE','PlayStation Store')")
+    c.execute("INSERT INTO tbl_appinfo VALUES('NPXS40047','prior:shellapp','HUBAPP_URI','pshome:gamestore')")
+    # what an earlier version left: the same link twice, and once alone
+    c.execute("INSERT INTO tbl_appinfo VALUES('HHFD00009','prior','HUBAPP_URI','x')")
+    c.execute("INSERT INTO tbl_appinfo VALUES('HHFD00009','prior:shellapp','HUBAPP_URI','x')")
+    c.execute("INSERT INTO tbl_appinfo VALUES('NPXS40071','prior','DEEPLINK_URI','y')")
+    c.execute("INSERT INTO tbl_appinfo VALUES('PPSA01325','prior','HUBAPP_URI','g')")
+    c.execute("INSERT INTO tbl_appinfo VALUES('PPSA01325','prior:shellapp','HUBAPP_URI','g')")
+    c.commit(); c.close()
+    s = Server(db, os.path.join(d, "data"), dict(env, HH_APPINFO_DB=ai))
+    lg = lambda: http("GET", "/api/log", raw=True)[1].decode()
+    rows = lambda tid, key: sorted(_sq.connect(ai).execute("SELECT metaDataId, val FROM tbl_appinfo WHERE titleId=? AND key=?", (tid, key)).fetchall())
+    check(wait_for(lambda: "appinfo.db: 1 extra copy" in lg(), 10), "start-up takes away an extra copy and logs it")
+    check(rows("HHFD00009", "HUBAPP_URI") == [("prior:shellapp", "x")], "the console's own row stays")
+    check(rows("NPXS40071", "DEEPLINK_URI") == [("prior", "y")], "a link that is there only once stays")
+    check(len(rows("PPSA01325", "HUBAPP_URI")) == 2, "a game's rows are not touched")
+    code, r = http("POST", "/api/redirect/set?id=NPXS40047&url=https%3A%2F%2Fexample.com%2F")
+    check(code == 200, "the Store tile is redirected (%s)" % (r if code != 200 else ""))
+    check(rows("NPXS40047", "DEEPLINK_URI") == [("prior:shellapp", "https://example.com/")], "its link goes in once, under the console's own label (%s)" % rows("NPXS40047", "DEEPLINK_URI"))
+    s.stop()
+
+
+def hub_test_tests(tmp):
+    print("folder look: the media hub link on the Games tab folder tiles")
+    import sqlite3 as _sq
+    d, db, env, ids = bulk_setup(tmp, "hb", 0)
+    qx(db, "ALTER TABLE tbl_contentinfo ADD COLUMN pprHubAppUri TEXT")
+    for u in USERS:
+        qx(db, f'ALTER TABLE "tbl_iconinfo_{u}" ADD COLUMN hubAppUri TEXT')
+    ai = os.path.join(tmp, "hb-appinfo.db")
+    c = _sq.connect(ai)
+    c.execute("CREATE TABLE tbl_appinfo(titleId TEXT, metaDataId TEXT, key TEXT, val TEXT)")
+    c.commit(); c.close()
+    data = os.path.join(d, "data")
+    s = Server(db, data, dict(env, HH_APPINFO_DB=ai))
+    lg = lambda: http("GET", "/api/log", raw=True)[1].decode()
+    check(wait_for(lambda: "folder look: the Games tab folders get the media hub link" in lg(), 10), "it is on by itself at start-up")
+    pg = http("GET", "/", raw=True)[1].decode()
+    check('id="hubTest"' not in pg and "Folder name test" not in pg and "setHubTest" not in pg, "the menu has no choice for it")
+    check("hub_test" not in http("GET", "/api/status")[1]["settings"], "and no setting")
+    code, g = form("/api/folders/save", {"name": "Games F", "tab": "games", "color": "red", "items": "PPSA01325"})
+    code, m = form("/api/folders/save", {"name": "Media F", "tab": "media", "color": "blue", "items": "CUSA00900"})
+    gid, mid = g["id"], m["id"]
+    apps = env.get("HH_USER_APP_DIR") or os.path.join(d, "apps")
+    pjg = json.load(open(os.path.join(apps, gid, "sce_sys", "param.json")))
+    pjm = json.load(open(os.path.join(apps, mid, "sce_sys", "param.json")))
+    check(pjg.get("hubAppUri") == "psmediahub:main?titleId=" + gid and "hubAppUri" not in pjm,
+          "a new Games tab folder's param.json has the media hub link, a Media tab folder's doesn't")
+    check([q(db, f'SELECT hubAppUri FROM "tbl_iconinfo_{u}" WHERE titleId=?', gid)[0][0] for u in USERS] == ["psmediahub:main?titleId=" + gid] * len(USERS),
+          "and the database has it right after the install, not only at the next regular check")
+    for fid in (gid, mid):  # the console has these rows for an installed folder (the test installer doesn't write them)
+        qx(db, "INSERT OR IGNORE INTO tbl_contentinfo(titleId, titleName, AppInfoJson) VALUES(?, 'F', '{\"TITLE\":\"F\"}')", fid)
+        c = _sq.connect(ai)
+        if not c.execute("SELECT count(*) FROM tbl_appinfo WHERE titleId=? AND key='HUBAPP_URI'", (fid,)).fetchone()[0]:
+            c.execute("INSERT INTO tbl_appinfo VALUES(?,?,?,?)", (fid, "prior:shellapp", "HUBAPP_URI", None))
+        c.commit(); c.close()
+
+    def places(fid):
+        r = q(db, "SELECT pprHubAppUri, json_extract(AppInfoJson,'$.HUBAPP_URI'), AppInfoJson FROM tbl_contentinfo WHERE titleId=?", fid)[0]
+        icons = [q(db, f'SELECT hubAppUri FROM "tbl_iconinfo_{u}" WHERE titleId=?', fid)[0][0] for u in USERS]
+        c = _sq.connect(ai)
+        inf = [x[0] for x in c.execute("SELECT val FROM tbl_appinfo WHERE titleId=? AND key='HUBAPP_URI'", (fid,))]
+        c.close()
+        return r, icons, inf
+
+    before_m = places(mid)
+    mlink = "psmediahub:main?titleId=" + gid
+    ok = lambda: (lambda p: p[0][0] == mlink and p[0][1] == mlink and p[1] == [mlink] * len(USERS) and p[2] == [mlink])(places(gid))
+    check(wait_for(ok, 14), "a new Games tab folder gets the media hub link in every place a game has it (%s)" % (places(gid),))
+    check(places(mid) == before_m, "the Media tab folder is left alone")
+    qx(db, "UPDATE tbl_contentinfo SET pprHubAppUri=NULL WHERE titleId=?", gid)
+    check(wait_for(lambda: places(gid)[0][0] == mlink, 14), "a link the console takes away is put back by the regular check")
+    # an earlier build may have left the game hub link chosen: it becomes the media hub link
+    s.stop()
+    hf = os.path.join(data, "redirect", "hubtest.orig")
+    body = open(hf).read().split("\n", 1)[1]
+    open(hf, "w").write("mode\t1\n" + body)
+    for u in USERS:
+        qx(db, f'UPDATE "tbl_iconinfo_{u}" SET hubAppUri=? WHERE titleId=?', "pshome:gamehub?titleId=" + gid, gid)
+    s = Server(db, data, dict(env, HH_APPINFO_DB=ai))
+    check(wait_for(ok, 14), "the game hub link of an earlier build becomes the media hub link")
+    code, r = http("POST", "/api/undo_everything")
+    for _ in range(150):
+        if http("GET", "/api/bulk/job?job=%d" % r["job"])[1].get("done"):
+            break
+        time.sleep(0.2)
+    check("folder look" in lg() and "folder name test: off, the folders have their own hub link back" in lg(), "Undo everything I changed puts back what the folders had before they are removed")
+    s.stop()
+
+
+def redirect_pic_tests(tmp):
+    print("where the system tiles open: also the picture of the app it opens")
+    import sqlite3 as _sq
+    d, db, env, ids = bulk_setup(tmp, "rp", 0)
+    qx(db, "ALTER TABLE tbl_contentinfo ADD COLUMN pprDeeplinkUri TEXT")
+    qx(db, "UPDATE tbl_contentinfo SET pprDeeplinkUri='orig:store', AppInfoJson='{\"TITLE\":\"Store\",\"DEEPLINK_URI\":\"orig:store\"}' WHERE titleId=?", STORE)
+    ai = os.path.join(tmp, "rp-appinfo.db")
+    c = _sq.connect(ai)
+    c.execute("CREATE TABLE tbl_appinfo(titleId TEXT, metaDataId TEXT, key TEXT, val TEXT)")
+    c.execute("INSERT INTO tbl_appinfo VALUES(?,?,?,?)", (STORE, "m1", "DEEPLINK_URI", "orig:store"))
+    c.commit(); c.close()
+    pics = os.path.join(tmp, "rp-pics")
+    os.makedirs(pics)
+    own = os.path.join(pics, "store.png")
+    game = os.path.join(pics, "PPSA01325.png")  # the test build finds a game's picture here (HH_ICON_DIR)
+    open(own, "wb").write(tiny_png(512, 512, (200, 50, 50)))
+    open(game, "wb").write(tiny_png(512, 512, (20, 200, 20)))
+    for tid, f in ((STORE, own), ("PPSA01325", game)):
+        for u in USERS:
+            qx(db, f'UPDATE "tbl_concepticoninfo_{u}" SET icon0Info=? WHERE localConceptId=?', f, "cid:local:" + tid)
+    data = os.path.join(d, "data")
+    s = Server(db, data, dict(env, HH_APPINFO_DB=ai, HH_ICON_DIR=pics))
+
+    def icon(tid):
+        return q(db, f'SELECT icon0Info FROM "tbl_concepticoninfo_{USERS[0]}" WHERE localConceptId=?', "cid:local:" + tid)[0][0]
+
+    def shows(tid):
+        f = icon(tid).split("?")[0]
+        from PIL import Image as _I
+        return _I.open(f).convert("RGB").getpixel((256, 256))
+
+    check(icon(STORE) == own, "set up: the Store tile has its own picture")
+    pg = http("GET", "/", raw=True)[1].decode()
+    check("Also use its picture" in pg and "&pic=1" in pg, "the menu offers 'Also use its picture' for a game or app")
+    code, r = http("POST", "/api/redirect/set?id=%s&url=%s&name=Game&pic=1" % (STORE, "psgm%3Aplay%3Fid%3DPPSA01325"))
+    check(code == 200, "the tile is redirected to a game with its picture (%s)" % (r,))
+    check(shows(STORE)[1] > 150 and shows(STORE)[0] < 100, "the Store tile now shows the game's picture (%s)" % (shows(STORE),))
+    check([t for t in r["tiles"] if t["id"] == STORE][0]["pic"] is True, "the menu knows the picture came from the game")
+    check("redirect %s: the tile shows the picture of PPSA01325 now" % STORE in http("GET", "/api/log", raw=True)[1].decode(), "the log says so")
+    code, r = http("POST", "/api/redirect/set?id=%s&url=%s&name=Trophies" % (STORE, "pstc%3Abrowse"))
+    check(icon(STORE) == own and [t for t in r["tiles"] if t["id"] == STORE][0]["pic"] is False,
+          "pointed at something that isn't a game: the tile has its own picture back")
+    http("POST", "/api/redirect/set?id=%s&url=%s&name=Game" % (STORE, "psgm%3Aplay%3Fid%3DPPSA01325"))
+    check(icon(STORE) == own, "a game without 'Also use its picture': the picture stays the tile's own")
+    http("POST", "/api/redirect/set?id=%s&url=%s&name=Game&pic=1" % (STORE, "psgm%3Aplay%3Fid%3DPPSA01325"))
+    code, r = http("POST", "/api/redirect/reset?id=" + STORE)
+    check(code == 200 and icon(STORE) == own, "Use the original puts the tile's own picture back too")
+    check(not os.path.exists(os.path.join(data, "redirect", STORE + ".pic")), "and forgets where the picture came from")
+    # a picture you set on the tile yourself is left alone by a redirect without the picture
+    mine = tiny_png(512, 512, (20, 20, 220))
+    post_bytes("/api/custom/icon?id=" + STORE, mine)
+    http("POST", "/api/redirect/set?id=%s&url=%s&name=Trophies" % (STORE, "pstc%3Abrowse"))
+    http("POST", "/api/redirect/reset?id=" + STORE)
+    check(shows(STORE)[2] > 150, "a picture set on the tile by hand stays when the link changes")
+    s.stop()
+
+
+def sysicon_redirect_tests(tmp):
+    print("redirect with its picture: a system tile's picture goes into its own picture file")
+    import sqlite3 as _sq
+    from PIL import Image as _I
+    d, db, env, ids = bulk_setup(tmp, "sir", 0)
+    qx(db, "ALTER TABLE tbl_contentinfo ADD COLUMN pprDeeplinkUri TEXT")
+    qx(db, "UPDATE tbl_contentinfo SET pprDeeplinkUri='orig:store', AppInfoJson='{\"TITLE\":\"Store\",\"DEEPLINK_URI\":\"orig:store\"}' WHERE titleId=?", STORE)
+    ai = os.path.join(tmp, "sir-appinfo.db")
+    c = _sq.connect(ai)
+    c.execute("CREATE TABLE tbl_appinfo(titleId TEXT, metaDataId TEXT, key TEXT, val TEXT)")
+    c.commit(); c.close()
+    pics = os.path.join(tmp, "sir-pics")
+    os.makedirs(pics)
+    ship = os.path.join(tmp, "sir-ship")
+    own = os.path.join(ship, STORE, "appdb", "default", "icon0.png")
+    os.makedirs(os.path.dirname(own))
+    red = tiny_png(512, 512, (200, 50, 50))
+    open(own, "wb").write(red)
+    open(os.path.join(pics, "PPSA01325.png"), "wb").write(tiny_png(512, 512, (20, 200, 20)))
+    for u in USERS:
+        qx(db, f'UPDATE "tbl_concepticoninfo_{u}" SET icon0Info=? WHERE localConceptId=?', own, "cid:local:" + STORE)
+    if "icon0Info" not in [r_[1] for r_ in q(db, "PRAGMA table_info(tbl_contentinfo)")]:
+        qx(db, "ALTER TABLE tbl_contentinfo ADD COLUMN icon0Info TEXT")
+    qx(db, "UPDATE tbl_contentinfo SET icon0Info=? WHERE titleId=?", own, STORE)
+    # a second ("live") copy exists too: the database points at the shipped one, so that one is written
+    live = os.path.join(tmp, "sir-live")
+    live_pic = os.path.join(live, STORE, "appdb", "default", "icon0.png")
+    os.makedirs(os.path.dirname(live_pic))
+    blue = tiny_png(512, 512, (20, 20, 220))
+    open(live_pic, "wb").write(blue)
+    data = os.path.join(d, "data")
+    senv = dict(env, HH_APPINFO_DB=ai, HH_ICON_DIR=pics, HH_RNPS_SHIPPED=ship, HH_RNPS_LIVE=live)
+    s = Server(db, data, senv)
+    lg = lambda: http("GET", "/api/log", raw=True)[1].decode()
+    icon = lambda: q(db, f'SELECT icon0Info FROM "tbl_concepticoninfo_{USERS[0]}" WHERE localConceptId=?', "cid:local:" + STORE)[0][0]
+    file_rgb = lambda: _I.open(own).convert("RGB").getpixel((256, 256))
+    code, r = http("POST", "/api/redirect/set?id=%s&url=%s&name=Game&pic=1" % (STORE, "psgm%3Aplay%3Fid%3DPPSA01325"))
+    check(code == 200 and file_rgb()[1] > 150 and file_rgb()[0] < 100, "the game's picture is written into the tile's own picture file (%s)" % (file_rgb(),))
+    check(icon() == own, "the database keeps the console's own path, no ending (%s)" % icon())
+    check(open(live_pic, "rb").read() == blue, "the copy the database doesn't point at is left alone")
+    check(open(os.path.join(data, "sysicon", STORE + ".orig"), "rb").read() == red, "the tile's own picture is kept")
+    check("written into its own picture file" in lg(), "the log says so")
+    check([t for t in r["tiles"] if t["id"] == STORE][0]["pic"] is True, "the menu knows the picture came from the game")
+    code, r = http("POST", "/api/redirect/reset?id=" + STORE)
+    check(code == 200 and open(own, "rb").read() == red and icon() == own, "Use the original puts the tile's own picture file back")
+    check(not os.path.exists(os.path.join(data, "sysicon", STORE + ".orig")) and not os.path.exists(os.path.join(data, "redirect", STORE + ".pic")),
+          "the kept copy and the note are gone")
+    s.stop()
+    s.stop()
+
+
+def cover_tests(tmp):
+    print("install cover: looked at in the log, folders of titles that aren't installed taken away")
+    d, db, env, ids = bulk_setup(tmp, "cov", 0)
+    data = os.path.join(d, "data")
+    root = os.path.join(data, "stage", "root")
+    hold = os.path.join(data, "stage", "hold")
+    def mk(path, txt="x" * 10):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        open(path, "w").write(txt)
+    mk(os.path.join(root, "PPSA13197", "sce_sys", "param.json"))
+    outside = os.path.join(tmp, "cov-outside.txt")
+    mk(outside, "keep me")
+    os.symlink(outside, os.path.join(root, "PPSA13197", "link.txt"))
+    mk(os.path.join(root, "PPSA01325", "a.txt"))          # has a tile: kept
+    mk(os.path.join(root, "CUSA77777", "a.txt"))          # has a folder in the apps folder: kept
+    os.makedirs(os.path.join(d, "apps", "CUSA77777"), exist_ok=True)
+    mk(os.path.join(root, "not a title", "a.txt"))        # not a title id: kept
+    mk(os.path.join(hold, "PPSA55555", "a.txt"))          # hold/ is never touched
+    sql = ";".join(f'CREATE TEMP TABLE x{u} AS SELECT * FROM "tbl_iconinfo_{u}" WHERE titleId=\'CUSA00900\'; UPDATE x{u} SET titleId=\'PPSA92878\'; '
+                   f'INSERT INTO "tbl_iconinfo_{u}" SELECT * FROM x{u}; DROP TABLE x{u}' for u in USERS)
+    s = Server(db, data, dict(env, HH_INSTALL_SQL=sql))
+    lg = lambda: http("GET", "/api/log", raw=True)[1].decode()
+    check(wait_for(lambda: "taken away at start-up" in lg(), 10), "start-up: the cover is looked at")
+    check("install cover look:" not in lg() and "title look" not in lg(), "without a line for every folder in it")
+    check("took away root/PPSA13197" in lg() and not os.path.exists(os.path.join(root, "PPSA13197")), "a title that isn't installed: its folder is taken away")
+    check(open(outside).read() == "keep me", "a link in it is removed, not what it points to")
+    check(all(os.path.exists(p) for p in (os.path.join(root, "PPSA01325", "a.txt"), os.path.join(root, "CUSA77777", "a.txt"),
+                                          os.path.join(root, "not a title", "a.txt"), os.path.join(hold, "PPSA55555", "a.txt"))),
+          "a title with a tile, one with a folder in the apps folder, a name that isn't a title id and anything in hold/ are left alone")
+    mk(os.path.join(root, "PPSA88888", "x.bin"))
+    code, g = form("/api/folders/save", {"name": "Cover", "tab": "games", "color": "red", "items": "PPSA01325"})
+    check(wait_for(lambda: "install cover before the install: took away root/PPSA88888" in lg(), 20) and not os.path.exists(os.path.join(root, "PPSA88888")),
+          "before an install it is done again")
+    check(wait_for(lambda: "install watch: new tile PPSA92878" in lg(), 20),
+          "a tile the install brought back is looked at")
+    s.stop()
+
+
+def folder_number_tests(tmp):
+    print("folder numbers are never used twice")
+    import sqlite3 as _sq
+    d, db, env, ids = bulk_setup(tmp, "fnum", 0)
+    data = os.path.join(d, "data")
+    ai = os.path.join(tmp, "fnum-appinfo.db")
+    c = _sq.connect(ai)
+    c.execute("CREATE TABLE tbl_appinfo(titleId TEXT, metaDataId TEXT, key TEXT, val TEXT)")
+    c.commit(); c.close()
+    s = Server(db, data, dict(env, HH_APPINFO_DB=ai))
+    fid = lambda g: g.get("id")
+    code, g1 = form("/api/folders/save", {"name": "One", "tab": "games", "color": "red", "items": "PPSA01325"})
+    a = fid(g1)
+    check(code == 200 and a, "a folder is made (%s)" % a)
+    code, r = http("POST", "/api/folders/delete?id=" + a)
+    code, g2 = form("/api/folders/save", {"name": "Two", "tab": "games", "color": "red", "items": "PPSA01325"})
+    b = fid(g2)
+    check(b and b != a and int(b[4:]) == int(a[4:]) + 1, "after deleting it the next folder gets a new number (%s, not %s)" % (b, a))
+    s.stop()
+    s = Server(db, data, dict(env, HH_APPINFO_DB=ai))
+    c = _sq.connect(ai)
+    c.execute("INSERT INTO tbl_appinfo VALUES('HHFD00040','m','TITLE','old')")
+    c.commit(); c.close()
+    code, g3 = form("/api/folders/save", {"name": "Three", "tab": "games", "color": "red", "items": "CUSA00900"})
+    check(fid(g3) == "HHFD00041", "a number appinfo.db still has something for is skipped, also after a restart (%s)" % fid(g3))
+    check("a number that was never used" in http("GET", "/api/log", raw=True)[1].decode(), "the log says so")
+    s.stop()
+    # a Games tab folder made before the media hub link was in its own file gets it at the next start
+    pj = os.path.join(d, "apps", fid(g3), "sce_sys", "param.json")
+    txt = open(pj, encoding="utf-8").read()
+    check('"hubAppUri"' in txt, "set up: a new Games tab folder's file has the media hub link")
+    open(pj, "w", encoding="utf-8").write("\n".join(l for l in txt.split("\n") if "ubAppUri" not in l and "ubappUri" not in l))
+    s = Server(db, data, dict(env, HH_APPINFO_DB=ai))
+    check(wait_for(lambda: '"hubAppUri"' in open(pj, encoding="utf-8").read(), 10), "an older folder's file gets the media hub link at start-up")
+    check("the tile's own file now has the media hub link" in http("GET", "/api/log", raw=True)[1].decode(), "and the log says so")
     s.stop()
 
 
 def mini_app_tests(tmp):
-    print("small apps in the log")
+    print("small apps are not in the log")
     d, db, env, ids = bulk_setup(tmp, "mini", 0)
     data = os.path.join(d, "data")
     mf = os.path.join(tmp, "mini-now.txt")
@@ -4415,11 +5290,13 @@ def mini_app_tests(tmp):
 
     def log():
         return http("GET", "/api/log", raw=True)[1].decode()
-    check("small app open" not in log(), "nothing is written while no small app is open")
     open(mf, "w").write("NPXS20001")
-    check(wait_for(lambda: "small app open: NPXS20001 (app id 00002000)" in log()), "an open small app is written down with its title id")
+    time.sleep(2)
     open(mf, "w").write("")
-    check(wait_for(lambda: "small app closed: NPXS20001" in log()), "and so is its closing")
+    time.sleep(2)
+    # while the folder Start button logging is in (was: "not written to the log")
+    check("open now: small app NPXS20001" in log() and "open now: small app none (before: NPXS20001" in log(),
+          "an open and a closed small app are written to the log")
     s.stop()
 
 
@@ -4489,6 +5366,22 @@ def font_change_tests(tmp):
     check(code == 409 and "not on this console" in r["error"], "a family that is not offered can't be applied (%s)" % r)
     code, r = http("POST", "/api/fonts/apply?id=console:nothing")
     check(code == 409, "an unknown one can't be applied")
+    http("POST", "/api/fonts/apply?id=shojumaru")
+
+    print("  undo everything puts the font back")
+    http("POST", "/api/fonts/apply?id=firecat")
+    code, r = post_bytes("/api/undo_everything", b"{}")
+    res = {}
+    for _ in range(100):
+        j = http("GET", "/api/bulk/job?job=%d" % r["job"])[1]
+        if j.get("done"):
+            res = j["result"]
+            break
+        time.sleep(0.2)
+    check(res.get("ok") and res.get("font") == 1 and res.get("failed") == 0, "the job reports the font as restored (%s)" % res)
+    check(all(open(os.path.join(fonts, n), "rb").read() == orig[n] for n in names), "the console's own four files are back")
+    check(http("GET", "/api/fonts")[1]["current"] == "", "no font is shown as in use")
+    check("font %s" % "restored" in log(), "the log says so")
     http("POST", "/api/fonts/apply?id=shojumaru")
 
     print("  the same font again")
@@ -4689,49 +5582,19 @@ def font_change_tests(tmp):
 
 
 def background_probe_tests(tmp):
-    print("background look (read-only)")
+    print("background look gone; tile look (read-only)")
     d, db, env, ids = bulk_setup(tmp, "bp", 0)
     data = os.path.join(d, "data")
-    assets = os.path.join(tmp, "bp-assets")
-    os.makedirs(os.path.join(assets, "wallpaper"))
-    open(os.path.join(assets, "Library_BG_blue_Low_Angle_001.dds.zst"), "wb").write(bytes([0x28, 0xB5, 0x2F, 0xFD, 0x64, 0x14, 0x14, 0x00, 0x00]) + b"\x00" * 40)
-    open(os.path.join(assets, "wallpaper", "w1.dds"), "wb").write(b"DDS " + b"\x00" * 20)
-    open(os.path.join(assets, "other.rco"), "wb").write(b"RCO!" + b"\x00" * 20)
-    rn = os.path.join(tmp, "bp-rnps")
-    os.makedirs(os.path.join(rn, "NPXS20001", "sce_sys"))
-    open(os.path.join(rn, "NPXS20001", "sce_sys", "pic0.dds"), "wb").write(b"DDS " + b"\x00" * 20)
-    open(os.path.join(rn, "NPXS20001", "sce_sys", "icon0.png"), "wb").write(b"\x89PNG" + b"\x00" * 20)
-    os.makedirs(os.path.join(rn, "NPXS40075", "appdb", "default"))
-    os.makedirs(os.path.join(rn, "NPXS40075", "assets", "src", "assets", "texture"))
-    open(os.path.join(rn, "NPXS40075", "appdb", "default", "bg.bin"), "wb").write(b"\x00" * 20)
-    open(os.path.join(rn, "NPXS40075", "assets", "src", "assets", "texture", "tex1.png"), "wb").write(b"\x89PNG" + b"\x00" * 20)
-    before = sorted((p, open(p, "rb").read()) for p in glob_files(assets) + glob_files(rn))
-    import sqlite3 as _sq
-    aidb = os.path.join(tmp, "bp-appinfo.db")
-    c = _sq.connect(aidb)
-    c.execute("CREATE TABLE tbl_appinfo (titleId TEXT, key TEXT, val TEXT)")
-    c.execute("INSERT INTO tbl_appinfo VALUES ('NPXS20001','DEEPLINK_URI','pssettings:play?mode=profile')")
-    c.execute("INSERT INTO tbl_appinfo VALUES ('NPXS20001','TITLE','Settings')")
-    c.commit(); c.close()
-    cmd = os.path.join(tmp, "bp-concept")
-    os.makedirs(os.path.join(cmd, "CUSA00001", "images"))
-    open(os.path.join(cmd, "CUSA00001", "images", "bg.png"), "wb").write(b"\x89PNG" + b"\x00" * 20)
-    s = Server(db, data, dict(env, HH_CONCEPT_DIR=cmd, HH_VSH_ASSET=assets, HH_RNPS_LIVE=rn, HH_RNPS_SHIPPED=os.path.join(tmp, "bp-none"), HH_APPINFO_DB=aidb))
+    os.makedirs(data, exist_ok=True)
+    open(os.path.join(data, "background_probe.txt"), "w").write("left from an earlier version")
+    s = Server(db, data, env)
     lg = http("GET", "/api/log", raw=True)[1].decode()
-    check("backgrounds: looked at the system asset folder" in lg and "background_probe.txt" in lg, "the log says it looked, and where the details are")
-    txt = open(os.path.join(data, "background_probe.txt")).read()
-    check("Library_BG_blue_Low_Angle_001.dds.zst" in txt and "zstd, unpacked" in txt, "a .zst file is listed with its unpacked size")
-    check("wallpaper/" in txt and "w1.dds" in txt, "a sub folder is listed")
-    check("other.rco" in txt and "starts 52 43 4f 21" in txt, "other files show their first bytes")
-    check("NPXS20001" in txt and "sce_sys/pic0.dds" in txt, "a system app's picture file is listed")
-    check("NPXS40075/appdb  " in txt and "bg.bin" in txt and "NPXS40075/assets/src/assets/texture  " in txt and "tex1.png" in txt,
-          "the appdb and texture folders of the five system apps are listed in full")
-    check("conceptmeta_v2  (not found)" in txt and "CUSA00001" in txt and "bg.png" in txt, "the concept picture folders are listed (and a missing one is said to be missing)")
-    check("nothing was changed" in txt, "it says nothing was changed")
-    check("tbl_appinfo.val = pssettings:play?mode=profile" in txt and "Settings\n" not in txt.split("appinfo.db")[-1].split("tbl_appinfo.val")[1], "values that mention profile are listed from appinfo.db, the others are not")
+    check("backgrounds: looked at the system asset folder" not in lg and not os.path.exists(os.path.join(data, "background_probe.txt")),
+          "start-up no longer looks for background pictures, and the file an earlier version left is removed")
+    check("tiles: looked at the Media Gallery" in lg and os.path.exists(os.path.join(data, "tile_probe.txt")), "the tile probe wrote its file and logged it")
+    tp = open(os.path.join(data, "tile_probe.txt")).read()
+    check("rows of NPXS40075" in tp and "param files of NPXS40075" in tp, "the tile probe covers the Media Gallery")
     s.stop()
-    check(sorted((p, open(p, "rb").read()) for p in glob_files(assets) + glob_files(rn)) == before, "the folders are untouched")
-
 
 
 def profile_probe_gone_tests(tmp):
@@ -4749,6 +5612,42 @@ def profile_probe_gone_tests(tmp):
     s.stop()
     s = Server(db, data, env)
     check(not any(os.path.exists(x) for x in lefts), "and they are not made again")
+    s.stop()
+
+
+def avatar_timer_folder_tests(tmp):
+    print("profile pictures: once the timer has run out, the next folder opening picks another picture")
+    d, db, env, ids = bulk_setup(tmp, "avt", 0)
+    data = os.path.join(d, "data")
+    prof = os.path.join(tmp, "avt-profile")
+    u1 = "0x1A2B3C4D"
+    os.makedirs(os.path.join(prof, u1))
+    s = Server(db, data, dict(env, HH_PROFILE_ROOT=prof, HH_TIMER_UNIT_S="1"))
+    lg = lambda: http("GET", "/api/log", raw=True)[1].decode()
+    picks = lambda: lg().count("picked by itself")
+    post_bytes("/api/avatar/pool_add?id=" + u1, tiny_png(64, 64, (255, 0, 0)))
+    post_bytes("/api/avatar/pool_add?id=" + u1, tiny_png(64, 64, (0, 0, 255)))
+    check(post_bytes("/api/avatar/auto?id=%s&on=1" % u1, b"")[0] == 200, "a list of two is in use")
+    code, g = form("/api/folders/save", {"name": "F", "tab": "games", "color": "red", "items": "PPSA01325"})
+    page = lambda: urllib.request.urlopen(BASE + "/folder/" + g["id"], timeout=20).read()
+    http("POST", "/api/settings?avatar_every=5")  # 5 "minutes" of one second each in this test
+    n0 = picks()
+    time.sleep(7)
+    check(picks() == n0, "the timer running out alone picks nothing")
+    page()
+    check(wait_for(lambda: picks() == n0 + 1, 5), "the next folder opening picks another picture")
+    check("the timer (5 min) has run out and a folder was opened" in lg(), "the log says so")
+    page()
+    time.sleep(2)
+    check(picks() == n0 + 1, "a folder opened again before the timer has run out picks nothing")
+    time.sleep(5)
+    page()
+    check(wait_for(lambda: picks() == n0 + 2, 5), "after the timer has run out again, the next opening picks one")
+    http("POST", "/api/settings?avatar_every=0")
+    time.sleep(6)
+    page()
+    time.sleep(2)
+    check(picks() == n0 + 2, "with the timer off, a folder opening picks nothing")
     s.stop()
 
 
@@ -4781,10 +5680,9 @@ def avatar_pool_tests(tmp):
     code, r = post_bytes("/api/avatar/pool_add?id=" + u1, b"not a picture")
     check(code == 409 and "couldn't be read" in r["error"] and prof_json()["pool"] == [1, 2], "a bad picture is refused")
 
-    print("  use one now")
-    code, r = post_bytes("/api/avatar/pool_use?id=%s&n=1" % u1, b"")
-    check(code == 200 and color() == "red", "picture 1 is written")
-    check(os.path.exists(os.path.join(data, "avatar", u1, "state.txt")), "the console's own picture is kept")
+    # (the action that put one listed picture on at once was taken out with its click in the menu)
+    check(http("POST", "/api/avatar/pool_use?id=%s&n=1" % u1, raw=True)[0] == 404 and not os.path.exists(os.path.join(prof, u1, "avatar440.dds")),
+          "there is no action any more to put one listed picture on at once")
 
     print("  changed by itself")
     check(post_bytes("/api/avatar/auto?id=%s&on=1" % u1, b"")[0] == 200 and prof_json()["auto"], "the switch is saved")
@@ -4796,6 +5694,7 @@ def avatar_pool_tests(tmp):
         lg = http("GET", "/api/log", raw=True)[1].decode()
         s.stop()
     check(seen == {"red", "blue"}, "each start writes a different picture of the list (%s)" % sorted(seen))
+    check(os.path.exists(os.path.join(data, "avatar", u1, "state.txt")), "the console's own picture is kept")
     check("picked by itself" in lg, "the log says so")
     cur_before = color()
     s = Server(db, data, dict(env, HH_PROFILE_ROOT=prof))
@@ -4847,15 +5746,16 @@ def avatar_pool_tests(tmp):
     print("  one picture only, or switched off")
     post_bytes("/api/avatar/pool_remove?id=%s&n=2" % u1, b"")
     post_bytes("/api/avatar/pool_remove?id=%s&n=3" % u1, b"")
-    post_bytes("/api/avatar/pool_use?id=%s&n=1" % u1, b"")
+    one_before = color()
     s.stop()
     s = Server(db, data, dict(env, HH_PROFILE_ROOT=prof))
-    check(prof_json()["pool"] == [1] and color() == "red", "with one picture nothing changes")
+    check(prof_json()["pool"] == [1] and color() == one_before, "with one picture nothing changes")
     post_bytes("/api/avatar/pool_add?id=" + u1, blue)
     post_bytes("/api/avatar/auto?id=%s&on=0" % u1, b"")
+    off_before = color()
     s.stop()
     s = Server(db, data, dict(env, HH_PROFILE_ROOT=prof))
-    check(color() == "red", "switched off: nothing changes by itself")
+    check(color() == off_before, "switched off: nothing changes by itself")
 
     print("  the list is limited")
     for i in range(12):
@@ -4868,7 +5768,10 @@ def avatar_pool_tests(tmp):
     p = prof_json()
     check(code == 200 and not os.path.exists(os.path.join(prof, u1, "avatar440.dds")) and p["auto"] is False and len(p["pool"]) == 12,
           "the original is back, changing by itself is off, the list is kept")
-    check(post_bytes("/api/avatar/pool_use?id=%s&n=1" % u1, b"")[0] == 200, "a listed picture can be used again")
+    post_bytes("/api/avatar/auto?id=%s&on=1" % u1, b"")
+    s.stop()
+    s = Server(db, data, dict(env, HH_PROFILE_ROOT=prof))
+    check(os.path.exists(os.path.join(prof, u1, "avatar440.dds")) and color() in ("red", "blue", "green"), "switched on again, a listed picture is put on again")
 
     pg = http("GET", "/", raw=True)[1].decode()
     check("if (multi && I.sel) { E('Msg').textContent = 'Adding to the list…'; I.add(null); }" in pg and "Add to the list</button>" in pg,
@@ -5533,7 +6436,7 @@ def main():
             hold_refresh_tests,
             system_icon_tests,
             music_tests,
-            redirect_tests,
+            redirect_tests, redirect_pic_tests, sysicon_redirect_tests, cover_tests, folder_number_tests, store_clean_tests, delete_leftover_tests, appinfo_label_tests, rehide_during_tests, hub_test_tests, folder_watch_tests,
             alive_marker_tests,
             menu_health_tests,
             font_change_tests,
@@ -5541,7 +6444,7 @@ def main():
             background_probe_tests,
             profile_probe_gone_tests,
             avatar_tests,
-            avatar_pool_tests,
+            avatar_pool_tests, avatar_timer_folder_tests,
             log_rotation_tests,
             names_source_tests,
             experiment_tests,
@@ -5555,6 +6458,7 @@ def main():
             launch_tests,
             startup_mode_tests,
             custom_tests,
+            titleid_tests,
             background_tests,
             watchdog_tests,
             watchdog_multi_folder_tests,
@@ -5564,7 +6468,7 @@ def main():
             tabs_tests,
             folder_move_tests,
             arrange_tests,
-            front_folders_tests,
+            front_folders_tests, front_rebuild_tests,
             show_running_tests,
             updater_tests,
         ]

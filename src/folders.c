@@ -240,24 +240,27 @@ static int table_exists(hh_t *h, const char *name) {
   return count1(h, "SELECT count(*) FROM main.sqlite_master WHERE type='table' AND name=?1", name) > 0;
 }
 
-static void purge_tile_rows(hh_t *h, const char *tid) {
-  if (!folders_is_folder(tid)) return;
+static int purge_tile_rows(hh_t *h, const char *tid) { /* how many deletes failed (the error is in h->err) */
+  if (!folders_is_folder(tid)) return 0;
   char sql[240], cid[64], t[80];
+  int bad = 0;
   snprintf(cid, sizeof(cid), "cid:local:%s", tid);
   for (int i = 0; i < h->nusers; i++) {
     snprintf(t, sizeof(t), "tbl_iconinfo_%s", h->users[i]);
     if (table_exists(h, t)) {
       snprintf(sql, sizeof(sql), "DELETE FROM main.\"%s\" WHERE titleId=?1", t);
-      run1(h, sql, tid, NULL);
+      bad += run1(h, sql, tid, NULL) != 0;
     }
     snprintf(t, sizeof(t), "tbl_concepticoninfo_%s", h->users[i]);
     if (table_exists(h, t)) {
       snprintf(sql, sizeof(sql), "DELETE FROM main.\"%s\" WHERE localConceptId=?1", t);
-      run1(h, sql, cid, NULL);
+      bad += run1(h, sql, cid, NULL) != 0;
     }
   }
-  if (table_exists(h, "tbl_conceptmetadata")) run1(h, "DELETE FROM main.tbl_conceptmetadata WHERE localConceptId=?1", cid, NULL);
-  if (table_exists(h, "tbl_contentinfo")) run1(h, "DELETE FROM main.tbl_contentinfo WHERE titleId=?1", tid, NULL);
+  if (table_exists(h, "tbl_conceptmetadata")) bad += run1(h, "DELETE FROM main.tbl_conceptmetadata WHERE localConceptId=?1", cid, NULL) != 0;
+  if (table_exists(h, "tbl_contentinfo")) bad += run1(h, "DELETE FROM main.tbl_contentinfo WHERE titleId=?1", tid, NULL) != 0;
+  sysredirect_appinfo_forget(tid); /* and out of appinfo.db, so the console can't bring it back from there */
+  return bad;
 }
 
 static int tile_present(hh_t *h, const char *tid) {
@@ -334,40 +337,37 @@ static int tile_category(hh_t *h, const char *tid) {
   return strcmp(tab, "media") == 0 ? 65536 : 0;
 }
 
-/* test: how a new folder tile's param.json is written, to find a way to get Start instead of the health, ratings and
- * privacy link in the Games tab. Taken from the two Breeze versions (v1.9 sits in the Games tab, v1.9.1 in the Media tab):
- *   0 the category only (as before the test)
- *   1 category of the tab + all fields, Breeze 1.9.1 values (attribute 0, badge 2)
- *   2 category of the tab + all fields, Breeze 1.9 values (attribute 1644167168, attribute3 1048576, badge 1, gameIntent)
- *   3 category 65536 (Media) + all fields, Breeze 1.9 values (HSM puts the tile in the Games tab afterwards)
- *   4 category of the tab + only the four Breeze 1.9 attribute values, no other extra field */
-static int g_tile_mode;
-/* the category a tile file is written with: the tab's own, or 65536 for test 4 (install as a Media tile, then it is moved) */
-static int param_cat(hh_t *h, const char *tid) { return g_tile_mode == 3 ? 65536 : tile_category(h, tid); }
-void folders_set_tile_mode(int m) { g_tile_mode = (m >= 0 && m <= 4) ? m : 0; }
+/* A new folder tile's param.json: every field, with Breeze 1.9's values (attribute 1644167168, attribute3 1048576, badge 1,
+ * gameIntent); of the five ways tried, this one was kept (Games tab, no buttons, no moving). A folder of the Games tab is
+ * written with the Media Gallery's category (67108864): the tile stays in the Games tab and has no buttons, the folder can
+ * still be entered. A folder of the Media tab keeps 65536 (and has its Start button). */
+static int param_cat(hh_t *h, const char *tid) { return tile_category(h, tid) == 0 ? 67108864 : 65536; }
 
 static int write_param(hh_t *h, const char *tid, const char *name, const char *path) {
   strbuf_t pj;
   sb_init(&pj);
   int cat = param_cat(h, tid);
-  int full = g_tile_mode >= 1 && g_tile_mode <= 3;
-  int b19 = g_tile_mode >= 2;
   sb_printf(&pj, "{\n");
-  if (full) sb_puts(&pj, "  \"ageLevel\": {\n    \"default\": 0\n  },\n");
+  sb_puts(&pj, "  \"ageLevel\": {\n    \"default\": 0\n  },\n");
   sb_printf(&pj, "  \"applicationCategoryType\": %d,\n", cat);
-  if (full) sb_puts(&pj, "  \"applicationDrmType\": \"free\",\n");
-  if (g_tile_mode >= 1)
-    sb_printf(&pj, "  \"attribute\": %ld,\n  \"attribute2\": 0,\n  \"attribute3\": %ld,\n", b19 ? 1644167168L : 0L, b19 ? 1048576L : 0L);
-  if (full) sb_printf(&pj, "  \"conceptId\": \"%s\",\n", tid + 4);
-  if (g_tile_mode >= 1) sb_printf(&pj, "  \"contentBadgeType\": %d,\n", b19 ? 1 : 2);
-  if (full) sb_printf(&pj, "  \"contentId\": \"UP9000-%s_00-HSMFOLDER0000001\",\n  \"contentVersion\": \"01.000.000\",\n  \"downloadDataSize\": %d,\n", tid, b19 ? 256 : 0);
-  if (full && b19) sb_puts(&pj, "  \"gameIntent\": {\n    \"permittedIntents\": [\n      {\n        \"intentType\": \"launchActivity\"\n      }\n    ]\n  },\n");
+  sb_puts(&pj, "  \"applicationDrmType\": \"free\",\n");
+  sb_printf(&pj, "  \"attribute\": %ld,\n  \"attribute2\": 0,\n  \"attribute3\": %ld,\n", 1644167168L, 1048576L);
+  sb_printf(&pj, "  \"conceptId\": \"%s\",\n", tid + 4);
+  sb_printf(&pj, "  \"contentBadgeType\": %d,\n", 1);
+  sb_printf(&pj, "  \"contentId\": \"UP9000-%s_00-HSMFOLDER0000001\",\n  \"contentVersion\": \"01.000.000\",\n  \"downloadDataSize\": %d,\n", tid, 256);
+  sb_puts(&pj, "  \"gameIntent\": {\n    \"permittedIntents\": [\n      {\n        \"intentType\": \"launchActivity\"\n      }\n    ]\n  },\n");
+  /* test: the media hub link in the tile's own file, so the console creates a Games tab folder with its name and Start
+   * button (the link it has in app.db is hubAppUri, in appinfo.db HUBAPP_URI; which name param.json uses is not known) */
+  if (cat == 67108864) {
+    sb_printf(&pj, "  \"hubAppUri\": \"psmediahub:main?titleId=%s\",\n", tid);
+    sb_printf(&pj, "  \"hubappUri\": \"psmediahub:main?titleId=%s\",\n", tid);
+  }
   sb_printf(&pj, "  \"deeplinkUri\": \"http://127.0.0.1:%d/folder/%s\",\n"
                  "  \"localizedParameters\": {\n    \"defaultLanguage\": \"en-US\",\n"
                  "    \"en-US\": {\n      \"titleName\": ", F.port, tid);
   sb_json_str(&pj, name);
   sb_puts(&pj, "\n    }\n  }");
-  if (full) sb_puts(&pj, ",\n  \"masterVersion\": \"01.00\",\n  \"requiredSystemSoftwareVersion\": \"0x0000000000000000\",\n  \"sdkVersion\": \"0x0000000000000000\",\n  \"versionFileUri\": \"\"");
+  sb_puts(&pj, ",\n  \"masterVersion\": \"01.00\",\n  \"requiredSystemSoftwareVersion\": \"0x0000000000000000\",\n  \"sdkVersion\": \"0x0000000000000000\",\n  \"versionFileUri\": \"\"");
   sb_printf(&pj, ",\n  \"titleId\": \"%s\"\n}\n", tid);
   int rc = pj.oom ? -1 : write_file(path, pj.data, pj.len);
   sb_free(&pj);
@@ -532,10 +532,103 @@ static int g_del_next;
 static long g_last_inst_end_ms; /* when the last folder install returned */
 static long g_last_inst_took_ms;
 
+/* A deleted folder's number is not used again for a while: the one slow install (105 s) in the log reused a number
+ * that was deleted 76 s earlier, every fast one used a number deleted 7 minutes or more before (or never). The
+ * times are kept in a file so a restart doesn't forget them. For testing: 10 minutes (24 hours later, maybe). */
+#define FOLDER_ID_WAIT_S 600
+static long id_wait_s(void) {
+  const char *e = getenv("HH_ID_WAIT_S"); /* tests */
+  return e && e[0] ? atol(e) : FOLDER_ID_WAIT_S;
+}
+static void id_wait_path(char *out, size_t n) { snprintf(out, n, "%s/folders/deleted_numbers.txt", F.data_dir); }
+
 static void note_folder_deleted(const char *tid) {
   snprintf(g_del_id[g_del_next], sizeof(g_del_id[0]), "%s", tid);
   g_del_at[g_del_next] = time(NULL);
   g_del_next = (g_del_next + 1) % 8;
+  char path[300], dir[300];
+  id_wait_path(path, sizeof(path));
+  snprintf(dir, sizeof(dir), "%s/folders", F.data_dir);
+  mkdirs(dir);
+  /* keep the lines that are still within the wait, add this one */
+  char keep[1024] = "";
+  size_t kl = 0;
+  FILE *f = fopen(path, "r");
+  time_t now = time(NULL);
+  long wait = id_wait_s();
+  if (f) {
+    char line[64], id[16];
+    long long at;
+    while (fgets(line, sizeof(line), f)) {
+      if (sscanf(line, "%15s %lld", id, &at) == 2 && strcmp(id, tid) && now - (time_t)at < wait && kl + 40 < sizeof(keep))
+        kl += (size_t)snprintf(keep + kl, sizeof(keep) - kl, "%s %lld\n", id, at);
+    }
+    fclose(f);
+  }
+  if (kl + 40 < sizeof(keep)) kl += (size_t)snprintf(keep + kl, sizeof(keep) - kl, "%s %lld\n", tid, (long long)now);
+  write_file(path, keep, kl);
+}
+
+/* A folder number is never used twice: a number that was deleted and installed again made the console's slow
+ * install (about 100 s, every game registered again one by one), and the 10-minute wait before using it again
+ * wasn't enough (34 minutes later it was still slow). <data>/folders/last_number.txt keeps the highest number used;
+ * a new folder gets a number above it and above every folder number the console still has anything for (the home
+ * screen database, appinfo.db, the apps folder, the appmeta folder, the list of deleted numbers). */
+static void last_number_path(char *out, size_t n) { snprintf(out, n, "%s/folders/last_number.txt", F.data_dir); }
+
+static int num_of(const char *t) { return t && strlen(t) == 9 && !strncmp(t, FOLDER_PREFIX, 4) && hh_valid_tid(t) ? atoi(t + 4) : 0; }
+
+static int dir_max_folder(const char *dir) {
+  int mx = 0;
+  DIR *d = dir && dir[0] ? opendir(dir) : NULL;
+  struct dirent *e;
+  while (d && (e = readdir(d)))
+    if (num_of(e->d_name) > mx) mx = num_of(e->d_name);
+  if (d) closedir(d);
+  return mx;
+}
+
+static int highest_folder_number(hh_t *h, const char **from) {
+  int mx = 0, v;
+  *from = "none";
+  char path[300], line[64], id[16];
+  last_number_path(path, sizeof(path));
+  FILE *f = fopen(path, "r");
+  if (f) {
+    if (fgets(line, sizeof(line), f) && (mx = atoi(line)) > 0) *from = "the last number used";
+    fclose(f);
+  }
+  const char *sql[2] = {"SELECT title_id FROM hh.folders", "SELECT titleId FROM main.tbl_contentinfo WHERE titleId LIKE 'HHFD%'"};
+  for (int i = 0; i < 2; i++) {
+    sqlite3_stmt *st = NULL;
+    if (sqlite3_prepare_v2(h->db, sql[i], -1, &st, NULL) != SQLITE_OK) continue;
+    while (sqlite3_step(st) == SQLITE_ROW)
+      if ((v = num_of((const char *)sqlite3_column_text(st, 0))) > mx) {
+        mx = v;
+        *from = i ? "the home screen database" : "the folder list";
+      }
+    sqlite3_finalize(st);
+  }
+  if ((v = sysredirect_appinfo_max_folder()) > mx) { mx = v; *from = "appinfo.db"; }
+  if ((v = dir_max_folder(F.app_dir)) > mx) { mx = v; *from = "the apps folder"; }
+  if ((v = dir_max_folder(g_meta_dir)) > mx) { mx = v; *from = "the appmeta folder"; }
+  id_wait_path(path, sizeof(path));
+  if ((f = fopen(path, "r"))) {
+    long long at;
+    while (fgets(line, sizeof(line), f))
+      if (sscanf(line, "%15s %lld", id, &at) == 2 && (v = num_of(id)) > mx) { mx = v; *from = "the deleted numbers"; }
+    fclose(f);
+  }
+  return mx;
+}
+
+static void note_last_number(int n) {
+  char path[300], dir[300], txt[32];
+  snprintf(dir, sizeof(dir), "%s/folders", F.data_dir);
+  mkdirs(dir);
+  last_number_path(path, sizeof(path));
+  int k = snprintf(txt, sizeof(txt), "%d\n", n);
+  write_file(path, txt, (size_t)k);
 }
 
 /* A look only, to find out why a deleted folder's tile can stay on the screen: where the tile still is, in the
@@ -569,6 +662,27 @@ void folders_log_delete_state(hh_t *h, const char *label) {
          tid, label, ic, ci, cm, ct, stat(dir, &sb) == 0 ? "yes" : "no", mp[0] && stat(mp, &sb) == 0 ? "yes" : "no");
 }
 
+void folders_log_leftovers(hh_t *h, const char *label) {
+  char list[600] = "";
+  int n = 0, shown = 0;
+  DIR *d = opendir(F.app_dir);
+  if (!d) return;
+  struct dirent *e;
+  while ((e = readdir(d))) {
+    if (e->d_name[0] == '.' || !hh_valid_tid(e->d_name)) continue;
+    if (tile_present(h, e->d_name)) continue;
+    n++;
+    size_t l = strlen(list);
+    if (l + strlen(e->d_name) + 2 < sizeof(list)) {
+      snprintf(list + l, sizeof(list) - l, "%s%s", l ? " " : "", e->d_name);
+      shown++;
+    }
+  }
+  closedir(d);
+  hh_log("%s: %d folder(s) in the apps folder without a tile in app.db%s%s", label, n, n ? ": " : "", list);
+  (void)shown;
+}
+
 static void log_install_state(hh_t *h, const char *tid) {
   char p[420], del[64] = "never deleted in this run";
   struct stat sb;
@@ -599,6 +713,7 @@ static void log_install_state(hh_t *h, const char *tid) {
              g_last_inst_took_ms);
   hh_log("install check %s: tile in app.db before: %s; own folder %s, appmeta copy %s; %d entries in the apps folder (%d of them folders); %s; %s",
          tid, tile_present(h, tid) ? "yes" : "no", dir ? "yes" : "no", meta ? "yes" : "no", dirs, hhdirs, del, last);
+  folders_log_leftovers(h, "install check");
 }
 
 /* Writes the files, registers the tile and puts it on its tab. */
@@ -659,10 +774,41 @@ static int install_tile_inner(hh_t *h, const char *tid, char *note, size_t notes
 /* The whole install runs with the folder gate closed: the put-back of names, the re-hide, the folder repair and
  * "folders first" must not write to the database while the console is busy with the tile (an install took 12 to
  * 32 s with them running, 6 s without). */
+static int (*g_rehide_cb)(hh_t *h);
+static void (*g_watch_run)(volatile int *stop, const char *tid);
+void folders_set_install_watch(void (*run)(volatile int *stop, const char *tid)) { g_watch_run = run; }
+/* called by the install thread of the menu itself, before the watch starts and after it has ended (sqlite is not used by two threads at once) */
+static void (*g_tiles_cb)(const char *tid, int after);
+void folders_set_install_tiles(void (*cb)(const char *tid, int after)) { g_tiles_cb = cb; }
+struct watch_arg { volatile int stop; char tid[16]; };
+static void *watch_thread(void *p) {
+  struct watch_arg *a = p;
+  g_watch_run(&a->stop, a->tid);
+  return NULL;
+}
+void folders_set_rehide(int (*cb)(hh_t *h)) { g_rehide_cb = cb; }
+
 static int install_tile(hh_t *h, const char *tid, char *note, size_t notesz) {
   folders_hold(1);
+  struct watch_arg wa = {0, ""};
+  snprintf(wa.tid, sizeof(wa.tid), "%s", tid);
+  pthread_t wt;
+  if (g_tiles_cb) g_tiles_cb(tid, 0);
+  int watching = g_watch_run && pthread_create(&wt, NULL, watch_thread, &wa) == 0;
   int rc = install_tile_inner(h, tid, note, notesz);
+  if (watching) {
+    wa.stop = 1;
+    pthread_join(wt, NULL);
+  }
+  if (g_tiles_cb) g_tiles_cb(tid, 1);
   folders_hold(0);
+  /* The install makes the console show the games of the folders again. Hide them again at once, before the home
+   * screen has drawn them, instead of leaving it to the background check a few seconds later. */
+  if (rc == 0 && g_rehide_cb) {
+    long t0 = now_ms();
+    int n = g_rehide_cb(h);
+    hh_log("folder %s: %d game(s) of the folders hidden again right after the install (%ld ms)", tid, n, now_ms() - t0);
+  }
   return rc;
 }
 
@@ -929,6 +1075,26 @@ static int clean_name(const char *in, char *out, size_t outsz) {
   return n > 0 && n <= FOLDER_NAME_MAX ? 0 : -1;
 }
 
+/* 1 if the folder already has exactly this name, tab, colour and look (and its tile is in the home screen
+ * database): a save that only changes the games needs nothing done to the tile. */
+static int folder_same_look_c(hh_t *h, const char *tid, const char *name, const char *tab, const char *color, int style, int ignore_color) {
+  if (!tile_present(h, tid)) return 0;
+  sqlite3_stmt *st = prep(h, "SELECT name, tab, color, style FROM hh.folders WHERE title_id=?1");
+  if (!st) return 0;
+  sqlite3_bind_text(st, 1, tid, -1, SQLITE_TRANSIENT);
+  int same = 0;
+  if (sqlite3_step(st) == SQLITE_ROW)
+    same = !strcmp(name, (const char *)sqlite3_column_text(st, 0)) &&
+           !strcmp(tab, (const char *)sqlite3_column_text(st, 1)) &&
+           (ignore_color || !strcmp(color, (const char *)sqlite3_column_text(st, 2))) &&
+           (style < 0 || style == sqlite3_column_int(st, 3));
+  sqlite3_finalize(st);
+  return same;
+}
+static int folder_same_look(hh_t *h, const char *tid, const char *name, const char *tab, const char *color, int style) {
+  return folder_same_look_c(h, tid, name, tab, color, style, 0);
+}
+
 /* 1 if the folder already has exactly this name, tab, colour and games in this
  * order (and its tile is in the home screen database), so saving would do nothing. */
 static int folder_unchanged(hh_t *h, const char *tid, const char *name, const char *tab, const char *color,
@@ -993,6 +1159,19 @@ static int folders_save_impl(hh_t *h, const char *tid_in, const char *name_in, c
     return -1;
   }
   if (!tab || (strcmp(tab, "games") && strcmp(tab, "media"))) tab = "games";
+  char keep_tab[16] = "";
+  if (tid_in && tid_in[0] && folders_is_folder(tid_in)) { /* a folder stays in the tab it was made in */
+    sqlite3_stmt *ts = prep(h, "SELECT tab FROM hh.folders WHERE title_id=?1");
+    if (ts) {
+      sqlite3_bind_text(ts, 1, tid_in, -1, SQLITE_TRANSIENT);
+      if (sqlite3_step(ts) == SQLITE_ROW && sqlite3_column_text(ts, 0)) snprintf(keep_tab, sizeof(keep_tab), "%s", sqlite3_column_text(ts, 0));
+      sqlite3_finalize(ts);
+    }
+    if (keep_tab[0] && strcmp(keep_tab, tab)) {
+      hh_log("folder %s: a move to the %s tab was asked for and left out: a folder stays in the tab it was created in (%s)", tid_in, tab, keep_tab);
+      tab = keep_tab;
+    }
+  }
   if (!icon_valid_color(color)) color = "blue";
   if (style >= ICON_STYLES || style < -1) style = 0;
 
@@ -1027,18 +1206,26 @@ static int folders_save_impl(hh_t *h, const char *tid_in, const char *name_in, c
     }
     snprintf(tid, sizeof(tid), "%s", tid_in);
   } else {
-    for (int i = 1; i <= FOLDER_MAX && !tid[0]; i++) {
+    /* a number that was never used: above the highest one used so far */
+    const char *src = "";
+    int from = highest_folder_number(h, &src) + 1;
+    for (int i = from; i <= 99999 && !tid[0]; i++) {
       char cand[16];
       snprintf(cand, sizeof(cand), FOLDER_PREFIX "%05d", i);
-      if (count1(h, "SELECT count(*) FROM hh.folders WHERE title_id=?1", cand) == 0 &&
-          !tile_present(h, cand))
-        snprintf(tid, sizeof(tid), "%s", cand);
+      if (count1(h, "SELECT count(*) FROM hh.folders WHERE title_id=?1", cand) == 0 && !tile_present(h, cand)) snprintf(tid, sizeof(tid), "%s", cand);
     }
     if (!tid[0]) {
+      free(items);
+      ferr(h, "Home Screen Manager has used up all folder numbers (up to %s), so no new folder can be made.", FOLDER_PREFIX "99999");
+      return -1;
+    }
+    if (count1(h, "SELECT count(*) FROM hh.folders", NULL) >= FOLDER_MAX) {
       free(items);
       ferr(h, "You already have the maximum of %s folders.", "99");
       return -1;
     }
+    note_last_number(atoi(tid + 4));
+    hh_log("folder %s: a number that was never used (the highest one so far was %d, in %s)", tid, from - 1, src);
   }
 
   /* an existing folder that is already exactly like this: nothing to do */
@@ -1049,6 +1236,13 @@ static int folders_save_impl(hh_t *h, const char *tid_in, const char *name_in, c
     free(items);
     return 0;
   }
+
+  /* only the games change: the folder tile on the home screen looks the same afterwards, so it is left alone (an install
+   * made the console bring back the hidden games and move a tile) */
+  int games_only = tid_in && tid_in[0] && folder_same_look(h, tid, name, tab, color, style);
+  /* only the colour (and maybe the games) change: the console's pass after the install of a colour change only moved the
+   * picture path, which is written here as well, so the install is left out */
+  int colour_only = !games_only && tid_in && tid_in[0] && folder_same_look_c(h, tid, name, tab, color, style, 1);
 
   /* 1. records (one transaction) */
   char (*removed)[16] = calloc(FOLDER_ITEMS_MAX, 16);
@@ -1134,11 +1328,20 @@ static int folders_save_impl(hh_t *h, const char *tid_in, const char *name_in, c
       hh_unhide(h, removed[i]); /* left its last folder */
 
   /* 3. the tile itself */
-  int rc = update_tile(h, tid, note, notesz);
-  if (rc) goto fail;
   g_soft_ok = 0;
-  if (!t_defer && tid_in && tid_in[0]) folders_soft_install(h, tid);
-  else if (!t_defer && tile_present(h, tid)) g_soft_ok = 1; /* a new folder: the install above put its tile on the home screen, no restart is needed */
+  int rc = 0;
+  if (games_only) {
+    hh_log("folder %s: only the games changed, the tile is left alone (no install)", tid);
+    g_soft_ok = 1; /* nothing on the home screen needs a restart */
+  } else {
+    rc = update_tile(h, tid, note, notesz);
+    if (rc) goto fail;
+  }
+  if (colour_only) {
+    hh_log("folder %s: only the colour changed, the tile files and the picture entries are written, no install", tid);
+    g_soft_ok = 1;
+  } else if (!games_only && !t_defer && tid_in && tid_in[0]) folders_soft_install(h, tid);
+  else if (!games_only && !t_defer && tile_present(h, tid)) g_soft_ok = 1; /* a new folder: the install above put its tile on the home screen, no restart is needed */
   hh_log("folder %s: saved, %d game(s), %d hide failure(s), %d removed (%ld ms in all)", tid, n, missing, nrem,
          now_ms() - t_start);
   if (missing && note && !note[0])
@@ -1206,9 +1409,22 @@ int folders_set_tab(hh_t *h, const char *tid, const char *tab) {
     ferr(h, "Choose the Games or Media tab.%s", "");
     return -1;
   }
-  if (run1(h, "UPDATE hh.folders SET tab=?2 WHERE title_id=?1", tid, tab)) return -1;
+  /* a folder stays in the tab it was created in (a move could leave the old tile on screen) */
+  {
+    char cur[16] = "";
+    sqlite3_stmt *ts = prep(h, "SELECT tab FROM hh.folders WHERE title_id=?1");
+    if (ts) {
+      sqlite3_bind_text(ts, 1, tid, -1, SQLITE_TRANSIENT);
+      if (sqlite3_step(ts) == SQLITE_ROW && sqlite3_column_text(ts, 0)) snprintf(cur, sizeof(cur), "%s", sqlite3_column_text(ts, 0));
+      sqlite3_finalize(ts);
+    }
+    if (strcmp(cur, tab)) {
+      hh_log("folder %s: a move to the %s tab was refused, a folder stays in the tab it was created in", tid, tab);
+      ferr(h, "A folder stays in the tab it was created in. Make a new folder in the other tab instead.%s", "");
+      return -1;
+    }
+  }
   place_tile(h, tid, tab);
-  hh_log("folder %s: moved to the %s tab", tid, tab);
   return 0;
 }
 
@@ -1300,7 +1516,7 @@ int folders_delete(hh_t *h, const char *tid) {
   int row_before = tile_present(h, tid);
   int un = plat_app_uninstall(tid);
   int row_after_un = tile_present(h, tid);
-  purge_tile_rows(h, tid);
+  if (un != 0) purge_tile_rows(h, tid); /* only when the console refused the uninstall */
   hh_log("folder %s: deleted (uninstall 0x%08X, %d game(s) shown)", tid, (unsigned)un, n);
   hh_log("folder %s: delete, tile in app.db: before the uninstall %s, right after it %s, after our clean-up %s", tid,
          row_before ? "yes" : "no", row_after_un ? "yes" : "no", tile_present(h, tid) ? "yes" : "no");
@@ -1481,11 +1697,14 @@ static int fix_tile_name(hh_t *h, const char *tid) {
       if (z) {
         old = (unsigned char *)z;
         old[ol] = 0;
-        if (!strstr((char *)old, wantcat) || (!(g_tile_mode >= 1 && g_tile_mode <= 3) && strstr((char *)old, "\"contentId\""))) {
+        if (!strstr((char *)old, wantcat)) {
           if (write_param(h, tid, name, path) == 0) {
             hh_log("folder %s: the tile's own file now has category %d", tid, param_cat(h, tid));
             moved = 1;
           }
+        } else if (param_cat(h, tid) == 67108864 && !strstr((char *)old, "\"hubAppUri\"")) {
+          /* a Games tab folder made before the media hub link was in its own file: written now, so an install keeps it */
+          if (write_param(h, tid, name, path) == 0) hh_log("folder %s: the tile's own file now has the media hub link", tid);
         }
       }
       free(old);

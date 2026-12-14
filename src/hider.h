@@ -14,7 +14,7 @@
 #include "strbuf.h"
 #include "third_party/sqlite/sqlite3.h"
 
-#define HH_VERSION      "2.3"
+#define HH_VERSION      "2.4"
 #define HH_MAX_USERS    16
 #define HH_USER_LEN     48
 #define HH_BIT_GAMES    0x02
@@ -63,6 +63,11 @@ int  hh_unhide_all(hh_t *h, int *count);
 /* Re-hides every title on the hide list that the system has made visible
  * again. *fixed receives how many titles needed fixing. */
 int  hh_reapply(hh_t *h, int *fixed, int (*running)(char *out, size_t n));
+const char *hh_last_rehid(void); /* the title ids the last hh_reapply hid again, space separated */
+/* How many of the tiles Home Screen Manager keeps hidden are on screen right now (shown) out of all of them present (total). */
+int  hh_count_wanted_ids(const char *app_db, const char *state_db, int *shown, int *total, char *ids, size_t cap);
+/* Every tile id in the home screen database, as " id id " (read-only). */
+int  hh_tile_ids(const char *app_db, char *out, size_t cap);
 /* (running = NULL, or a function that gives the title id of the game that is
  * running now and returns 0 if there is one. Its tile is left on screen so it
  * can be closed from the home row. It is only asked when a hidden tile has

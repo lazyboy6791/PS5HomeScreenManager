@@ -24,3 +24,8 @@ int a9_stock_info(const uint8_t *stock, size_t stock_len, int *rate, int *channe
 /* Decodes up to max_samples of the front (stereo) pair of an .at9 file into malloc'd 16-bit buffers. 0 on success. */
 int a9_decode_front(const uint8_t *stock, size_t stock_len, long max_samples, int16_t **left, int16_t **right, long *n, int *rate,
                     char *err, size_t errsz);
+
+/* 1: the song also goes to the other speakers of the console's 5.1 file (the left channel to every left speaker, the right
+ * channel to every right one, the mix to the centre; the bass channel stays silent). 0 (the default): only the front pair.
+ * Set before a9_encode(); it is read once, when the encoding starts. */
+void a9_set_upmix(int on);

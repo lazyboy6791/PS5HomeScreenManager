@@ -629,6 +629,8 @@ static int hh_is_mount_point(const char *path, char *from, size_t fromsz) {
   return strcmp(sf.f_mntonname, path) == 0;
 }
 
+int plat_is_mount(const char *path) { return hh_is_mount_point(path, NULL, 0); }
+
 static void hh_unmount(const char *path) {
   for (int i = 0; i < 12; i++) {
     if (!unmount(path, 0)) return;
@@ -663,6 +665,59 @@ void plat_unmask_leftover(void) {
     hh_unmount("/user/app");
   }
 }
+
+/* At start-up (after plat_unmask_leftover): the empty folders earlier installs left in the cover (root/, hold/) are
+ * taken away. Only while the cover isn't on /user/app; rmdir only removes empty folders. */
+void plat_stage_cleanup(void) {
+  char from[300];
+  if (!g_stage[0]) return;
+  if (hh_is_mount_point("/user/app", from, sizeof(from)) && !strncmp(from, g_stage, strlen(g_stage))) return;
+  int gone = 0, kept = 0;
+  const char *sub[2] = {"root", "hold"};
+  for (int s = 0; s < 2; s++) {
+    char dir[400];
+    snprintf(dir, sizeof(dir), "%s/%s", g_stage, sub[s]);
+    DIR *d = opendir(dir);
+    struct dirent *e;
+    while (d && (e = readdir(d))) {
+      if (e->d_name[0] == '.') continue;
+      char p[700];
+      snprintf(p, sizeof(p), "%s/%s", dir, e->d_name);
+      if (!hh_is_mount_point(p, NULL, 0) && rmdir(p) == 0) gone++;
+      else kept++;
+    }
+    if (d) closedir(d);
+  }
+  if (gone || kept) hh_log("fast install: %d empty folder(s) left in the cover by earlier installs taken away%s", gone,
+                           kept ? ", some couldn't be (not empty or in use), left alone" : "");
+}
+
+/* For the log: what the console sees in /user/app right now (whose cover is on it, and how many tiles it shows). */
+void plat_app_dir_state(char *out, size_t n) {
+  struct statfs sf;
+  char cover[200] = "";
+  if (!statfs("/user/app", &sf)) {
+    if (!strcmp(sf.f_fstypename, "nullfs") && !strcmp(sf.f_mntonname, "/user/app"))
+      snprintf(cover, sizeof(cover), "%s (%s)", g_stage[0] && !strncmp(sf.f_mntfromname, g_stage, strlen(g_stage)) ? "our cover" : "another cover", sf.f_mntfromname);
+    else
+      snprintf(cover, sizeof(cover), "no cover (%s on %s)", sf.f_fstypename, sf.f_mntfromname);
+  } else {
+    snprintf(cover, sizeof(cover), "statfs failed: %s", strerror(errno));
+  }
+  int count = 0;
+  char names[200] = "";
+  DIR *d = opendir("/user/app");
+  struct dirent *e;
+  while (d && (e = readdir(d))) {
+    if (e->d_name[0] == '.') continue;
+    if (count < 5) snprintf(names + strlen(names), sizeof(names) - strlen(names), "%s%s", count ? " " : "", e->d_name);
+    count++;
+  }
+  if (d) closedir(d);
+  snprintf(out, n, "%s, %d entr%s visible%s%s%s", cover, count, count == 1 ? "y" : "ies", count ? " (" : "", names, count > 5 ? " ...)" : count ? ")" : "");
+}
+
+static void hh_stage_forget(const char (*tids)[16], int n);
 
 /* returns 1 when the staging folder now covers /user/app with only these tiles in it */
 static int hh_mask_user_app(const char (*tids)[16], int n, const char *app_dir) {
@@ -733,7 +788,20 @@ undo_holds:
     snprintf(hold, sizeof(hold), "%s/hold/%s", g_stage, tids[k]);
     hh_unmount(hold);
   }
+  hh_stage_forget(tids, n);
   return 0;
+}
+
+/* the empty folders made for one install (root/<tid> where the tile is shown, hold/<tid>): taken away again, so the
+ * cover never shows the console the names of earlier tiles. rmdir only removes an empty folder that isn't in use. */
+static void hh_stage_forget(const char (*tids)[16], int n) {
+  for (int i = 0; i < n; i++) {
+    char p[400];
+    snprintf(p, sizeof(p), "%s/root/%s", g_stage, tids[i]);
+    if (!hh_is_mount_point(p, NULL, 0)) rmdir(p);
+    snprintf(p, sizeof(p), "%s/hold/%s", g_stage, tids[i]);
+    if (!hh_is_mount_point(p, NULL, 0)) rmdir(p);
+  }
 }
 
 static void hh_unmask_user_app(const char (*tids)[16], int n) {
@@ -753,6 +821,7 @@ static void hh_unmask_user_app(const char (*tids)[16], int n) {
     snprintf(hold, sizeof(hold), "%s/hold/%s", g_stage, tids[i]);
     hh_unmount(hold);
   }
+  hh_stage_forget(tids, n);
 }
 
 int plat_app_install(const char *title_id, const char *app_dir) {
@@ -814,13 +883,23 @@ int plat_app_install_many(const char (*ids)[16], int nids, const char *app_dir) 
     hh_log("install %s: %s (%d tile(s))", title_id, masked ? "the console sees only the changed tile(s) for the install (fast way, as PS4 Mount does)"
                                                           : "could not show the console only these tiles, installing with everything visible", nids);
   }
+  if (masked) {
+    char st[400];
+    plat_app_dir_state(st, sizeof(st));
+    hh_log("install %s: the apps folder right before the install: %s", title_id, st);
+  }
   if (install_dir) {
     err = 0;
     for (int i = 0; i < nids && !err; i++) err = install_dir(ids[i], dir, 0);
   } else {
     err = sceAppInstUtilAppInstallAll(0);
   }
-  if (masked) hh_unmask_user_app(ids, nids);
+  if (masked) {
+    char st[400];
+    plat_app_dir_state(st, sizeof(st));
+    hh_log("install %s: the apps folder right after the install: %s", title_id, st);
+    hh_unmask_user_app(ids, nids);
+  }
   long t3 = ms_now();
   sceAppInstUtilTerminate();
   long t4 = ms_now();

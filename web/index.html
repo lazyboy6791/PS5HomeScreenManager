@@ -344,6 +344,10 @@ summary .n{margin-left:10px;color:var(--muted);font-weight:500;font-size:.85em}
       <button class="switch" id="sw_fe" aria-label="Folder page: show the edit link" onclick="toggleSetting('folder_edit')"></button>
     </div>
     <div class="row">
+      <div class="txt">Folder page: show the game name in icon view<div class="hint">In the icon view of the folder page, the name of the selected game shows under its picture. Turn off to show only the pictures. Compact and list view always show the names.</div></div>
+      <button class="switch" id="sw_fn" aria-label="Folder page: show the game name in icon view" onclick="toggleSetting('folder_names')"></button>
+    </div>
+    <div class="row">
       <div class="txt">Keep tiles hidden<div class="hint">If the PS5 brings a hidden tile back — after an update, or after you play a game that was inside a folder — Home Screen Manager hides it again by itself, every few seconds while it's running. Turn off to leave the PS5's changes alone.<br>Other apps that add or change games, such as PS4 Mount or ShadowMountPlus, make the console reshuffle the home screen while they work: folders can show up on the Media tab and hidden games can appear for a moment. That is normal. Home Screen Manager waits until the other app is done and then puts everything back by itself, without restarting the home screen. Open and close any game or folder to redraw it sooner.</div></div>
       <button class="switch" id="sw_reapply" aria-label="Keep tiles hidden" onclick="toggleSetting('reapply')"></button>
     </div>
@@ -411,6 +415,11 @@ summary .n{margin-left:10px;color:var(--muted);font-weight:500;font-size:.85em}
       <div id="alChosen"></div>
       <div id="alPool"></div>
       <div class="attn"><b>!ATTENTION!</b> This writes files in the console's profile folder of that user. After saving, the home screen refreshes automatically to show the new picture. If you don't see the change, restart the console. If it doesn't work for you, use the original picture.</div>
+    <div id="avEveryHold" style="display:none"><div class="row" id="avEveryRow">
+      <div class="txt" style="flex:none">Change the picture every</div>
+      <select id="avEvery" onchange="setAvEvery(this.value)"></select>
+    </div>
+    </div>
       <div class="actions">
         <button class="ghost" id="alReset" onclick="AVI.al.undo(this)" style="display:none">Use the original picture</button>
       </div>
@@ -421,9 +430,10 @@ summary .n{margin-left:10px;color:var(--muted);font-weight:500;font-size:.85em}
 
   <details class="section" id="muSec" ontoggle="if(this.open)muLoad()">
     <summary><span class="sumh">Home Screen Music</span></summary>
-    <p class="hint">Play your own song on the home screen. You can use WAV or MP3 files up to 100MB. Songs longer than 5 minutes are cut, then the music loops. The console's original is kept: <b>Use the original music</b> puts it back.</p>
+    <p class="hint">Play your own song on the home screen. You can upload up to 20 songs in WAV or MP3 format up to 100MB each. Songs longer than 5 minutes are cut, then the music loops. The console's original is kept: <b>Use the original music</b> puts it back.</p>
     <div class="hint" id="muState"></div>
     <div id="muBody">
+      <div class="hint" style="margin-top:14px"><b>Convert your music and add it to your songs</b></div>
       <div class="actions">
         <button class="ghost" onclick="muUsbLoad(this)">Choose from PS5 USB Drive</button>
         <span><input type="file" id="muFile" accept=".mp3,.wav,audio/mpeg,audio/wav,audio/x-wav" onchange="muPickFile()"></span>
@@ -434,13 +444,21 @@ summary .n{margin-left:10px;color:var(--muted);font-weight:500;font-size:.85em}
       <div class="row"><div class="txt"><b>Volume</b> <span id="muVolTxt">0 dB (the same loudness as the console's music)</span>
         <div class="zoomrow"><input type="range" id="muVol" min="-12" max="12" step="1" value="0" oninput="muVolDraw()" style="width:100%;max-width:340px"></div>
         <div class="hint">The volume is matched to the console's own music automatically. Changing it means converting the song again.</div></div></div>
-      <div class="attn"><b>!ATTENTION!</b> When the song is in place (or the original is back), the homescreen will refresh automatically to start the new music. Please do not open any apps or games while it converts. If you don't hear the change, restart the console. If it doesn't work for you, use the original music.</div>
+      <div class="row"><div class="txt"><b>Stereo or surround sound</b>
+        <label class="check" style="margin-top:8px"><input type="checkbox" id="muKeep" checked onchange="muSpk('keep')">&nbsp; Keep the 2 channels of a stereo track</label>
+        <label class="check"><input type="checkbox" id="muUpmix" onchange="muSpk('up')">&nbsp; Upmix a stereo track to 5.1 surround</label></div></div>
       <div class="actions">
-        <button id="muGo" onclick="muConvert(this)" disabled>Convert and use</button>
+        <button id="muGo" onclick="muConvert(this)" disabled>Convert and add to your songs.</button>
         <button class="ghost" id="muCancel" onclick="muCancelJob()" style="display:none">Cancel</button>
-        <button class="ghost" id="muReset" onclick="muUndo(this)">Use the original music</button>
       </div>
       <div class="fm-msg" id="muMsg"></div>
+      <div id="muSongs"></div>
+      <div class="attn"><b>!ATTENTION!</b> When the song is in place (or the original is back), the home screen will refresh automatically to start the new music.</div>
+      <div class="actions">
+        <button id="muUseBtn" onclick="muUse(this)" disabled>Use your song</button>
+        <button class="ghost" id="muReset" onclick="muUndo(this)">Use the original music</button>
+      </div>
+      <div class="row"><div class="txt"><label class="check"><input type="checkbox" id="muRandom" onchange="setMuRandom(this.checked)">&nbsp; Play a random song from my list when the console starts (and/or on a home screen refresh)</label></div></div>
       <div class="hint">If another tool (Prospero Themes, for example) changed the home music earlier, the "original" Home Screen Manager keeps is that tool's file. It can't tell the difference.</div>
     </div>
   </details>
@@ -498,7 +516,6 @@ summary .n{margin-left:10px;color:var(--muted);font-weight:500;font-size:.85em}
     <div class="subhead">Games</div>
     <div class="hint" id="nmUndoInfo"></div>
     <div id="nmDone"></div>
-    <div class="attn" id="nmAttn" style="display:none"><b>!ATTENTION!</b> When the new names are saved, the homescreen will refresh automatically to show the results. Please do not open any apps or games while it runs.</div>
     <div class="actions">
       <button id="nmApplyBtn" onclick="nmApply(this)" disabled>Apply</button>
       <button class="ghost" onclick="nmUndo(this)">Use the original names</button>
@@ -521,7 +538,21 @@ summary .n{margin-left:10px;color:var(--muted);font-weight:500;font-size:.85em}
     <div class="txt"><div class="hint" id="openHint"></div>
       <div class="chips" id="openChips" style="margin-top:10px"></div></div>
   </div>
-  <label class="check" style="margin-top:14px"><input type="checkbox" id="quietStart" onchange="setQuietStart(this.checked)">&nbsp; Don't show the notification when Home Screen Manager starts</label>
+  <div class="row">
+    <div class="txt"><label class="check"><input type="checkbox" id="quietStart" onchange="setQuietStart(this.checked)">&nbsp; Don't show Home Screen Manager's default debug start-up notification</label></div>
+  </div>
+  <div class="row">
+    <div class="txt"><label class="check"><input type="checkbox" id="startMsgOn" onchange="setStartMsgOn(this.checked)">&nbsp; Show my own custom notification</label><div class="hint">Type in your own custom message or use the preset. Up to 120 characters.</div>
+      <input type="text" id="startMsg" maxlength="120" placeholder="🕹️ All of Your Payloads are Loaded. Time to Start Playing! 🎮" style="width:100%;margin-top:8px">
+      <div style="margin-top:14px">Message delay<div class="hint">Depending on the placement of home screen manager and length of your autoload chain choose how long your message should be delayed to be displayed at the right time. Custom messages also work when home screen manager is started manually from a payload manager.</div>
+        <select id="startDelay" onchange="setStartDelay(this.value)" style="margin-top:8px"></select></div>
+      <button onclick="saveStartMsg(this)" style="margin-top:14px">Save message</button></div>
+  </div>
+  <div class="row">
+    <div class="txt">Send a message to your PS5 now.
+      <input type="text" id="nowMsg" maxlength="120" placeholder="Type a message" style="width:100%;margin-top:8px"></div>
+    <button onclick="sendNowMsg(this)">Send now</button>
+  </div>
   </details>
 
   <details class="section" id="updSettings">
@@ -576,11 +607,7 @@ summary .n{margin-left:10px;color:var(--muted);font-weight:500;font-size:.85em}
       <button class="danger" onclick="quitApp(this)">Quit Home Screen Manager</button>
     </div>
     <div class="fm-msg" id="advMsg"></div>
-    <p class="hint">"Refresh home screen now" restarts the home screen process. If it stays black for more than a few seconds, press the PS button or restart the console. "Undo everything I changed" takes back only what this tool did (folders, moved tiles, order, hidden tiles, pictures, backgrounds and names) and leaves the rest of your home screen alone. Your settings and the original backup stay. "Restore original backup" is the heavy option: it replaces the whole database with the copy taken the first time Home Screen Manager ran. Games deleted since then can come back as blank tiles that cannot be removed (only Safe Mode &gt; Rebuild Database clears them), and games installed since may be missing. Use "Undo everything I changed" first.</p>
-      <div class="row">
-      <div class="txt">Folder page: show what the controller sends<div class="hint">For testing the d-pad on the folder page. A small box in the corner lists the buttons and clicks the browser receives. Leave it off normally.</div></div>
-      <button class="switch" id="sw_fd" aria-label="Folder page: show what the controller sends" onclick="toggleSetting('folder_debug')"></button>
-    </div>
+    <p class="hint">"Refresh home screen now" restarts the home screen process. If it stays black for more than a few seconds, press the PS button or restart the console. "Undo everything I changed" takes back only what this tool did (folders, moved tiles, order, hidden tiles, pictures, backgrounds, names, links, home screen music, profile pictures and the system font) and leaves the rest of your home screen alone. Your settings and the original backup stay. "Restore original backup" is the heavy option: it replaces the whole database with the copy taken the first time Home Screen Manager ran. Games deleted since then can come back as blank tiles that cannot be removed (only Safe Mode &gt; Rebuild Database clears them), and games installed since may be missing. Use "Undo everything I changed" first.</p>
       <div class="row">
       <div class="txt">Bulk wallpapers test: picture as it is<div class="hint">For testing. The Wallpapers job for many tiles writes your picture as one JPG of 4K size instead of a converted file for each tile. That is a much smaller file (about 1.5 MB instead of 8 MB for a PS5 game), so the job should write far less and finish sooner. Compare the time in the log line "bulk background: … ms in all" with a run with the switch off.</div></div>
       <button class="switch" id="sw_bulkraw" aria-label="Bulk wallpapers test: picture as it is" onclick="toggleSetting('bulk_raw')"></button>
@@ -593,7 +620,7 @@ summary .n{margin-left:10px;color:var(--muted);font-weight:500;font-size:.85em}
     <h2 id="fmTitle">New folder</h2>
     <div class="field"><div class="lbl">Name</div>
       <input class="search" id="fmName" maxlength="48" placeholder="For example: Sports" autocomplete="off" style="width:100%"></div>
-    <div class="field"><div class="lbl">Show the folder on</div>
+    <div class="field" id="fmTabField"><div class="lbl">Show the folder on</div>
       <div class="chips" id="fmTab"></div></div>
     <div class="field"><div class="lbl">Games in this folder: <b id="fmCount">0</b> <span class="hint">(they're hidden from the home screen and shown inside the folder)</span></div>
       <div class="toolbar"><input class="search" id="fmQ" type="search" placeholder="Search" oninput="renderPicker()" autocomplete="off">
@@ -765,8 +792,8 @@ function plainText(html) {
   d.innerHTML = html;
   return d.textContent || '';
 }
-function notice(kind, html, action) {
-  toast(plainText(html), action ? 14000 : kind === 'err' ? 9000 : 7000, kind === 'err' ? 'err' : '', action);
+function notice(kind, html, action, ms) {
+  toast(plainText(html), ms || (action ? 14000 : kind === 'err' ? 9000 : 7000), kind === 'err' ? 'err' : '', action);
 }
 /* the pop-up button that restarts the home screen */
 var REFRESH_ACT = { label: 'Refresh home screen', fn: function () { reloadShell(null); } };
@@ -798,6 +825,11 @@ function loadStatus(after) {
 }
 
 /* what the messages say about the home screen: with "several changes first" it is not refreshing by itself */
+/* after a rename: no restart, the names show in the game library and in folders */
+function NT() {
+  return '\nPlease enter the game library to see the results.';
+}
+
 function RT(long) {
   if (state && state.settings && state.settings.hold_refresh) return 'Refresh the home screen with the button at the bottom when you have made all your changes.';
   return long ? 'The home screen is refreshing to show the result…' : 'The home screen is refreshing…';
@@ -852,9 +884,25 @@ function renderStatus() {
   setSwitch('sw_fh', s.settings.folder_header);
   setSwitch('sw_fb', s.settings.folder_bar);
   setSwitch('sw_fe', s.settings.folder_edit);
-  setSwitch('sw_fd', s.settings.folder_debug);
+  setSwitch('sw_fn', s.settings.folder_names);
   setSwitch('sw_bulkraw', s.settings.bulk_raw);
   document.getElementById('quietStart').checked = !!s.settings.quiet_start;
+  var sd = document.getElementById('startDelay');
+  if (sd) {
+    if (!sd.options.length) for (var di = 0; di <= 10; di++) { var op = document.createElement('option'); op.value = di; op.textContent = di === 0 ? 'No wait' : di + (di === 1 ? ' second' : ' seconds'); sd.appendChild(op); }
+    sd.value = String(s.settings.start_delay || 0);
+  }
+  var mr = document.getElementById('muRandom');
+  if (mr) mr.checked = !!s.settings.music_random;
+  var ae = document.getElementById('avEvery');
+  if (ae) {
+    if (!ae.options.length) [0, 5, 10, 15, 30, 60, 90, 120].forEach(function (m) { var op = document.createElement('option'); op.value = m; op.textContent = m === 0 ? 'Default' : m + ' minutes'; ae.appendChild(op); });
+    ae.value = String(s.settings.avatar_every || 0);
+  }
+  var smo = document.getElementById('startMsgOn');
+  if (smo) smo.checked = !!s.settings.start_msg_on;
+  var sm = document.getElementById('startMsg');
+  if (sm && document.activeElement !== sm) sm.value = s.settings.start_msg || '';
   setSwitch('sw_auto', s.settings.auto_check);
   var repoEl = document.getElementById('repo');
   if (document.activeElement !== repoEl) repoEl.value = s.settings.repo || '';
@@ -870,7 +918,8 @@ function renderStatus() {
     state._told = true;
     var notes = [];
     if (s.reapplied_at_launch > 0) notes.push('The system had brought back ' + s.reapplied_at_launch +
-      ' hidden tile(s). Home Screen Manager hid them again.');
+      ' hidden tile(s)' + (s.reapplied_ids ? ' (' + s.reapplied_ids.split(' ').map(function (t) { return esc(tileName(t)); }).join(', ') + ')' : '') +
+      '. Home Screen Manager hid them again.');
 
     if (notes.length) notice('info', notes.join(' '));
   }
@@ -1255,14 +1304,6 @@ function pollLaunch(job, id, btn, tries) {
   });
 }
 
-function hideBanner() { document.getElementById('banner').className = 'banner'; }
-function showBanner() {
-  var b = document.getElementById('banner');
-  if (b.scrollIntoView) b.scrollIntoView();
-  var btn = b.querySelector('button');
-  if (btn && btn.focus) btn.focus();
-}
-
 function toggleSetting(key) {
   var v = state.settings[key] ? 0 : 1;
   req('POST', '/api/settings?' + key + '=' + v, function (j) {
@@ -1277,6 +1318,55 @@ function setQuietStart(on) {
   req('POST', '/api/settings?quiet_start=' + (on ? 1 : 0), function (j) {
     if (!j.ok) { notice('err', esc(j.error)); return; }
     loadStatus(function () {});
+  });
+}
+
+function setMuRandom(on) {
+  req('POST', '/api/settings?music_random=' + (on ? '1' : '0'), function (j) {
+    if (!j.ok) { notice('err', esc(j.error)); return; }
+    loadStatus(function () {});
+  });
+}
+
+function setAvEvery(v) {
+  req('POST', '/api/settings?avatar_every=' + encodeURIComponent(v), function (j) {
+    if (!j.ok) { notice('err', esc(j.error)); return; }
+    loadStatus(function () {});
+  });
+}
+
+function setStartDelay(v) {
+  req('POST', '/api/settings?start_delay=' + encodeURIComponent(v), function (j) {
+    if (!j.ok) { notice('err', esc(j.error)); return; }
+    loadStatus(function () {});
+  });
+}
+
+function setStartMsgOn(on) {
+  req('POST', '/api/settings?start_msg_on=' + (on ? 1 : 0), function (j) {
+    if (!j.ok) { notice('err', esc(j.error)); return; }
+    loadStatus(function () {});
+  });
+}
+
+function saveStartMsg(btn) {
+  var t = document.getElementById('startMsg').value;
+  busy(btn, true);
+  req('POST', '/api/settings?start_msg=' + encodeURIComponent(t), function (j) {
+    busy(btn, false);
+    if (!j.ok) { notice('err', esc(j.error)); return; }
+    loadStatus(function () {});
+    notice('info', t.trim() ? (document.getElementById('startMsgOn').checked ? 'Your message is saved. It shows the next time Home Screen Manager starts.' : 'Your message is saved. Tick the box above it to show it when Home Screen Manager starts.') : 'Your message is removed.');
+  });
+}
+
+function sendNowMsg(btn) {
+  var t = document.getElementById('nowMsg').value;
+  busy(btn, true);
+  req('POST', '/api/notify_now?msg=' + encodeURIComponent(t), function (j) {
+    busy(btn, false);
+    if (!j.ok) { notice('err', esc(j.error)); return; }
+    notice('info', 'The message was sent. Look at the top of the PS5 screen.');
   });
 }
 
@@ -1998,7 +2088,6 @@ function nmRebuild() {
   el('nmSel').innerHTML = rows.length ? '<div class="actions" style="margin:14px 0 6px"><button class="ghost small" onclick="nmSetAll(true)">Select all</button>' +
     '<button class="ghost small" onclick="nmSetAll(false)">Select none</button></div>' : '';
   el('nmList').innerHTML = h || '<div class="hint" style="margin:10px 0">' + (bulk.loaded ? 'No name would change with these rules.' : 'Loading the games…') + '</div>';
-  el('nmAttn').style.display = rows.length ? '' : 'none';
   el('nmSummary').textContent = rows.length
     ? rows.length + ' name' + (rows.length === 1 ? '' : 's') + ' would change.' + (empty ? ' ' + empty + ' skipped: the name would be empty.' : '') + (long ? ' ' + long + ' skipped: too long.' : '')
     : '';
@@ -2046,7 +2135,7 @@ function nmUndoOne(id, btn) {
   post('/api/bulk/rename_undo', JSON.stringify({ ids: [id] }), function (j) {
     busy(btn, false);
     if (!j.ok) { toast(j.error, 5000); return; }
-    toast('The original name is back. ' + RT(), 8000);
+    toast('The original game name was restored.' + NT(), 9000);
     nmSel = {};
     loadList();
   });
@@ -2069,10 +2158,10 @@ function nmApply(btn) {
     if (j.failed_count) {
       var f = [], k;
       for (k = 0; k < j.failed.length && k < 5; k++) f.push(esc(j.failed[k].id) + ': ' + esc(j.failed[k].error));
-      setMsg('nmMsg', j.changed + ' renamed, ' + j.failed_count + ' failed: ' + f.join('; ') + '. ' + RT(), true);
+      setMsg('nmMsg', j.changed + ' renamed, ' + j.failed_count + ' failed: ' + f.join('; ') + '.<br>Please enter the game library to see the results.', true);
     } else {
       setMsg('nmMsg', '');
-      toast(j.changed + ' name' + (j.changed === 1 ? '' : 's') + ' saved. ' + RT(), 8000);
+      toast(j.changed + (j.changed === 1 ? ' game was' : ' games were') + ' renamed.' + NT(), 9000);
     }
     nmSel = {};
     loadList();
@@ -2086,7 +2175,7 @@ function nmUndo(btn) {
     post('/api/bulk/rename_undo', JSON.stringify({ all: true, hand: box }), function (j) {
       busy(btn, false);
       if (!j.ok) { toast(j.error, 5000); return; }
-      toast(j.changed ? 'Original names put back on ' + j.changed + ' game' + (j.changed === 1 ? '' : 's') + '. ' + RT() : 'No names to take away.', 8000);
+      toast(j.changed ? 'The original names were restored on ' + j.changed + ' game' + (j.changed === 1 ? '' : 's') + '.' + NT() : 'No game names to restore.', 9000);
       nmSel = {};
       loadList();
     });
@@ -2173,6 +2262,7 @@ function undoAllPoll(job, btn) {
     if (x.pics) parts.push(x.pics + ' picture' + (x.pics === 1 ? '' : 's') + ' restored');
     if (x.bgs) parts.push(x.bgs + ' background' + (x.bgs === 1 ? '' : 's') + ' restored');
     if (x.music) parts.push('home screen music restored');
+    if (x.font) parts.push('system font restored');
     if (x.avatars) parts.push(x.avatars + ' profile picture' + (x.avatars === 1 ? '' : 's') + ' restored');
     if (x.links) parts.push(x.links + ' tile link' + (x.links === 1 ? '' : 's') + ' restored');
     if (x.names) parts.push(x.names + ' name' + (x.names === 1 ? '' : 's') + ' restored');
@@ -2355,7 +2445,7 @@ var ATTN_NEW = '<b>!ATTENTION!</b> Creating a folder can take up to 90 seconds d
   'Please do not open any apps or games during the process. ' +
   'There will be tile movement on the home screen until the process is finished. ' +
   'Once the folder is created it will appear in the chosen tab.';
-var ATTN_EDIT = '<b>!ATTENTION!</b> Editing a folder takes about 5 to 10 seconds. ' +
+var ATTN_EDIT = '<b>!ATTENTION!</b> Editing a folder can take up to 90 seconds depending on your firmware. ' +
   'Please do not open any apps or games during this process. ' +
   'Once it has finished you will get a short pop-up message. ' +
   'Deletion of a folder follows the same pattern.';
@@ -2410,6 +2500,7 @@ function renderFm() {
   for (var i = 0; i < tabs.length; i++)
     h += '<button class="chip' + (fm.tab === tabs[i][0] ? ' on' : '') + '" onclick="fm.tab=\'' + tabs[i][0] + '\';renderFm()">' + tabs[i][1] + '</button>';
   document.getElementById('fmTab').innerHTML = h;
+  document.getElementById('fmTabField').style.display = fm.id ? 'none' : ''; /* a folder stays in the tab it was made in */
   h = '';
   for (var c = 0; c < COLORS.length; c++)
     h += '<button class="sw' + (COLORS[c][0] === 'none' ? ' none' : '') + (fm.color === COLORS[c][0] ? ' on' : '') +
@@ -2941,9 +3032,9 @@ function saveFolder(btn) {
       } else if (nothing) {
         notice('info', 'Nothing was changed.');
       } else {
-        if (creating) notice('info', 'Your folder has been successfully created.\nPlease check the PS5 home screen to see the result.' + (j.note ? ' ' + esc(j.note) : ''));
+        if (creating) notice('info', 'Your folder has been successfully created.\nPlease check the PS5 home screen to see the result.' + (j.note ? ' ' + esc(j.note) : ''), null, 10000);
         else if (state && state.settings && state.settings.hold_refresh) notice('info', what + RT(1));
-        else notice('info', 'Your folder has been successfully edited.\nPlease check the PS5 home screen to see the result.');
+        else notice('info', 'Your folder has been successfully edited.\nPlease check the PS5 home screen to see the result.', null, 10000);
       }
     };
     var bgStep = function (extra) {
@@ -3044,6 +3135,7 @@ function renderTeMove() {
     return;
   }
   var on = te._tab === 'games' ? 'On the <b>Games</b> tab.' : te._tab === 'media' ? 'On the <b>Media</b> tab.' : 'Not on a tab yet.';
+  if (/^HHFD/.test(te.id)) { box.innerHTML = '<div class="hint">' + on + '</div>'; return; } /* a folder stays in the tab it was made in */
   var h = '<div class="hint">' + on + ' The change shows after you open and close any game, or restart.</div><div class="inline">';
   if (te._tab === 'games') h += '<button class="ghost" onclick="teMove(\'media\',this)">Move to Media Tab</button>';
   else if (te._tab === 'media') h += '<button class="ghost" onclick="teMove(\'games\',this)">Move to Games Tab</button>';
@@ -3270,6 +3362,7 @@ function rdInstalled() {
   return out;
 }
 function rdAppTile(t) { /* the installed game or app a tile's link opens, or null */
+  if (t.app && t.custom) for (var a = 0; a < tiles.length; a++) if (tiles[a].id === t.app) return tiles[a]; /* an app that only opens a web page */
   var m = /^psgm:play\?id=([A-Za-z0-9_]+)$/.exec(t.url || '');
   if (!m || !t.custom) return null;
   for (var k = 0; k < rdPresets.length; k++) if (rdPresets[k].url === t.url) return null;
@@ -3290,7 +3383,9 @@ function rdDraw() {
       h += '<option value="web"' + (nm === null ? ' selected' : '') + '>Open Website</option></select> ' +
         '<select id="rdApp' + i + '" style="max-width:100%;' + (at ? '' : 'display:none') + '"><option value="">Choose an app or game…</option>' +
         inst.map(function (g) { return '<option value="' + esc(g.id) + '"' + (at && at.id === g.id ? ' selected' : '') + '>' + esc(g.name) + '</option>'; }).join('') + '</select> ' +
+        '<label class="check" id="rdPicL' + i + '" style="display:' + (at ? 'inline-flex' : 'none') + ';margin:0 0 0 6px;vertical-align:middle"><input type="checkbox" id="rdPic' + i + '"' + (!at || t.pic ? ' checked' : '') + '>&nbsp; Also use its picture</label> ' +
         '<input type="text" id="rdUrl' + i + '" placeholder="https://example.com" style="width:100%;max-width:420px;' + (nm === null ? '' : 'display:none') + '" value="' + esc(nm === null ? t.url : '') + '">' +
+        (t.id === 'NPXS40047' ? '<label class="check"><input type="checkbox" id="rdClean"' + (t.clean ? ' checked' : '') + '>&nbsp; Clean up Playstation Store background. This removes the "You\'re not signed in" and the sign in button from the screen.</label>' : '') +
         '<div class="actions"><button onclick="rdSet(' + i + ',this)">Use this link</button>' +
         (t.custom ? '<button class="ghost" onclick="rdUndo(' + i + ',this)">Use the original</button>' : '') + '</div></div></div>';
     }
@@ -3302,6 +3397,7 @@ function rdPick(i) { /* the address box is only there for "Open Website" */
   box.style.display = v === 'web' ? '' : 'none';
   if (v !== 'web') box.value = '';
   el('rdApp' + i).style.display = v === 'app' ? '' : 'none';
+  el('rdPicL' + i).style.display = v === 'app' ? 'inline-flex' : 'none';
 }
 function rdDone(j, ok, btn) {
   if (btn) btn.disabled = false;
@@ -3310,14 +3406,44 @@ function rdDone(j, ok, btn) {
   toast(ok, 5000);
 }
 function rdSet(i, btn) {
-  var v = el('rdSel' + i).value, url = '';
-  if (v === 'web') url = el('rdUrl' + i).value.trim();
-  else if (v === 'app') { var gid = el('rdApp' + i).value; if (gid) url = 'psgm:play?id=' + gid; }
-  else if (v !== '') url = rdPresets[+v].url;
-  if (!url) { toast(v === 'web' ? 'Type the web address first.' : v === 'app' ? 'Choose the app or game first.' : 'Choose a link first.', 4000, 'err'); return; }
+  var v = el('rdSel' + i).value, url = '', name = '';
+  if (v === 'web') { url = el('rdUrl' + i).value.trim(); name = 'Website'; }
+  else if (v === 'app') {
+    var gid = el('rdApp' + i).value;
+    if (gid) { url = 'psgm:play?id=' + gid; var g = rdInstalled().filter(function (x) { return x.id === gid; })[0]; name = g ? g.name : ''; }
+  } else if (v !== '') { url = rdPresets[+v].url; name = rdPresets[+v].tileName || rdPresets[+v].name; }
+  /* the Store tile's clean-up box: applied with this button, with or without a link */
+  var cb = rdTiles[i].id === 'NPXS40047' ? el('rdClean') : null;
+  var cleanChange = cb && cb.checked !== !!rdTiles[i].clean;
+  /* the clean-up takes the tile's own launch away, so it only goes on together with a link
+     (one chosen now, or one the tile already has); turning it off always works */
+  if (!url && cleanChange && cb.checked && !rdTiles[i].custom) {
+    toast('Choose a link first.', 4000, 'err');
+    return;
+  }
+  if (!url && !cleanChange) {
+    if (cb && cb.checked && v === '') { toast('The clean-up is already on.', 4000); return; }
+    toast(v === 'web' ? 'Type the web address first.' : v === 'app' ? 'Choose the app or game first.' : 'Choose a link first.', 4000, 'err');
+    return;
+  }
   btn.disabled = true;
-  req('POST', '/api/redirect/set?id=' + encodeURIComponent(rdTiles[i].id) + '&url=' + encodeURIComponent(url),
-    function (j) { rdDone(j, 'Saved. The home screen refreshes now.', btn); });
+  var clean = function (after) {
+    if (!cleanChange) { after(); return; }
+    req('POST', '/api/redirect/clean?on=' + (cb.checked ? 1 : 0), function (j) {
+      if (!j.ok) { btn.disabled = false; rdDone(j, '', btn); return; }
+      after(j);
+    });
+  };
+  if (!url) {
+    clean(function (j) { rdDone(j, 'Saved. The home screen refreshes now.', btn); });
+    return;
+  }
+  var pic = v === 'app' && el('rdPic' + i).checked ? '&pic=1' : '';
+  req('POST', '/api/redirect/set?id=' + encodeURIComponent(rdTiles[i].id) + '&url=' + encodeURIComponent(url) + '&name=' + encodeURIComponent(name) + pic,
+    function (j) {
+      if (!j.ok) { rdDone(j, '', btn); return; }
+      clean(function (k) { rdDone(k || j, 'Saved. The home screen refreshes now.', btn); });
+    });
 }
 function rdUndo(i, btn) {
   btn.disabled = true;
@@ -3395,12 +3521,17 @@ function AvUI(p, multi) {
     }
     h += '</div>';
     if (cur.pool.length) {
+      if (multi) h += '<div id="avEveryAt"></div>';
       if (cur.auto && cur.pool.length >= 2) h += '<div class="hint"><b>This list is in use.</b> A random picture of it is used when Home Screen Manager starts and when a game starts. The console shows the new one when the home screen comes back (the PlayStation button in the game, or closing it).</div>' +
         '<div class="actions"><button class="ghost" onclick="' + me + '.undo(this)">Stop using this list and use the original picture</button></div>';
       else h += '<div class="actions"><button onclick="' + me + '.setAuto(1,this)"' + (cur.pool.length < 2 ? ' disabled' : '') + '>Use this playlist</button></div>' +
         (cur.pool.length < 2 ? '<div class="hint">Add at least two pictures to use the list.</div>' : '');
     }
+    var avRow = document.getElementById('avEveryRow'), avHold = document.getElementById('avEveryHold');
+    if (avRow && avHold && !avHold.contains(avRow)) avHold.appendChild(avRow); /* the timer row is moved in again below */
     box.innerHTML = h;
+    var avAt = document.getElementById('avEveryAt');
+    if (multi && avAt && avRow) avAt.appendChild(avRow); /* the timer sits right above the "Use this playlist" button */
   };
   function fail(j, btn) {
     if (btn) busy(btn, false);
@@ -3464,7 +3595,7 @@ function AvUI(p, multi) {
 AVI.av = AvUI('av', false);
 AVI.al = AvUI('al', true);
 /* ----- home screen music ----- */
-var muSrc = null, muInfo = null, muT0 = 0, muRunning = false;
+var muSongs = [], muSrc = null, muInfo = null, muT0 = 0, muRunning = false;
 /* ----- the system font ----- */
 var ftInfo = null, ftSel = '', ftFaces = {};
 function ftLoad() {
@@ -3581,10 +3712,11 @@ function ftRemove(name, btn) {
 }
 
 function muLoad() {
-  req('GET', '/api/music', function (j) { if (j.ok) { muInfo = j.music; muDraw(); } });
+  req('GET', '/api/music', function (j) { if (j.ok) { muInfo = j.music; muSongs = j.songs || []; muDraw(); } });
 }
 function muLen(s) { s = Math.round(s); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
 function muDb(x) { return (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x).toFixed(x % 1 ? 1 : 0) + ' dB'; }
+var muSel = '';
 function muDraw() {
   var m = muInfo, h = '';
   if (!m) return;
@@ -3598,7 +3730,51 @@ function muDraw() {
   } else h = 'The console\'s own music is in use.';
   el('muState').innerHTML = h;
   el('muReset').style.display = m.custom ? '' : 'none';
+  var sh = '', ok = false;
+  muSongs.forEach(function (sg) { if (sg.id === muSel) ok = true; });
+  if (!ok) muSel = '';
+  if (muSongs.length) {
+    sh = '<div class="hint" style="margin-top:14px"><b>Your songs</b> (' + muSongs.length + ' of 20)</div><div class="hint">(&times; removes one from the list, it does not change the music on the home screen)</div>';
+    muSongs.forEach(function (sg) {
+      var act = sg.active && m.custom; /* with the original music back, no song is in use */
+      var sel = muSel ? sg.id === muSel : act; /* the song in use is highlighted until another one is picked */
+      var inuse = act ? ' <span class="hint" style="margin-left:10px;font-size:14px;white-space:nowrap"><b>Currently in use</b></span>' : '';
+      sh += '<div class="row" style="align-items:center"><button class="pickc' + (sel ? ' sel' : '') + '" style="flex:1;text-align:left" onclick="muChooseSong(\'' + sg.id + '\')">' +
+        '<span class="chk">&#10003;</span> ' + esc(sg.name) + '<span class="hint" style="margin-left:10px;font-size:14px;white-space:nowrap">' + muLen(sg.seconds) + ' &middot; volume ' + muDb(sg.volume_db) + ' &middot; ' +
+        (sg.upmix ? '5.1 channel surround' : '2 channel stereo') + '</span>' + inuse + '</button>' +
+        '<button class="ghost small" onclick="muRemove(\'' + sg.id + '\',this)">&times;</button></div>';
+    });
+  }
+  el('muSongs').innerHTML = sh;
+  el('muUseBtn').disabled = !muSel || muRunning;
 }
+function muChooseSong(id) { muSel = id; setMsg('muMsg', ''); muDraw(); }
+function muUse(btn) {
+  if (!muSel) return;
+  busy(btn, true);
+  req('POST', '/api/music/use?id=' + encodeURIComponent(muSel), function (j) {
+    busy(btn, false);
+    if (!j.ok) { notice('err', esc(j.error)); return; }
+    muSel = '';
+    muInfo = j.music; muSongs = j.songs || muSongs; muDraw();
+    toast('The song is in place. The home screen refreshes now to start it.', 8000);
+  });
+}
+function muRemove(id, btn) {
+  busy(btn, true);
+  req('POST', '/api/music/remove?id=' + encodeURIComponent(id), function (j) {
+    busy(btn, false);
+    if (!j.ok) { notice('err', esc(j.error)); return; }
+    if (muSel === id) muSel = '';
+    muInfo = j.music; muSongs = j.songs || muSongs; muDraw();
+  });
+}
+function muSpk(which) {
+  var k = el('muKeep'), u = el('muUpmix');
+  if (which === 'keep') u.checked = !k.checked;
+  else k.checked = !u.checked;
+}
+
 function muVolDraw() {
   var v = parseInt(el('muVol').value, 10);
   el('muVolTxt').textContent = (v === 0 ? '0 dB' : muDb(v)) + (v === 0 ? ' (the same loudness as the console\'s music)' : v < 0 ? ' (quieter)' : ' (louder)');
@@ -3607,7 +3783,7 @@ function muChoose(src) {
   muSrc = src;
   var h = '<div class="hint"><b>' + esc(src.name) + '</b>' + (src.size ? ' &middot; ' + mb(src.size) : '') + '</div>';
   var url = src.usb ? '/api/usb_audio?path=' + encodeURIComponent(src.usb) : URL.createObjectURL(src.file);
-  h += '<audio controls preload="none" src="' + url + '" style="width:100%;max-width:420px" onerror="muNoPreview()"></audio><div class="hint" id="muPrevHint">Preview (the converted music sounds a little different, and the volume setting is not applied here).</div>';
+  h += '<div class="hint" id="muPrevHint">Preview (the converted music sounds a little different, and the volume setting is not applied here).</div><audio controls preload="none" src="' + url + '" style="width:100%;max-width:840px;height:64px" onerror="muNoPreview()"></audio>';
   el('muChosen').innerHTML = h;
   el('muGo').disabled = muRunning;
 }
@@ -3626,7 +3802,7 @@ function muUsbLoad(btn) {
     busy(btn, false);
     if (!j.ok) { el('muUsbHint').textContent = ''; toast(j.error, 5000); return; }
     var songs = j.songs, h = '', i;
-    muSongs = songs;
+    muUsb = songs;
     el('muUsbHint').textContent = songs.length ? songs.length + ' song' + (songs.length === 1 ? '' : 's') + ' found. Pick one:'
       : 'No songs found. Copy MP3 or WAV files (up to 100 MB each) to a USB drive (any folder), plug it in and try again.';
     for (i = 0; i < songs.length; i++)
@@ -3635,15 +3811,15 @@ function muUsbLoad(btn) {
     el('muUsbList').innerHTML = h;
   });
 }
-var muSongs = [];
+var muUsb = [];
 function muUsbPick(i) {
-  var s = muSongs[i];
+  var s = muUsb[i];
   setMsg('muMsg', '');
   muChoose({ usb: s.path, name: s.name, size: s.size });
 }
 function muConvert(btn) {
   if (!muSrc || muRunning) return;
-  var v = el('muVol').value, q = '?volume=' + encodeURIComponent(v) + '&name=' + encodeURIComponent(muSrc.name);
+  var v = el('muVol').value, q = '?add=1&volume=' + encodeURIComponent(v) + '&upmix=' + (el('muUpmix').checked ? '1' : '0') + '&name=' + encodeURIComponent(muSrc.name);
   muBusy(true);
   muT0 = Date.now();
   setMsg('muMsg', '<span class="spin"></span>&nbsp; ' + (muSrc.usb ? 'Reading the song…' : 'Sending the song to the console…'), true);
@@ -3658,6 +3834,7 @@ function muBusy(on) {
   el('muGo').disabled = on || !muSrc;
   el('muCancel').style.display = on ? '' : 'none';
   el('muReset').disabled = on;
+  el('muUseBtn').disabled = on || !muSel;
 }
 function muCancelJob() {
   post('/api/music/cancel', null, function () { setMsg('muMsg', '<span class="spin"></span>&nbsp; Cancelling…', true); });
@@ -3676,9 +3853,9 @@ function muPoll(job) {
     muBusy(false);
     var x = r.result;
     if (!x.ok) { setMsg('muMsg', esc(x.error), !!x.cancelled); return; }
-    muInfo = x.music; muDraw();
+    muInfo = x.music; muLoad();
     setMsg('muMsg', '');
-    toast('Your music is in place. ' + RT(), 8000);
+    toast('The song was added to your songs.', 6000);
   });
 }
 function muUndo(btn) {
@@ -3687,7 +3864,7 @@ function muUndo(btn) {
     post('/api/music/reset', null, function (j) {
       busy(btn, false);
       if (!j.ok) { setMsg('muMsg', esc(j.error)); return; }
-      muInfo = j.music; muDraw();
+      muInfo = j.music; muSongs = j.songs || muSongs; muDraw();
       setMsg('muMsg', j.note ? esc(j.note) : '', !j.note);
       toast(j.note ? j.note : 'The original music is back. ' + RT(), 8000);
     });

@@ -9,6 +9,8 @@ typedef struct {
   char query[2048];
   char host[128];    /* Host header, if sent */
   char origin[160];  /* Origin header, if sent */
+  char referer[256]; /* Referer header, if sent */
+  char agent[256];   /* User-Agent header, if sent */
   long content_length;        /* -1 if absent */
   size_t body_have;           /* body bytes already received with headers */
   unsigned char body_start[8192];

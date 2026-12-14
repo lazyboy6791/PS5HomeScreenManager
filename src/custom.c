@@ -33,6 +33,23 @@ static struct {
   char appmeta_dir[256];
 } C = {"/data/homescreenmanager", "/user/appmeta"};
 
+/* Setting or resetting a picture, name or background and the regular check that puts them back wait for each other:
+ * a check that had read the state just before a "Use the original" wrote the custom picture back (seen 13 Dec 2026). */
+static pthread_mutex_t g_cmx;
+static pthread_once_t g_cmx_once = PTHREAD_ONCE_INIT;
+static void cmx_init(void) {
+  pthread_mutexattr_t a;
+  pthread_mutexattr_init(&a);
+  pthread_mutexattr_settype(&a, PTHREAD_MUTEX_RECURSIVE);
+  pthread_mutex_init(&g_cmx, &a);
+  pthread_mutexattr_destroy(&a);
+}
+static void cmx_lock(void) {
+  pthread_once(&g_cmx_once, cmx_init);
+  pthread_mutex_lock(&g_cmx);
+}
+static void cmx_unlock(void) { pthread_mutex_unlock(&g_cmx); }
+
 void custom_init(const custom_cfg_t *cfg) {
   snprintf(C.data_dir, sizeof(C.data_dir), "%s", cfg->data_dir);
   snprintf(C.appmeta_dir, sizeof(C.appmeta_dir), "%s", cfg->appmeta_dir);
@@ -354,6 +371,7 @@ static int find_cells(hh_t *h, const char *tid, int kind, cell_t *out, int max) 
         snprintf(ce->keyval, sizeof(ce->keyval), "%s", keys[k]);
         snprintf(ce->value, sizeof(ce->value), "%s", v);
         char *q = strstr(ce->value, "?elf="); /* see set_cell */
+        if (!q && (strstr(ce->value, "/hh_icon0_") || strstr(ce->value, "/hh_bg_"))) q = strstr(ce->value, "?ts="); /* our own files only */
         if (q) *q = '\0';
       }
       sqlite3_finalize(st);
@@ -373,13 +391,15 @@ static void elf_path(const char *path, char *out, size_t n) {
     return;
   }
   static long seq = 0;
+  /* "?ts=" was tried instead (13 Dec 2026) and didn't help; a path written then is still recognised (find_cells, set_cell) */
   snprintf(out, n, "%s?elf=%ld", path, (long)time(NULL) * 10 + (seq++ % 10));
 }
 
 static int set_cell(hh_t *h, const cell_t *c, const char *from, const char *to) {
-  char sql[500];
-  snprintf(sql, sizeof(sql), "UPDATE main.\"%s\" SET \"%s\"=?1 WHERE \"%s\"=?2 AND (\"%s\"=?3 OR (?3 IS NOT NULL AND substr(\"%s\",1,length(?3)+5)=?3||'?elf='))",
-           c->tbl, c->col, c->keycol, c->col, c->col);
+  char sql[900];
+  snprintf(sql, sizeof(sql), "UPDATE main.\"%s\" SET \"%s\"=?1 WHERE \"%s\"=?2 AND (\"%s\"=?3 OR (?3 IS NOT NULL AND (substr(\"%s\",1,length(?3)+5)=?3||'?elf=' "
+           "OR ((?3 LIKE '%%/hh_icon0_%%' OR ?3 LIKE '%%/hh_bg_%%') AND substr(\"%s\",1,length(?3)+4)=?3||'?ts='))))",
+           c->tbl, c->col, c->keycol, c->col, c->col, c->col);
   return run(h, sql, to, c->keyval, from, NULL);
 }
 
@@ -525,7 +545,14 @@ static int reset_name(hh_t *h, const char *tid) {
 }
 
 /* tool = the name comes from Clean Up Game Names (and not from the tile editor, by hand) */
+static int set_name_impl_unlocked(hh_t *h, const char *tid, const char *name_in, int tool);
 static int set_name_impl(hh_t *h, const char *tid, const char *name_in, int tool) {
+  cmx_lock();
+  int rc = set_name_impl_unlocked(h, tid, name_in, tool);
+  cmx_unlock();
+  return rc;
+}
+static int set_name_impl_unlocked(hh_t *h, const char *tid, const char *name_in, int tool) {
   if (!can_customize(h, tid)) return -1;
   char name[CUSTOM_NAME_MAX * 4 + 8] = "";
   if (name_in && clean_name(name_in, name, sizeof(name))) {
@@ -643,24 +670,8 @@ static int reset_icon(hh_t *h, const char *tid) {
   return 0;
 }
 
-int custom_set_icon(hh_t *h, const char *tid, const unsigned char *img, size_t len, int clear) {
-  if (!can_customize(h, tid)) return -1;
-  if (!img) {
-    if (begin_tx(h) < 0) return -1;
-    if (reset_icon(h, tid) || run(h, "COMMIT", NULL, NULL, NULL, NULL) < 0) {
-      sqlite3_exec(h->db, "ROLLBACK", NULL, NULL, NULL);
-      return -1;
-    }
-    hh_log("picture %s: original picture", tid);
-    return 0;
-  }
-
-  unsigned char *png;
-  size_t pl;
-  if (icon_from_image(img, len, clear ? "none" : "dark", &png, &pl)) {
-    cerr(h, "That picture couldn't be read. Use a PNG, JPG, BMP, GIF or TGA picture (HEIC and WebP aren't supported).");
-    return -1;
-  }
+/* points the tile at a ready PNG (written next to the app, a copy kept in the data folder) */
+static int set_icon_png(hh_t *h, const char *tid, const unsigned char *png, size_t pl) {
   char prev[512] = "", meta[600], dir[400], copy[400];
   text1(h, "SELECT icon_meta FROM hh.custom WHERE title_id=?1", tid, prev, sizeof(prev));
   snprintf(dir, sizeof(dir), "%s/%s", C.appmeta_dir, tid);
@@ -674,9 +685,7 @@ int custom_set_icon(hh_t *h, const char *tid, const unsigned char *img, size_t l
   snprintf(cdir, sizeof(cdir), "%s/icons", C.data_dir);
   mkdirs(cdir);
   copy_path(tid, copy, sizeof(copy));
-  int wrc = write_file(meta, png, pl) || write_file(copy, png, pl);
-  free(png);
-  if (wrc) {
+  if (write_file(meta, png, pl) || write_file(copy, png, pl)) {
     unlink(meta);
     cerr(h, "Couldn't save the picture on the console.");
     return -1;
@@ -710,6 +719,34 @@ int custom_set_icon(hh_t *h, const char *tid, const unsigned char *img, size_t l
   if (prev[0]) unlink(prev);
   hh_log("picture %s: %s (%d value(s) changed)", tid, meta, changed);
   return 0;
+}
+
+static int reset_icon_tx(hh_t *h, const char *tid) {
+  if (begin_tx(h) < 0) return -1;
+  if (reset_icon(h, tid) || run(h, "COMMIT", NULL, NULL, NULL, NULL) < 0) {
+    sqlite3_exec(h->db, "ROLLBACK", NULL, NULL, NULL);
+    return -1;
+  }
+  return 0;
+}
+
+static int custom_set_icon_unlocked(hh_t *h, const char *tid, const unsigned char *img, size_t len, int clear) {
+  if (!can_customize(h, tid)) return -1;
+  if (!img) {
+    if (reset_icon_tx(h, tid)) return -1;
+    hh_log("picture %s: original picture", tid);
+    return 0;
+  }
+
+  unsigned char *png;
+  size_t pl;
+  if (icon_from_image(img, len, clear ? "none" : "dark", &png, &pl)) {
+    cerr(h, "That picture couldn't be read. Use a PNG, JPG, BMP, GIF or TGA picture (HEIC and WebP aren't supported).");
+    return -1;
+  }
+  int rc = set_icon_png(h, tid, png, pl);
+  free(png);
+  return rc;
 }
 
 /* ------------------------------------------------------------------------- */
@@ -1384,7 +1421,7 @@ int custom_fix_folder_name(hh_t *h, const char *tid, const char *name) {
   return rc ? -1 : changed;
 }
 
-int custom_set_bg(hh_t *h, const char *tid, const unsigned char *img, size_t len) {
+static int custom_set_bg_unlocked(hh_t *h, const char *tid, const unsigned char *img, size_t len) {
   long t_chk = cb_now_ms();
   int can = can_customize(h, tid);
   t_chk = cb_now_ms() - t_chk;
@@ -1559,7 +1596,12 @@ int custom_get_json(hh_t *h, const char *tid, strbuf_t *sb) {
   return sb->oom ? -1 : 0;
 }
 
-int custom_reapply(hh_t *h, int *fixed) {
+static int bg_gaps(hh_t *h, const char *tid, int *dead);
+static int bg_fill_gaps(hh_t *h, const char *tid, const unsigned char *img, size_t len);
+static void bg_diag(hh_t *h, const char *tid);
+static unsigned char *slurp_small(const char *path, long *size);
+
+static int custom_reapply_unlocked(hh_t *h, int *fixed) {
   *fixed = 0;
   if (h->nusers == 0) return 0;
   typedef struct {
@@ -1586,28 +1628,29 @@ int custom_reapply(hh_t *h, int *fixed) {
   }
   for (int i = 0; i < n; i++) {
     char bgf[400];
-    if (text1(h, "SELECT bg_file FROM hh.custom WHERE title_id=?1", rows[i].tid, bgf, sizeof(bgf)) == 0 &&
-        bg_needs_fix(h, rows[i].tid)) {
-      FILE *f = fopen(bgf, "rb");
-      unsigned char *b = NULL;
-      long sz = 0;
-      if (f) {
-        fseek(f, 0, SEEK_END);
-        sz = ftell(f);
-        fseek(f, 0, SEEK_SET);
-        if (sz > 0 && sz < 32L * 1024 * 1024 && (b = malloc((size_t)sz)) &&
-            fread(b, 1, (size_t)sz, f) != (size_t)sz) {
-          free(b);
-          b = NULL;
+    if (text1(h, "SELECT bg_file FROM hh.custom WHERE title_id=?1", rows[i].tid, bgf, sizeof(bgf)) == 0 && bgf[0]) {
+      /* needs: a cell holds the console's picture again, or our file is gone. gaps: a cell Home Screen Manager
+       * wrote is empty now, or points at a picture file that is gone (an app update or reinstall can leave it
+       * like that; the cells found above are only those with a value) */
+      int dead = 0, needs = bg_needs_fix(h, rows[i].tid), gaps = bg_gaps(h, rows[i].tid, &dead);
+      if (needs || gaps) {
+        bg_diag(h, rows[i].tid);
+        long sz = 0;
+        unsigned char *b = slurp_small(bgf, &sz);
+        int c4 = 0;
+        if (b) {
+          if (needs && apply_bg(h, rows[i].tid, b, (size_t)sz, &c4) != 0) c4 = 0;
+          if (gaps) {
+            int filled = bg_fill_gaps(h, rows[i].tid, b, (size_t)sz);
+            if (filled > 0) c4 += filled;
+          }
         }
-        fclose(f);
+        if (c4) {
+          hh_log("custom %s: put the background back (%d value(s))", rows[i].tid, c4);
+          *fixed += c4;
+        }
+        free(b);
       }
-      int c4 = 0;
-      if (b && apply_bg(h, rows[i].tid, b, (size_t)sz, &c4) == 0 && c4) {
-        hh_log("custom %s: put the background back (%d value(s))", rows[i].tid, c4);
-        *fixed += c4;
-      }
-      free(b);
     }
     if (run(h, "BEGIN", NULL, NULL, NULL, NULL) < 0) break; /* no lock unless something is written */
     int ch = 0, found = 0, rc = 0;
@@ -1640,7 +1683,7 @@ int custom_reapply(hh_t *h, int *fixed) {
   return 0;
 }
 
-void custom_forget_all(hh_t *h) {
+static void custom_forget_all_unlocked(hh_t *h) {
   sqlite3_stmt *st = prep(h, "SELECT icon_file, icon_meta, bg_file, title_id FROM hh.custom");
   if (!st) return;
   while (sqlite3_step(st) == SQLITE_ROW) {
@@ -1668,7 +1711,7 @@ void custom_forget_all(hh_t *h) {
 
 /* A tile's background from the picture already prepared for a bulk run (a 4K JPEG at
  * prepared_path). The converted files are shared between tiles, see custom_bulk_begin. */
-int custom_set_bg_prepared(hh_t *h, const char *tid, const unsigned char *jpg, size_t len, const char *prepared_path) {
+static int custom_set_bg_prepared_unlocked(hh_t *h, const char *tid, const unsigned char *jpg, size_t len, const char *prepared_path) {
   if (!can_customize(h, tid)) return -1;
   int changed = 0;
   if (apply_bg(h, tid, jpg, len, &changed)) return -1;
@@ -1763,7 +1806,7 @@ int custom_bg_ids(hh_t *h, char (*ids)[16], int max) {
 /* Puts a name back after a cleanup. A name the tool changed goes back to what was there before the tool
  * (a name you gave by hand, or the original). A name you gave by hand is only touched when hand_too.
  * Returns 1 if the name was changed, 0 if not, -1 on an error. */
-int custom_undo_names(hh_t *h, const char *tid, int hand_too) {
+static int custom_undo_names_unlocked(hh_t *h, const char *tid, int hand_too) {
   char name[256] = "", src[16] = "", before[256] = "";
   if (text1(h, "SELECT name FROM hh.custom WHERE title_id=?1", tid, name, sizeof(name))) return 0;
   text1(h, "SELECT name_src FROM hh.custom WHERE title_id=?1", tid, src, sizeof(src));
@@ -1782,6 +1825,10 @@ typedef struct {
   char tbl[96], col[64], keycol[32], keyval[96];
   int rows, empty;
 } slot_t;
+
+/* set while custom_try_bg fills again the cells Home Screen Manager wrote before and an app update emptied
+ * (bg_fill_gaps): only those cells, their saved original kept, the saved wallpaper file left as it is */
+static __thread int g_refill;
 
 /* every row, in every table with a background column, that belongs to the tile, empty or not */
 static int find_slots(hh_t *h, const char *tid, slot_t *out, int max) {
@@ -1871,11 +1918,11 @@ static void guess_bg_format(hh_t *h, const slot_t *s, const char *tid, tex_fmt_t
   snprintf(how, hn, "no other tile has a value there, so the default for this kind of title");
 }
 
-/* Fills the empty background slots of a tile with a picture of ours. write = 0 only reports (system tiles).
- * Returns 0 when done, 1 when only a report was made, -1 on an error (the text is in h->err). */
+/* Fills the empty background slots of a tile with a picture of ours.
+ * Returns 0 when done, -2 when there is nothing to fill in, -1 on an error (the text is in h->err). */
 /* A background from a backup: a tile that has a background entry takes it the normal way; a tile that has
  * none (a game without art of its own) gets its empty background cells filled, like the bulk job does. */
-int custom_set_bg_fill(hh_t *h, const char *tid, const unsigned char *img, size_t len) {
+static int custom_set_bg_fill_unlocked(hh_t *h, const char *tid, const unsigned char *img, size_t len) {
   cell_t one;
   if (find_cells(h, tid, K_BG, &one, 1) > 0) return custom_set_bg(h, tid, img, len);
   char tmp[420], dir[400];
@@ -1886,22 +1933,34 @@ int custom_set_bg_fill(hh_t *h, const char *tid, const unsigned char *img, size_
     cerr(h, "Couldn't save the background.");
     return -1;
   }
-  int rc = custom_try_bg(h, tid, img, len, tmp, 1);
+  int rc = custom_try_bg(h, tid, img, len, tmp);
   unlink(tmp);
   if (rc == -2) cerr(h, "This tile has no background in the home screen database, so Home Screen Manager can't change it.");
   return rc == 0 ? 0 : -1;
 }
 
-int custom_try_bg(hh_t *h, const char *tid, const unsigned char *jpg, size_t len, const char *prepared_path, int write) {
+/* a slot whose cells Home Screen Manager wrote before (hh.custom_cells) */
+static int slot_recorded(hh_t *h, const char *tid, const slot_t *s) {
+  sqlite3_stmt *st = prep(h, "SELECT 1 FROM hh.custom_cells WHERE title_id=?1 AND kind='bg' AND tbl=?2 AND col=?3 AND keycol=?4 AND keyval=?5");
+  if (!st) return 0;
+  const char *v[5] = {tid, s->tbl, s->col, s->keycol, s->keyval};
+  for (int i = 0; i < 5; i++) sqlite3_bind_text(st, i + 1, v[i], -1, SQLITE_TRANSIENT);
+  int r = sqlite3_step(st) == SQLITE_ROW;
+  sqlite3_finalize(st);
+  return r;
+}
+
+static int custom_try_bg_unlocked(hh_t *h, const char *tid, const unsigned char *jpg, size_t len, const char *prepared_path) {
   if (!can_customize(h, tid)) return -1;
   cell_t one;
-  if (find_cells(h, tid, K_BG, &one, 1) > 0) {
+  if (!g_refill && find_cells(h, tid, K_BG, &one, 1) > 0) {
     cerr(h, "This tile already has a background entry, so it is in the normal list.");
     return -1;
   }
   slot_t slots[24];
   int ns = find_slots(h, tid, slots, 24), filled_slots = 0;
   for (int i = 0; i < ns; i++) {
+    if (g_refill && slots[i].empty > 0 && !slot_recorded(h, tid, &slots[i])) slots[i].empty = 0; /* empty from the start: left alone */
     hh_log("experiment %s: %s.%s (%s=%s): %d row(s), %d empty", tid, slots[i].tbl, slots[i].col, slots[i].keycol, slots[i].keyval, slots[i].rows,
            slots[i].empty);
     if (slots[i].empty > 0) filled_slots++;
@@ -1910,11 +1969,6 @@ int custom_try_bg(hh_t *h, const char *tid, const unsigned char *jpg, size_t len
     hh_log("experiment %s: %s", tid, ns ? "every slot has a value that isn't text" : "no table with a background column has a row for this tile");
     cerr(h, "The home screen database has no background slot at all for this tile, so there is nothing to fill in. The log has the details.");
     return -2; /* nothing to fill in (the bulk run counts these as having no entry) */
-  }
-  if (!write) {
-    hh_log("experiment %s: report only (%d slot(s) found)", tid, filled_slots);
-    snprintf(h->err, sizeof(h->err), "%d empty background slot(s) found for this tile. Nothing was written, this was a check only. The log has the details.", filled_slots);
-    return 1;
   }
   tex_fmt_t fmts[BG_FILES];
   char files[BG_FILES][600], pre[400];
@@ -2003,7 +2057,8 @@ int custom_try_bg(hh_t *h, const char *tid, const unsigned char *jpg, size_t len
       snprintf(c.keycol, sizeof(c.keycol), "%.31s", slots[i].keycol);
       snprintf(c.keyval, sizeof(c.keyval), "%.95s", slots[i].keyval);
       c.value[0] = '\0';
-      if (save_orig(h, tid, "bg", &c, NULL, 1)) rc = -1; /* the original was empty: NULL */
+      /* the original was empty: NULL. Filled again after an app update: the original saved back then stays */
+      if (save_orig(h, tid, "bg", &c, NULL, g_refill ? 0 : 1)) rc = -1;
       cells_set += ch;
     }
   }
@@ -2015,6 +2070,10 @@ int custom_try_bg(hh_t *h, const char *tid, const unsigned char *jpg, size_t len
     snprintf(h->err, sizeof(h->err), "%s", keep);
     for (int k = 0; k < nf; k++) unlink(files[k]);
     return -1;
+  }
+  if (g_refill) { /* the saved wallpaper is the one used here: nothing more to keep */
+    hh_log("experiment %s: filled %d cell(s) again with %d file(s)", tid, cells_set, nf);
+    return 0;
   }
   char src[400], sdir[400], orig[256] = "";
   snprintf(sdir, sizeof(sdir), "%s/backgrounds", C.data_dir);
@@ -2030,4 +2089,238 @@ int custom_try_bg(hh_t *h, const char *tid, const unsigned char *jpg, size_t len
       tid, src, orig, NULL);
   hh_log("experiment %s: filled %d cell(s) with %d file(s)", tid, cells_set, nf);
   return 0;
+}
+
+/* ------------------------------------------------------------------------- */
+/* background cells an app update left empty or pointing at a missing file   */
+/* ------------------------------------------------------------------------- */
+/* Found by a user on 13.20 (WebKit, Payload Manager): after an app update or reinstall the console can leave some
+ * of a tile's background cells empty while others still hold our picture, or point a cell at a picture file the
+ * app no longer has. Only the cells Home Screen Manager wrote itself (hh.custom_cells) are looked at and filled:
+ * cells that were empty before a wallpaper was ever set stay empty. */
+
+static unsigned char *slurp_small(const char *path, long *size) {
+  FILE *f = fopen(path, "rb");
+  unsigned char *b = NULL;
+  long sz = 0;
+  if (!f) return NULL;
+  fseek(f, 0, SEEK_END);
+  sz = ftell(f);
+  fseek(f, 0, SEEK_SET);
+  if (sz > 0 && sz < 32L * 1024 * 1024 && (b = malloc((size_t)sz)) && fread(b, 1, (size_t)sz, f) != (size_t)sz) {
+    free(b);
+    b = NULL;
+  }
+  fclose(f);
+  if (b) *size = sz;
+  return b;
+}
+
+/* not ours, a plain file path, and the file isn't there */
+static int bg_value_dead(const char *v, const char *pre) {
+  if (!v || v[0] != '/' || bg_is_ours(v, pre)) return 0;
+  char p[600];
+  snprintf(p, sizeof(p), "%.*s", (int)strcspn(v, "?"), v);
+  return !file_exists(p);
+}
+
+/* calls fn for every row of every cell Home Screen Manager wrote for this tile's background */
+typedef int (*gap_fn)(hh_t *h, const char *tid, const char *tbl, const char *col, const char *keycol, const char *keyval, const char *v,
+                      const char *pre, void *ctx);
+static int bg_each_written(hh_t *h, const char *tid, gap_fn fn, void *ctx) {
+  char pre[400];
+  bg_prefix(tid, pre, sizeof(pre));
+  sqlite3_stmt *st = prep(h, "SELECT tbl, col, keycol, keyval FROM hh.custom_cells WHERE title_id=?1 AND kind='bg'");
+  if (!st) return 0;
+  sqlite3_bind_text(st, 1, tid, -1, SQLITE_TRANSIENT);
+  typedef struct {
+    char tbl[96], col[64], keycol[32], keyval[96];
+  } wc_t;
+  wc_t *w = calloc(MAX_CELLS, sizeof(wc_t)); /* off the stack: this runs in the background thread */
+  if (!w) {
+    sqlite3_finalize(st);
+    return 0;
+  }
+  int nw = 0, total = 0;
+  while (nw < MAX_CELLS && sqlite3_step(st) == SQLITE_ROW) {
+    const char *v[4];
+    for (int k = 0; k < 4; k++) v[k] = (const char *)sqlite3_column_text(st, k);
+    if (!v[0] || !v[1] || !v[2] || !v[3]) continue;
+    snprintf(w[nw].tbl, sizeof(w[nw].tbl), "%s", v[0]);
+    snprintf(w[nw].col, sizeof(w[nw].col), "%s", v[1]);
+    snprintf(w[nw].keycol, sizeof(w[nw].keycol), "%s", v[2]);
+    snprintf(w[nw].keyval, sizeof(w[nw].keyval), "%s", v[3]);
+    nw++;
+  }
+  sqlite3_finalize(st);
+  for (int i = 0; i < nw; i++) {
+    char sql[400];
+    snprintf(sql, sizeof(sql), "SELECT coalesce(\"%s\", '') FROM main.\"%s\" WHERE \"%s\"=?1", w[i].col, w[i].tbl, w[i].keycol);
+    sqlite3_stmt *q = prep(h, sql);
+    if (!q) continue; /* a table or column this firmware doesn't have any more */
+    sqlite3_bind_text(q, 1, w[i].keyval, -1, SQLITE_TRANSIENT);
+    char vals[4][600];
+    int nv = 0;
+    while (nv < 4 && sqlite3_step(q) == SQLITE_ROW)
+      snprintf(vals[nv++], sizeof(vals[0]), "%s", sqlite3_column_text(q, 0) ? (const char *)sqlite3_column_text(q, 0) : "");
+    sqlite3_finalize(q);
+    for (int k = 0; k < nv; k++) total += fn(h, tid, w[i].tbl, w[i].col, w[i].keycol, w[i].keyval, vals[k], pre, ctx);
+  }
+  free(w);
+  return total;
+}
+
+static int gap_count(hh_t *h, const char *tid, const char *tbl, const char *col, const char *keycol, const char *keyval, const char *v,
+                     const char *pre, void *ctx) {
+  (void)h, (void)tid, (void)tbl, (void)col, (void)keycol, (void)keyval;
+  if (!v[0]) return 1;
+  if (bg_value_dead(v, pre)) {
+    (*(int *)ctx)++;
+    return 1;
+  }
+  return 0;
+}
+
+/* how many cells Home Screen Manager wrote are empty now or point at a missing file (*dead: the second kind) */
+static int bg_gaps(hh_t *h, const char *tid, int *dead) {
+  *dead = 0;
+  if (sysbg_available(tid)) return 0; /* system tiles keep their own background files */
+  return bg_each_written(h, tid, gap_count, dead);
+}
+
+static int gap_blank(hh_t *h, const char *tid, const char *tbl, const char *col, const char *keycol, const char *keyval, const char *v,
+                     const char *pre, void *ctx) {
+  (void)ctx;
+  if (!bg_value_dead(v, pre)) return 0;
+  hh_log("custom %s: background cell %s.%s (%s=%s) points at a missing file (%s); emptying it so it can be filled", tid, tbl, col, keycol,
+         keyval, v);
+  char sql[400];
+  snprintf(sql, sizeof(sql), "UPDATE main.\"%s\" SET \"%s\"='' WHERE \"%s\"=?1 AND \"%s\"=?2", tbl, col, keycol, col);
+  return run(h, sql, keyval, v, NULL, NULL) > 0;
+}
+
+/* empties the dead cells, then fills every empty cell Home Screen Manager wrote; returns how many cells were
+ * filled, -1 on an error */
+static int bg_fill_gaps(hh_t *h, const char *tid, const unsigned char *img, size_t len) {
+  int dead = 0, before = bg_gaps(h, tid, &dead);
+  if (dead) {
+    if (run(h, "BEGIN", NULL, NULL, NULL, NULL) < 0) return -1;
+    bg_each_written(h, tid, gap_blank, NULL);
+    if (run(h, "COMMIT", NULL, NULL, NULL, NULL) < 0) {
+      sqlite3_exec(h->db, "ROLLBACK", NULL, NULL, NULL);
+      return -1;
+    }
+  }
+  g_refill = 1;
+  int rc = custom_try_bg(h, tid, img, len, NULL);
+  g_refill = 0;
+  if (rc != 0) {
+    hh_log("custom %s: the empty background cells couldn't be filled again: %s", tid, h->err);
+    return -1;
+  }
+  int after = bg_gaps(h, tid, &dead);
+  return before - after;
+}
+
+/* One log line with every background cell of the tile, written only when the check above found something
+ * to fix, and once per change: what to read when a wallpaper is gone. */
+static void bg_diag(hh_t *h, const char *tid) {
+  static struct {
+    char tid[16];
+    unsigned long hash;
+  } seen[64];
+  cell_t *cells = calloc(MAX_CELLS, sizeof(cell_t));
+  if (!cells) return;
+  int n = find_cells(h, tid, K_BG, cells, MAX_CELLS);
+  char pre[400], line[900];
+  size_t o = 0;
+  bg_prefix(tid, pre, sizeof(pre));
+  line[0] = '\0';
+  for (int i = 0; i < n && o < sizeof(line) - 160; i++) {
+    int ours = bg_is_ours(cells[i].value, pre), ex = file_exists(cells[i].value);
+    const char *v = cells[i].value;
+    size_t vl = strlen(v);
+    if (vl > 70) v += vl - 70;
+    o += (size_t)snprintf(line + o, sizeof(line) - o, " [%s.%s %s%s %s]", cells[i].tbl, cells[i].col, ours ? "ours" : "other",
+                          ex ? "" : ",missing", v);
+  }
+  free(cells);
+  slot_t slots[24];
+  int ns = sysbg_available(tid) ? 0 : find_slots(h, tid, slots, 24);
+  for (int i = 0; i < ns && o < sizeof(line) - 120; i++)
+    o += (size_t)snprintf(line + o, sizeof(line) - o, " {%s.%s rows=%d empty=%d%s}", slots[i].tbl, slots[i].col, slots[i].rows,
+                          slots[i].empty, slots[i].empty && slot_recorded(h, tid, &slots[i]) ? ",ours before" : "");
+  unsigned long hv = 5381;
+  for (const char *c = line; *c; c++) hv = hv * 33 + (unsigned char)*c;
+  int k, free_i = -1;
+  for (k = 0; k < 64; k++) {
+    if (!seen[k].tid[0]) {
+      if (free_i < 0) free_i = k;
+      continue;
+    }
+    if (!strcmp(seen[k].tid, tid)) break;
+  }
+  if (k < 64) {
+    if (seen[k].hash == hv) return;
+    seen[k].hash = hv;
+  } else if (free_i >= 0) {
+    snprintf(seen[free_i].tid, sizeof(seen[free_i].tid), "%s", tid);
+    seen[free_i].hash = hv;
+  }
+  hh_log("custom %s: background cells:%s", tid, line);
+}
+
+int custom_set_icon(hh_t *h, const char *tid, const unsigned char *img, size_t len, int clear) {
+  cmx_lock();
+  int rc = custom_set_icon_unlocked(h, tid, img, len, clear);
+  cmx_unlock();
+  return rc;
+}
+
+int custom_set_bg(hh_t *h, const char *tid, const unsigned char *img, size_t len) {
+  cmx_lock();
+  int rc = custom_set_bg_unlocked(h, tid, img, len);
+  cmx_unlock();
+  return rc;
+}
+
+int custom_set_bg_prepared(hh_t *h, const char *tid, const unsigned char *jpg, size_t len, const char *prepared_path) {
+  cmx_lock();
+  int rc = custom_set_bg_prepared_unlocked(h, tid, jpg, len, prepared_path);
+  cmx_unlock();
+  return rc;
+}
+
+int custom_set_bg_fill(hh_t *h, const char *tid, const unsigned char *img, size_t len) {
+  cmx_lock();
+  int rc = custom_set_bg_fill_unlocked(h, tid, img, len);
+  cmx_unlock();
+  return rc;
+}
+
+int custom_try_bg(hh_t *h, const char *tid, const unsigned char *jpg, size_t len, const char *prepared_path) {
+  cmx_lock();
+  int rc = custom_try_bg_unlocked(h, tid, jpg, len, prepared_path);
+  cmx_unlock();
+  return rc;
+}
+
+int custom_reapply(hh_t *h, int *fixed) {
+  cmx_lock();
+  int rc = custom_reapply_unlocked(h, fixed);
+  cmx_unlock();
+  return rc;
+}
+
+int custom_undo_names(hh_t *h, const char *tid, int hand_too) {
+  cmx_lock();
+  int rc = custom_undo_names_unlocked(h, tid, hand_too);
+  cmx_unlock();
+  return rc;
+}
+
+void custom_forget_all(hh_t *h) {
+  cmx_lock();
+  custom_forget_all_unlocked(h);
+  cmx_unlock();
 }

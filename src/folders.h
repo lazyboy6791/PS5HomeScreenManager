@@ -26,6 +26,7 @@ typedef struct {
 } folders_cfg_t;
 
 void folders_init(const folders_cfg_t *cfg);
+void folders_log_leftovers(hh_t *h, const char *label); /* read-only: app folders that have no tile */
 int  folders_is_folder(const char *tid);
 /* The directory the folder tiles' files live in (/user/app on the console). */
 const char *folders_app_dir(void);
@@ -37,7 +38,11 @@ int  folders_has_tile(hh_t *h, const char *tid);
 int  folders_soft_install(hh_t *h, const char *tid);
 /* The home screen database, watched for other tools' activity before an install. */
 void folders_set_db_path(const char *path);
-void folders_set_tile_mode(int mode); /* test: extra fields in a new folder tile's param.json (0 to 4) */
+/* called right after a tile install: hides the folder games the console showed again; returns how many */
+void folders_set_rehide(int (*cb)(hh_t *h));
+/* a watcher that runs while a tile is being installed (looks only, writes nothing): it logs when the console shows hidden tiles again */
+void folders_set_install_watch(void (*run)(volatile int *stop, const char *tid));
+void folders_set_install_tiles(void (*cb)(const char *tid, int after));
 
 /* JSON array of folders with their items. */
 int  folders_list_json(hh_t *h, strbuf_t *sb);

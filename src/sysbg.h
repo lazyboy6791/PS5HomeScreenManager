@@ -19,7 +19,6 @@ int  sysbg_is(const char *tid);                 /* 1 for the thirteen tiles that
 const char *sysbg_name(const char *tid);        /* the tile's real name, or NULL */
 int  sysbg_available(const char *tid);          /* 1 if the console has the tile's background file (and it is one of the thirteen) */
 int  sysbg_custom(const char *tid);             /* 1 if it carries a background of ours (its original is saved) */
-int  sysbg_ids(char (*ids)[16], int max);       /* the thirteen ids */
 int  sysbg_custom_ids(char (*ids)[16], int max);/* the ones that carry a background of ours */
 
 /* A picture made ready for writing: the zstd file and a 4K JPEG copy for previews. */

@@ -491,6 +491,8 @@ static int fs_set(hh_t *h, const char *key, long long v) {
   return rc == SQLITE_DONE ? 0 : -1;
 }
 
+static char g_front_told[16]; /* for the log only: the running game last put back in front of the folders */
+
 /* One user's folders. dry=1 only counts what would have to change.
  * *top is raised to the highest number the folders get. */
 static int front_user(hh_t *h, int ui, int dry, long long *top, const char *running) {
@@ -559,11 +561,23 @@ static int front_user(hh_t *h, int ui, int dry, long long *top, const char *runn
   long long ver = scalar1(h, "SELECT status FROM main.tbl_version WHERE category='access_index'",
                           NULL, 0);
   long long set_ver = fs_get(h, "counter", -1);
+  /* the console's counter far below what was set here: its database was rebuilt (seen: 165378 down to 343). The saved
+   * numbers are forgotten and the folders start just above the console's own, instead of raising the fresh counter. */
+  int rebuilt = set_ver >= 0 && ver >= 0 && ver + 10000 < set_ver;
+  if (rebuilt) {
+    static long long told;
+    if (told != set_ver) {
+      hh_log("folders first: the console's order counter went back from %lld to %lld (its database was rebuilt): the folders start "
+             "from the console's numbers", set_ver, ver);
+      told = set_ver;
+    }
+    set_ver = -1;
+  }
   long long floor_ = m > arr ? m : arr;
   if (!holding && (set_ver < 0 || ver > set_ver)) floor_ = ver > floor_ ? ver : floor_;
   char key[40];
   snprintf(key, sizeof(key), "base:%s", u);
-  long long prev = fs_get(h, key, -1);
+  long long prev = rebuilt ? -1 : fs_get(h, key, -1);
   long long base = (prev >= 0 && prev >= floor_ + FRONT_MARGIN / 2) ? prev : floor_ + FRONT_MARGIN;
   if (base + n > *top) *top = base + n;
 
@@ -593,6 +607,27 @@ static int front_user(hh_t *h, int ui, int dry, long long *top, const char *runn
     sqlite3_finalize(up);
     if (rc != SQLITE_DONE) return -1;
   }
+  /* The running game itself goes just in front of the folders. Opening another tile (a folder, the settings) gives
+   * that tile the console's next number, the folders follow it up, and the game would be left behind them until it
+   * is started again. Only raised, never lowered: a game the PS5 has just put higher stays where it is. */
+  if (holding) {
+    long long gwant = base + n + 1;
+    snprintf(sql, sizeof(sql), "SELECT lastAccessIndex FROM main.\"%s\" WHERE titleId=?1", icon_t);
+    long long gcur = scalar1(h, sql, running, -1);
+    if (gcur >= 0 && gcur < gwant) {
+      need++;
+      if (!dry) {
+        snprintf(sql, sizeof(sql), "UPDATE main.\"%s\" SET lastAccessIndex=%lld WHERE titleId=?1", icon_t, gwant);
+        if (run(h, sql, running, NULL, NULL)) return -1;
+        if (strcmp(g_front_told, running)) {
+          hh_log("folders first: %s is running and had fallen behind the folders (%lld), put back in front of them (%lld)",
+                 running, gcur, gwant);
+          snprintf(g_front_told, sizeof(g_front_told), "%s", running);
+        }
+      }
+    }
+    if (gwant > *top) *top = gwant;
+  }
   if (!dry && fs_set(h, key, base)) return -1;
   return need;
 }
@@ -610,6 +645,7 @@ static int front_all(hh_t *h, int dry) {
     if (strcmp(held, running) != 0) {
       if (running[0]) hh_log("folders first: %s is running, kept in front of the folders", running);
       else hh_log("folders first: %s was closed, the folders go back in front", held);
+      g_front_told[0] = '\0';
       snprintf(held, sizeof(held), "%s", running);
     }
   }

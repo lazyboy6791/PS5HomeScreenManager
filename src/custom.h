@@ -33,6 +33,7 @@ int  custom_set_name(hh_t *h, const char *tid, const char *name);
 /* img NULL puts the original picture back. clear = keep see-through parts
  * transparent instead of putting them on a dark background. */
 int  custom_set_icon(hh_t *h, const char *tid, const unsigned char *img, size_t len, int clear);
+/* Show the title id on the tiles: on/off and top (1) or bottom (0); used by custom_set_icon too */
 /* Home screen background (pic0/pic1). img NULL puts the original back. */
 /* Test: 1 = write BC7 backgrounds as BC1 (half the size), 2 = and a 4K one at 1080p (a quarter of that). Only for the calling thread's next calls; 0 = as the original. */
 void custom_set_small(int mode);
@@ -87,10 +88,10 @@ int  custom_icon_ids(hh_t *h, char (*ids)[16], int max);
 int  custom_set_name_tool(hh_t *h, const char *tid, const char *name);
 /* Puts a name back after a cleanup; names given by hand only when hand_too. 1 = changed, 0 = not, -1 = error. */
 int  custom_undo_names(hh_t *h, const char *tid, int hand_too);
-/* The experiment: fill the empty background slots of a tile that has none. write = 0 only reports.
- * 0 = done, 1 = only a report was made, -1 = error (text in h->err). */
+/* The experiment: fill the empty background slots of a tile that has none.
+ * 0 = done, -2 = nothing to fill in (try_bg), -1 = error (text in h->err). */
 int  custom_set_bg_fill(hh_t *h, const char *tid, const unsigned char *img, size_t len);
-int  custom_try_bg(hh_t *h, const char *tid, const unsigned char *jpg, size_t len, const char *prepared_path, int write);
+int  custom_try_bg(hh_t *h, const char *tid, const unsigned char *jpg, size_t len, const char *prepared_path);
 
 /* Logs what the home screen database says about a folder tile's background (pic0Info/pic1Info) and whether those files
  * exist. With no_bg set, an entry that points at a file that is gone is cleared (a tile that lost its background shows

@@ -19,6 +19,8 @@ int  font_load(const char *id, const unsigned char **buf, size_t *len, int *owne
 int  font_apply(const char *id, char *err, size_t errsz);
 /* Puts the console's own fonts back from the copies. 0 on success. */
 int  font_restore(char *err, size_t errsz);
+/* 1 if a font of ours is in place (so there is something to put back), otherwise 0. */
+int  font_changed(void);
 /* Keeps one of the user's own fonts (checked first). 0 on success. */
 int  font_custom_add(const char *name, const unsigned char *data, size_t len, char *err, size_t errsz);
 int  font_custom_remove(const char *name, char *err, size_t errsz);

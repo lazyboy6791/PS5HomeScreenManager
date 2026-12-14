@@ -11,6 +11,10 @@ void plat_set_process_name(const char *name);
 /* Fast install of a folder tile: where the staging folders go, and the clean-up of an earlier run's. */
 void plat_set_stage_dir(const char *dir);
 void plat_unmask_leftover(void);
+void plat_stage_cleanup(void); /* the empty folders earlier installs left in the cover */
+int  plat_is_mount(const char *path); /* 1 when the folder is a mount point (something is connected there) */
+/* For the log: whose cover is on /user/app and how many entries the console sees there. */
+void plat_app_dir_state(char *out, size_t n);
 void plat_notify(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 /* Opens the PS5 web browser at url. Returns 0 on success. */
 int  plat_launch_browser(const char *url);

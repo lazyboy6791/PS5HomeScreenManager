@@ -24,7 +24,7 @@ HEADERS := src/hider.h src/datadir.h src/backup.h src/http.h src/strbuf.h src/pl
 DEFS    := -DHH_DEFAULT_REPO='"$(HH_GITHUB_REPO)"'
 
 WARN    := -Wall -Wextra -Wno-unused-parameter
-SQLITE_DEFS := -DSQLITE_THREADSAFE=0 -DSQLITE_OMIT_LOAD_EXTENSION \
+SQLITE_DEFS := -DSQLITE_THREADSAFE=1 -DSQLITE_OMIT_LOAD_EXTENSION \
                -DSQLITE_TEMP_STORE=3 -DSQLITE_DEFAULT_MEMSTATUS=0 \
                -DSQLITE_OMIT_DEPRECATED
 

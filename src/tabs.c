@@ -237,6 +237,7 @@ int tabs_apply(hh_t *h, int *fixed) {
     int changed = 0;
     rc = set_tab(h, ids[i], strcmp(dests[i], "media") ? GAMES_FULL : MEDIA_FULL, 0, &changed);
     if (rc == 0 && changed && fixed) (*fixed)++;
+    if (rc == 0 && changed) hh_log("tab: %s was back on its old tab, put on the %s tab again", ids[i], strcmp(dests[i], "media") ? "Games" : "Media");
   }
   if (rc == 0) rc = run(h, "COMMIT", NULL, NULL);
   if (rc) sqlite3_exec(h->db, "ROLLBACK", NULL, NULL, NULL);

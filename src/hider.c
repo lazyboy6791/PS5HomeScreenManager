@@ -603,8 +603,12 @@ int hh_release_locked(hh_t *h, int *count) {
   return 0;
 }
 
+static char g_rehid_ids[256]; /* the tiles the last hh_reapply hid again, for the start-up log and the menu */
+const char *hh_last_rehid(void) { return g_rehid_ids; }
+
 int hh_reapply(hh_t *h, int *fixed, int (*running)(char *out, size_t n)) {
   *fixed = 0;
+  g_rehid_ids[0] = '\0';
   if (h->nusers == 0) return 0;
   char (*ids)[16] = malloc(WANTED_MAX * sizeof(*ids));
   if (!ids) return -1;
@@ -630,12 +634,105 @@ int hh_reapply(hh_t *h, int *fixed, int (*running)(char *out, size_t n)) {
     }
     if (hh_hide(h, ids[i])) { rc = -1; break; }
     (*fixed)++;
+    size_t gl = strlen(g_rehid_ids);
+    if (gl + strlen(ids[i]) + 2 < sizeof(g_rehid_ids)) snprintf(g_rehid_ids + gl, sizeof(g_rehid_ids) - gl, "%s%s", gl ? " " : "", ids[i]);
     if (!strcmp(left, ids[i])) {
       hh_log("show running: %s was closed, its tile is hidden again", ids[i]);
       left[0] = '\0';
     }
   }
   free(ids);
+  return rc;
+}
+
+/* Read-only look (own connections, nothing is created or written, a short wait at most): how many of the tiles on
+ * the hide list are on screen. Used while a tile is installed, when the real handle must stay out of the way. */
+int hh_count_wanted_ids(const char *app_db, const char *state_db, int *shown, int *total, char *ids, size_t cap) {
+  *shown = *total = 0;
+  if (ids && cap) ids[0] = 0;
+  sqlite3 *a = NULL, *s = NULL;
+  sqlite3_stmt *st = NULL;
+  int rc = -1;
+  if (sqlite3_open_v2(app_db, &a, SQLITE_OPEN_READONLY, NULL) != SQLITE_OK) goto out;
+  if (sqlite3_open_v2(state_db, &s, SQLITE_OPEN_READONLY, NULL) != SQLITE_OK) goto out;
+  sqlite3_busy_timeout(a, 300);
+  sqlite3_busy_timeout(s, 300);
+  char users[8][40];
+  int nu = 0;
+  if (sqlite3_prepare_v2(a, "SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'tbl_iconinfo_%'", -1, &st, NULL) != SQLITE_OK) goto out;
+  while (nu < 8 && sqlite3_step(st) == SQLITE_ROW) snprintf(users[nu++], sizeof(users[0]), "%s", (const char *)sqlite3_column_text(st, 0));
+  sqlite3_finalize(st);
+  st = NULL;
+  if (sqlite3_prepare_v2(s, "SELECT title_id FROM wanted", -1, &st, NULL) != SQLITE_OK) goto out;
+  rc = 0;
+  while (sqlite3_step(st) == SQLITE_ROW) {
+    const char *t = (const char *)sqlite3_column_text(st, 0);
+    if (!t || !hh_valid_tid(t)) continue;
+    int present = 0, vis = 0;
+    for (int i = 0; i < nu; i++) {
+      char sql[160];
+      snprintf(sql, sizeof(sql), "SELECT visible FROM main.\"%s\" WHERE titleId=?1", users[i]);
+      sqlite3_stmt *q = NULL;
+      if (sqlite3_prepare_v2(a, sql, -1, &q, NULL) != SQLITE_OK) continue;
+      sqlite3_bind_text(q, 1, t, -1, SQLITE_TRANSIENT);
+      if (sqlite3_step(q) == SQLITE_ROW) {
+        present = 1;
+        if (sqlite3_column_int64(q, 0) != 0) vis = 1;
+      }
+      sqlite3_finalize(q);
+    }
+    if (!present) continue;
+    (*total)++;
+    if (vis) {
+      (*shown)++;
+      if (ids && cap) {
+        size_t l = strlen(ids);
+        if (l + strlen(t) + 2 < cap) snprintf(ids + l, cap - l, "%s%s", l ? " " : "", t);
+      }
+    }
+  }
+out:
+  if (st) sqlite3_finalize(st);
+  if (a) sqlite3_close(a);
+  if (s) sqlite3_close(s);
+  return rc;
+}
+
+/* Every tile id in the home screen database (all users), as " id id id " so a lookup is strstr(list, " id "). Read-only. */
+int hh_tile_ids(const char *app_db, char *out, size_t cap) {
+  if (!cap) return -1;
+  snprintf(out, cap, " ");
+  sqlite3 *a = NULL;
+  sqlite3_stmt *st = NULL;
+  int rc = -1;
+  if (sqlite3_open_v2(app_db, &a, SQLITE_OPEN_READONLY, NULL) != SQLITE_OK) goto out;
+  sqlite3_busy_timeout(a, 300);
+  char tabs[8][40];
+  int nt = 0;
+  if (sqlite3_prepare_v2(a, "SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'tbl_iconinfo_%'", -1, &st, NULL) != SQLITE_OK) goto out;
+  while (nt < 8 && sqlite3_step(st) == SQLITE_ROW) snprintf(tabs[nt++], sizeof(tabs[0]), "%s", (const char *)sqlite3_column_text(st, 0));
+  sqlite3_finalize(st);
+  st = NULL;
+  rc = 0;
+  for (int i = 0; i < nt; i++) {
+    char sql[160];
+    snprintf(sql, sizeof(sql), "SELECT titleId FROM main.\"%s\"", tabs[i]);
+    if (sqlite3_prepare_v2(a, sql, -1, &st, NULL) != SQLITE_OK) continue;
+    while (sqlite3_step(st) == SQLITE_ROW) {
+      const char *t = (const char *)sqlite3_column_text(st, 0);
+      if (!t || !hh_valid_tid(t)) continue;
+      char pat[24];
+      snprintf(pat, sizeof(pat), " %s ", t);
+      if (strstr(out, pat)) continue;
+      size_t l = strlen(out);
+      if (l + strlen(t) + 2 < cap) snprintf(out + l, cap - l, "%s ", t);
+    }
+    sqlite3_finalize(st);
+    st = NULL;
+  }
+out:
+  if (st) sqlite3_finalize(st);
+  if (a) sqlite3_close(a);
   return rc;
 }
 
