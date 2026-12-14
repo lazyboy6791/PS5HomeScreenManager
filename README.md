@@ -1,3 +1,5 @@
+🇩🇪 [Deutsch](https://github.com/lazyboy6791/PS5HomeScreenManager/blob/main/readme/README_DE.md) · 🇬🇧 **English** · 🇪🇸 [Español](https://github.com/lazyboy6791/PS5HomeScreenManager/blob/main/readme/README_ES.md) ·  🇫🇷 [Français](https://github.com/lazyboy6791/PS5HomeScreenManager/blob/main/readme/README_FR.md) · 🇮🇹 [Italiano](https://github.com/lazyboy6791/PS5HomeScreenManager/blob/main/readme/README_IT.md) · 🇧🇷 [Português](https://github.com/lazyboy6791/PS5HomeScreenManager/blob/main/readme/README_PT.md) · 🇹🇷 [Türkçe](https://github.com/lazyboy6791/PS5HomeScreenManager/blob/main/readme/README_TR.md)
+
 <div align="center">
 
 <img src="assets/icon0.png" width="128" alt="Home Screen Manager icon">
@@ -103,6 +105,8 @@ There are 2 methods to install home screen manager. For best results use both bu
 11. **Export & Import**
 12. **Troubleshooting & More**
 
+The **Language** list at the top, under the Light mode button, shows the menu, the folder pages and the notifications on the console in English, German, French, Spanish, Portuguese, Italian or Turkish. **Same as the console** (the default) follows the language the PS5 is set to; a language without a list shows English. The log stays in English.
+
 ## Folders
 
 A folder is one tile on the **Games** or **Media** tab. Selecting it opens a page that looks like the Game Library: pick a game and it starts.
@@ -113,7 +117,7 @@ A folder is one tile on the **Games** or **Media** tab. Selecting it opens a pag
 - Web apps such as Payload Manager can go in folders too. Selecting one opens its page.
 - If another game is running, the folder page asks before closing it.
 - The d-pad works on the folder page. The first game is highlighted when a folder opens, the d-pad moves the highlight, and X starts the highlighted game. Moving the pointer takes over again.
-- The folder page shows the folder's picture and name at the top, a row with the count, the **Sort by** button and the **View** menu (**Icon** with the pictures, **Compact** with the picture and title in a row, or **List** with the titles only) and a menu next to it for **Tiles per row** (Icon, 5 to 10, default 6) or **Columns** (Compact and List, 1 to 3, default 1); your choices are remembered, and an **Edit this folder in Home Screen Manager** link under the games. Each can be switched off in **Folder options**.
+- The folder page shows the folder's picture and name at the top, a row with the count, the **Sort by** button and the **View** menu (**Icon** with the pictures, **Compact** with the picture and title in a row, or **List** with the titles only) and a menu next to it for **Tiles per row** (Icon, 5 to 10, default 6) or **Columns** (Compact and List, 1 to 3, default 1); your choices are remembered, and an **Edit this folder in Home Screen Manager** link under the games. Each can be switched off in **Folder options**. **Highlight Color** in **Folder and Tile Options** sets the colour of the highlight around the selected game: **PS5 style** (the default, the moving ring the PS5's own Game Library uses), white, gold, PlayStation blue or one of the folder colours.
 - A folder stays in the tab it was created in. The tab is chosen when you create the folder; the edit page has no tab choice. To have a folder in the other tab, create a new one there.
 - Adding a tile goes through the console's installer, which usually takes about 10 seconds but can take up to about 100 seconds on newer firmware. The folder editor warns about this above its buttons, the menu shows **Creating folder…** and waits, and Home Screen Manager keeps answering meanwhile. During the install the console brings back the games hidden in folders; Home Screen Manager hides each one again right away. The new or changed folder shows without a home screen restart. Saving a folder without changing anything does nothing and says **Nothing was changed**.
 - Editing a folder that already exists (name, colour, games, picture) is put straight into the home screen database whenever that is possible, which takes seconds. Creating a folder, changing its background, or a folder whose tile can't be updated that way, go through the installer.
