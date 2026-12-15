@@ -9,7 +9,7 @@
 ---
 
 **It only does everything on your PS5 home screen.**<br>
-Create Folders; Change your Music, Avatars, Tile Icons, Wallpapers;<br>Rearrange, Hide & Rename any Tile and so much more...
+Create Folders; Custom Fonts, Themes, Music, Avatars, Tile Icons,<br>Still & Live Wallpapers; Rearrange, Rename & Hide any Tile and much more...
 
 ![Platform Playstation 5](https://img.shields.io/badge/Platform-PlayStation%205-003791?style=flat&amp;logo=playstation)
 ![Tested on FW 13.60](https://img.shields.io/badge/tested-FW%2013.60-2ea44f)
