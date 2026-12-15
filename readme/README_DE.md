@@ -9,13 +9,48 @@
 ---
 
 **Es macht einfach alles auf deinem PS5-Startbildschirm.**<br>
-Ordner erstellen; Musik, Profilbilder, Kachelsymbole, Hintergründe ändern;<br>Jede Kachel neu anordnen, ausblenden und umbenennen und noch viel mehr...
+Ordner erstellen; eigene Schriften, Themes, Musik, Profilbilder, Kachelsymbole,<br>Stand- und Live-Hintergründe; jede Kachel neu anordnen, umbenennen und ausblenden und noch viel mehr...
 
 ![Platform Playstation 5](https://img.shields.io/badge/Platform-PlayStation%205-003791?style=flat&amp;logo=playstation)
 ![Tested on FW 13.60](https://img.shields.io/badge/tested-FW%2013.60-2ea44f)
 ![Version 2.4](https://img.shields.io/badge/version-2.4-7a4bf2)
 ![License GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-555)
 
+</div>
+
+---
+
+<div align="center">
+<details>
+<summary><b>📸 Klicken für ein paar Screenshots 📸</b></summary>
+<br>
+<div align="left">
+<b>Ordner-Layout „Raster 2x2“</b>
+<img src="../assets/screenshot004.png" alt="Ordner-Layout Raster 2x2">
+<br>
+<b>Ordner-Layout „Raster 3x3“</b>
+<img src="../assets/screenshot005.png" alt="Ordner-Layout Raster 3x3">
+<br>
+<b>Ordner-Layout „Hervorgehoben“</b>
+<img src="../assets/screenshot002.png" alt="Ordner-Layout Hervorgehoben">
+<br>
+<b>Ordner-Layout „Stapel“</b>
+<img src="../assets/screenshot003.png" alt="Ordner-Layout Stapel">
+<br>
+<b>Symbol-Ansicht im geöffneten Ordner</b>
+<img src="../assets/screenshot006.png" alt="Symbol-Ansicht im geöffneten Ordner">
+<br>
+<b>Kompakt-Ansicht im geöffneten Ordner</b>
+<img src="../assets/screenshot007.png" alt="Kompakt-Ansicht im geöffneten Ordner">
+<br>
+<b>Listen-Ansicht im geöffneten Ordner</b>
+<img src="../assets/screenshot008.png" alt="Listen-Ansicht im geöffneten Ordner">
+<br>
+<b>Die Kacheln PS Store, PS+ und Willkommen-Hub öffnen, was du willst</b>
+<img src="../assets/screenshot001.png" alt="Die Kacheln PS Store, PS+ und Willkommen-Hub öffnen, was du willst">
+<br>
+</details>
+</div>
 </div>
 
 ---
@@ -41,7 +76,7 @@ Ordner erstellen; Musik, Profilbilder, Kachelsymbole, Hintergründe ändern;<br>
    - **[Eigene Startbildschirm-Musik](#home-screen-music)**
    - **[Eigene Systemschrift](#system-font)**
    - **[Spielnamen bereinigen](#clean-up-game-names)**
-   - **[Umleiten, was deine Systemkacheln öffnen](#redirect-where-system-tiles-open)**
+   - **[Umleiten, was deine Systemkacheln öffnen](#ps-store-ps-and-welcome-hub-tiles)**
    - **[Stiller Autoload](#start-up-options)**
    - **[Alle deine Anpassungen exportieren und importieren](#export--import)**
    - **[PlayStation 5 App](#playstation-5-app)**
@@ -100,12 +135,12 @@ Es gibt 2 Wege, Home Screen Manager zu installieren. Am besten nutzt du beide, m
 
 1. **Ordner und Kacheln**
 2. **Ordner- und Kacheloptionen**
-3. **Hintergründe**
-4. **Profilbilder**
-5. **Startbildschirm-Musik**
-6. **Systemschrift**
-7. **Spielnamen bereinigen**
-8. **Umleiten, was Systemkacheln öffnen**
+3. **Kacheln für PS Store, PS+ und Willkommen-Hub**
+4. **Hintergründe**
+5. **Profilbilder**
+6. **Startbildschirm-Musik**
+7. **Systemschrift**
+8. **Spielnamen bereinigen**
 9. **Startoptionen**
 10. **Update-Einstellungen**
 11. **Export & Import**
@@ -119,12 +154,12 @@ Die Liste **Sprache** oben, unter der Schaltfläche Heller Modus, zeigt das Men�
 Ein Ordner ist eine Kachel im Tab **Spiele** oder **Medien**. Wenn du ihn auswählst, öffnet sich eine Seite, die wie die Spielebibliothek aussieht: Wähle ein Spiel und es startet.
 
 - Spiele in einem Ordner werden auf dem Startbildschirm ausgeblendet. Ein Spiel kann in mehr als einem Ordner sein und bleibt ausgeblendet, solange es in einem davon ist. Nimmst du es aus seinem letzten Ordner, kommt es zurück, außer du hattest es vorher ausgeblendet.
-- Gib dem Ordner eine Farbe oder wähle das karierte Feld für **keine Farbe** (durchsichtig).
+- Gib dem Ordner eine Farbe (**PS5-Stil** ist eine stehende Mischung der Farben des Markierungsrings der PS5) oder wähle das karierte Feld für **keine Farbe** (durchsichtig).
 - Verwende die Spiele als Ordnerbild (fünf Stile: Raster 2×2, Raster 3×3, Stapel, Hervorgehoben, Einzeln) oder wähle dein eigenes Bild und deinen eigenen Hintergrund. Jedes Bild, das du wählst, öffnet zuerst ein Fenster zum Zuschneiden und Zoomen.
 - Web-Apps wie der Payload Manager können auch in Ordner. Wenn du eine auswählst, öffnet sich ihre Seite.
 - Läuft gerade ein anderes Spiel, fragt die Ordnerseite, bevor sie es schließt.
 - Das Steuerkreuz funktioniert auf der Ordnerseite. Beim Öffnen eines Ordners ist das erste Spiel markiert, das Steuerkreuz bewegt die Markierung und X startet das markierte Spiel. Wenn du den Zeiger bewegst, übernimmt wieder der Zeiger.
-- Die Ordnerseite zeigt oben das Bild und den Namen des Ordners, eine Zeile mit der Anzahl, der Schaltfläche **Sortieren nach** und dem Menü **Ansicht** (**Symbole** mit den Bildern, **Kompakt** mit Bild und Titel in einer Zeile oder **Liste** nur mit den Titeln) und daneben ein Menü für **Kacheln pro Reihe** (Symbole, 5 bis 10, Vorgabe 6) oder **Spalten** (Kompakt und Liste, 1 bis 3, Vorgabe 1); deine Auswahl wird gemerkt. Unter den Spielen steht der Link **Diesen Ordner in Home Screen Manager bearbeiten**. Jedes davon lässt sich in den **Ordneroptionen** ausschalten. **Markierungsfarbe** in den **Ordner- und Kacheloptionen** legt die Farbe der Markierung um das ausgewählte Spiel fest: **PS5-Stil** (die Vorgabe, der umlaufende Ring, den die Spielebibliothek der PS5 selbst verwendet), Weiß, Gold, PlayStation-Blau oder eine der Ordnerfarben.
+- Die Ordnerseite zeigt oben das Bild und den Namen des Ordners, eine Zeile mit der Anzahl, der Schaltfläche **Sortieren nach** und dem Menü **Ansicht** (**Symbole** mit den Bildern, **Kompakt** mit Bild und Titel in einer Zeile oder **Liste** nur mit den Titeln) und daneben ein Menü für **Kacheln pro Reihe** (Symbole, 5 bis 10, Vorgabe 6) oder **Spalten** (Kompakt und Liste, 1 bis 3, Vorgabe 1); deine Auswahl wird gemerkt. Unter den Spielen steht der Link **Diesen Ordner in Home Screen Manager bearbeiten**. Jedes davon lässt sich in den **Ordneroptionen** ausschalten. **Markierungsfarbe** in der Zeile mit **Sortieren nach** auf der Ordnerseite legt die Farbe der Markierung um das ausgewählte Spiel fest: **PS5-Stil** (die Vorgabe, der umlaufende Ring, den die Spielebibliothek der PS5 selbst verwendet), Weiß, Gold, PlayStation-Blau oder eine der Ordnerfarben.
 - Ein Ordner bleibt in dem Tab, in dem er erstellt wurde. Der Tab wird beim Erstellen gewählt; die Bearbeitungsseite hat keine Tab-Auswahl. Für einen Ordner im anderen Tab erstelle dort einen neuen.
 - Eine Kachel hinzuzufügen läuft über das Installationsprogramm der Konsole. Das dauert meist etwa 10 Sekunden, auf neuerer Firmware aber bis zu etwa 100 Sekunden. Der Ordner-Editor weist über seinen Schaltflächen darauf hin, das Menü zeigt **Ordner wird erstellt…** und wartet, und Home Screen Manager antwortet währenddessen weiter. Während der Installation bringt die Konsole die in Ordnern ausgeblendeten Spiele zurück; Home Screen Manager blendet jedes sofort wieder aus. Der neue oder geänderte Ordner erscheint ohne Neustart des Startbildschirms. Einen Ordner ohne Änderung zu speichern tut nichts und meldet **Es wurde nichts geändert**.
 - Einen bestehenden Ordner zu bearbeiten (Name, Farbe, Spiele, Bild) wird, wann immer möglich, direkt in die Startbildschirm-Datenbank geschrieben, das dauert Sekunden. Einen Ordner zu erstellen, seinen Hintergrund zu ändern oder ein Ordner, dessen Kachel sich so nicht aktualisieren lässt, läuft über das Installationsprogramm.
@@ -148,10 +183,10 @@ Das Bild wird für jedes Dateiformat einmal umgewandelt und das Ergebnis zwische
 
 **Bilder der Systemkacheln.** Das Bild von PlayStation Store, PlayStation Plus, Spielebibliothek, App-Bibliothek, Mediengalerie, Entdecken, TV & Video, Musik und Alle Apps kann im Editor wie das eines Spiels geändert werden (**Bearbeiten** neben der Kachel, nur dort, nicht beim Sammeländern). Diese Bilder sind Dateien der Konsole (`icon0.png` im eigenen Ordner der Kachel unter `/system_ex/rnps/apps` oder unter `/mnt/rnps/apps` auf Firmware, die eine Live-Kopie hält, die dann zuerst verwendet wird). Beim ersten Ändern einer Kachel wird ihre eigene Datei nach `/data/homescreenmanager/sysicon` kopiert, und **Original für die ausgewählten verwenden** (mit angehakter Option) oder **Original für alle verwenden** setzt sie Byte für Byte zurück (**Original für alle verwenden** deckt diese auch ab). Der Startbildschirm zeigt ein neues Bild nach seinem Neustart.
 
-<a name="redirect-where-system-tiles-open"></a>
-## Umleiten, was Systemkacheln öffnen
+<a name="ps-store-ps-and-welcome-hub-tiles"></a>
+## Kacheln für PS Store, PS+ und Willkommen-Hub
 
-Im Menübereich **Umleiten, was Systemkacheln öffnen** kannst du die Kacheln PlayStation Store, PlayStation Plus und Willkommen-Hub etwas anderes öffnen lassen: eine Verknüpfung aus der Liste, eine, die du eintippst (eine Webseite oder eine Konsolen-Verknüpfung), oder **Eine beliebige auf deiner Konsole installierte App oder ein Spiel öffnen**, das auflistet, was installiert ist, damit die Kachel das öffnet, was du auswählst. Eine App, die nur eine Webseite öffnet (zum Beispiel PS4Mount oder ShadowMount+), wird unter ihrer eigenen Adresse geöffnet. Die Kachel bekommt den Namen dessen, was sie öffnet, und das Menü zeigt **Öffnet …** mit diesem Namen. Drücke **Diese Verknüpfung verwenden**, um sie anzuwenden; der Startbildschirm aktualisiert sich von selbst.
+Im Menübereich **Kacheln für PS Store, PS+ und Willkommen-Hub** kannst du die Kacheln PlayStation Store, PlayStation Plus und Willkommen-Hub etwas anderes öffnen lassen: eine Verknüpfung aus der Liste, eine, die du eintippst (eine Webseite oder eine Konsolen-Verknüpfung), oder **Eine beliebige auf deiner Konsole installierte App oder ein Spiel öffnen**, das auflistet, was installiert ist, damit die Kachel das öffnet, was du auswählst. Eine App, die nur eine Webseite öffnet (zum Beispiel PS4Mount oder ShadowMount+), wird unter ihrer eigenen Adresse geöffnet. Die Kachel bekommt den Namen dessen, was sie öffnet, und das Menü zeigt **Öffnet …** mit diesem Namen. Drücke **Diese Verknüpfung verwenden**, um sie anzuwenden; der Startbildschirm aktualisiert sich von selbst.
 
 - **Auch sein Bild verwenden** (neben der Liste der Apps und Spiele) setzt das Bild dieser App oder dieses Spiels ebenfalls auf die Kachel. Das Bild wird in die eigene Bilddatei der Kachel geschrieben, so wie du sie von Hand ersetzen würdest, daher kann die Konsole während einer Installation nicht ihr eigenes Bild zurücksetzen. Das eigene Bild der Kachel wird aufbewahrt und kommt zurück, wenn die Kachel etwas anderes öffnet oder ihre eigene Verknüpfung zurückbekommt.
 - **Hintergrund des PlayStation Store bereinigen** (nur Kachel PlayStation Store) entfernt die Meldung „Du bist nicht angemeldet“ und die Anmelden-Schaltfläche vom Bildschirm hinter der Kachel. Es funktioniert nur zusammen mit einer Verknüpfung: Wähle eine Verknüpfung, hake das Kästchen an und drücke **Diese Verknüpfung verwenden**. Nimm den Haken weg und drücke **Diese Verknüpfung verwenden**, um es auszuschalten.

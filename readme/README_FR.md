@@ -9,13 +9,48 @@
 ---
 
 **Il fait tout simplement tout sur l'écran d'accueil de votre PS5.**<br>
-Créez des dossiers ; changez votre musique, vos avatars, les icônes des vignettes, les fonds ;<br>réorganisez, masquez et renommez n'importe quelle vignette, et bien plus encore...
+Créez des dossiers ; polices, thèmes, musique, avatars, icônes de vignettes,<br>fonds fixes et animés personnalisés ; réorganisez, renommez et masquez n'importe quelle vignette, et bien plus encore...
 
 ![Platform Playstation 5](https://img.shields.io/badge/Platform-PlayStation%205-003791?style=flat&amp;logo=playstation)
 ![Tested on FW 13.60](https://img.shields.io/badge/tested-FW%2013.60-2ea44f)
 ![Version 2.4](https://img.shields.io/badge/version-2.4-7a4bf2)
 ![License GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-555)
 
+</div>
+
+---
+
+<div align="center">
+<details>
+<summary><b>📸 Cliquez pour voir quelques captures d'écran 📸</b></summary>
+<br>
+<div align="left">
+<b>Disposition du dossier "Grille 2x2"</b>
+<img src="../assets/screenshot004.png" alt="Disposition du dossier Grille 2x2">
+<br>
+<b>Disposition du dossier "Grille 3x3"</b>
+<img src="../assets/screenshot005.png" alt="Disposition du dossier Grille 3x3">
+<br>
+<b>Disposition du dossier "Vedette"</b>
+<img src="../assets/screenshot002.png" alt="Disposition du dossier Vedette">
+<br>
+<b>Disposition du dossier "Pile"</b>
+<img src="../assets/screenshot003.png" alt="Disposition du dossier Pile">
+<br>
+<b>Affichage Icônes dans un dossier ouvert</b>
+<img src="../assets/screenshot006.png" alt="Affichage Icônes dans un dossier ouvert">
+<br>
+<b>Affichage Compacte dans un dossier ouvert</b>
+<img src="../assets/screenshot007.png" alt="Affichage Compacte dans un dossier ouvert">
+<br>
+<b>Affichage Liste dans un dossier ouvert</b>
+<img src="../assets/screenshot008.png" alt="Affichage Liste dans un dossier ouvert">
+<br>
+<b>Les vignettes PS Store, PS+ et Centre Bienvenue ouvrent ce que vous voulez</b>
+<img src="../assets/screenshot001.png" alt="Les vignettes PS Store, PS+ et Centre Bienvenue ouvrent ce que vous voulez">
+<br>
+</details>
+</div>
 </div>
 
 ---
@@ -41,7 +76,7 @@ Créez des dossiers ; changez votre musique, vos avatars, les icônes des vignet
    - **[Musique d'accueil personnalisée](#home-screen-music)**
    - **[Police du système personnalisée](#system-font)**
    - **[Nettoyer les noms de jeux](#clean-up-game-names)**
-   - **[Rediriger ce qu'ouvrent vos vignettes système](#redirect-where-system-tiles-open)**
+   - **[Rediriger ce qu'ouvrent vos vignettes système](#ps-store-ps-and-welcome-hub-tiles)**
    - **[Autoload silencieux](#start-up-options)**
    - **[Exporter et importer toutes vos personnalisations](#export--import)**
    - **[Application PlayStation 5](#playstation-5-app)**
@@ -100,12 +135,12 @@ Il y a 2 façons d'installer Home Screen Manager. Pour un meilleur résultat, ut
 
 1. **Dossiers et vignettes**
 2. **Options des dossiers et vignettes**
-3. **Fonds**
-4. **Photos de profil**
-5. **Musique de l'écran d'accueil**
-6. **Police du système**
-7. **Nettoyer les noms de jeux**
-8. **Rediriger l'ouverture des vignettes système**
+3. **Vignettes PS Store, PS+ et Centre Bienvenue**
+4. **Fonds**
+5. **Photos de profil**
+6. **Musique de l'écran d'accueil**
+7. **Police du système**
+8. **Nettoyer les noms de jeux**
 9. **Options de démarrage**
 10. **Réglages de mise à jour**
 11. **Exporter et importer**
@@ -119,12 +154,12 @@ La liste **Langue** en haut, sous le bouton Mode clair, affiche le menu, les pag
 Un dossier est une vignette de l'onglet **Jeux** ou **Multimédia**. Le sélectionner ouvre une page qui ressemble à la Bibliothèque de jeux : choisissez un jeu et il démarre.
 
 - Les jeux d'un dossier sont masqués de l'écran d'accueil. Un jeu peut être dans plusieurs dossiers, et il reste masqué tant qu'il est dans l'un d'eux. Retirez-le de son dernier dossier et il revient, sauf si vous l'aviez masqué avant.
-- Donnez une couleur au dossier, ou choisissez la case à damier pour **aucune couleur** (transparent).
+- Donnez une couleur au dossier (**Style PS5** est un mélange fixe des couleurs de l'anneau de surbrillance de la PS5), ou choisissez la case à damier pour **aucune couleur** (transparent).
 - Utilisez les jeux comme image du dossier (cinq styles : Grille 2×2, Grille 3×3, Pile, Vedette, Unique), ou choisissez votre propre image et votre propre fond. Chaque image choisie ouvre d'abord une fenêtre de recadrage et de zoom.
 - Les applications web comme Payload Manager peuvent aussi aller dans les dossiers. En sélectionner une ouvre sa page.
 - Si un autre jeu tourne, la page du dossier demande avant de le fermer.
 - La croix directionnelle marche sur la page du dossier. Le premier jeu est en surbrillance à l'ouverture d'un dossier, la croix déplace la surbrillance et X lance le jeu en surbrillance. Bouger le pointeur reprend la main.
-- La page du dossier affiche en haut l'image et le nom du dossier, une ligne avec le nombre, le bouton **Trier par** et le menu **Affichage** (**Icônes** avec les images, **Compacte** avec l'image et le titre sur une ligne, ou **Liste** avec seulement les titres) et à côté un menu pour les **Vignettes par ligne** (Icônes, 5 à 10, 6 par défaut) ou les **Colonnes** (Compacte et Liste, 1 à 3, 1 par défaut) ; vos choix sont mémorisés. Sous les jeux se trouve le lien **Modifier ce dossier dans Home Screen Manager**. Chacun peut être désactivé dans les **Options des dossiers**. **Couleur de surbrillance** dans les **Options des dossiers et vignettes** règle la couleur de la surbrillance autour du jeu sélectionné : **Style PS5** (par défaut, l'anneau animé qu'utilise la Bibliothèque de jeux de la PS5), blanc, or, bleu PlayStation ou l'une des couleurs de dossier.
+- La page du dossier affiche en haut l'image et le nom du dossier, une ligne avec le nombre, le bouton **Trier par** et le menu **Affichage** (**Icônes** avec les images, **Compacte** avec l'image et le titre sur une ligne, ou **Liste** avec seulement les titres) et à côté un menu pour les **Vignettes par ligne** (Icônes, 5 à 10, 6 par défaut) ou les **Colonnes** (Compacte et Liste, 1 à 3, 1 par défaut) ; vos choix sont mémorisés. Sous les jeux se trouve le lien **Modifier ce dossier dans Home Screen Manager**. Chacun peut être désactivé dans les **Options des dossiers**. **Couleur de surbrillance**, dans la ligne de **Trier par** sur la page du dossier, règle la couleur de la surbrillance autour du jeu sélectionné : **Style PS5** (par défaut, l'anneau animé qu'utilise la Bibliothèque de jeux de la PS5), blanc, or, bleu PlayStation ou l'une des couleurs de dossier.
 - Un dossier reste dans l'onglet où il a été créé. L'onglet se choisit à la création ; la page de modification n'a pas de choix d'onglet. Pour avoir un dossier dans l'autre onglet, créez-en un nouveau là-bas.
 - Ajouter une vignette passe par l'installateur de la console, ce qui prend en général environ 10 secondes, mais jusqu'à environ 100 secondes sur les firmwares récents. L'éditeur de dossier le signale au-dessus de ses boutons, le menu affiche **Création du dossier…** et attend, et Home Screen Manager continue de répondre pendant ce temps. Pendant l'installation, la console fait revenir les jeux masqués dans les dossiers ; Home Screen Manager masque chacun d'eux à nouveau tout de suite. Le dossier nouveau ou modifié apparaît sans redémarrage de l'écran d'accueil. Enregistrer un dossier sans rien changer ne fait rien et affiche **Rien n'a été modifié**.
 - Modifier un dossier existant (nom, couleur, jeux, image) est écrit directement dans la base de données de l'écran d'accueil chaque fois que c'est possible, ce qui prend quelques secondes. Créer un dossier, changer son fond, ou un dossier dont la vignette ne peut pas être mise à jour ainsi, passent par l'installateur.
@@ -148,10 +183,10 @@ L'image est convertie une fois par format de fichier et le résultat est partag�
 
 **Images des vignettes système.** L'image de PlayStation Store, PlayStation Plus, Bibliothèque de jeux, Bibliothèque d'applications, Galerie multimédia, Explorer, TV et vidéo, Musique et Toutes les applications peut être changée dans l'éditeur comme celle d'un jeu (**Modifier** à côté de la vignette, seulement là, pas dans la modification groupée). Ces images sont des fichiers de la console (`icon0.png` dans le dossier propre de la vignette sous `/system_ex/rnps/apps`, ou sous `/mnt/rnps/apps` sur les firmwares qui gardent une copie active, utilisée en premier). La première fois qu'une vignette est modifiée, son fichier est copié dans `/data/homescreenmanager/sysicon`, et **Utiliser l'original pour la sélection** (option cochée) ou **Utiliser l'original pour tout** le remet octet par octet (**Utiliser l'original pour tout** les couvre aussi). L'écran d'accueil affiche une nouvelle image après son redémarrage.
 
-<a name="redirect-where-system-tiles-open"></a>
-## Rediriger l'ouverture des vignettes système
+<a name="ps-store-ps-and-welcome-hub-tiles"></a>
+## Vignettes PS Store, PS+ et Centre Bienvenue
 
-Dans la section **Rediriger l'ouverture des vignettes système**, les vignettes PlayStation Store, PlayStation Plus et Centre Bienvenue peuvent ouvrir autre chose : un lien de la liste, un lien que vous tapez (une page web ou un lien de console), ou **Ouvrir n'importe quelle application ou jeu installé sur votre console**, qui liste ce qui est installé pour que la vignette ouvre celui que vous choisissez. Une application qui n'ouvre qu'une page web (PS4Mount ou ShadowMount+, par exemple) est ouverte à sa propre adresse. La vignette prend le nom de ce qu'elle ouvre, et le menu affiche **S'ouvre comme …** avec ce nom. Appuyez sur **Utiliser ce lien** pour l'appliquer ; l'écran d'accueil s'actualise tout seul.
+Dans la section **Vignettes PS Store, PS+ et Centre Bienvenue**, les vignettes PlayStation Store, PlayStation Plus et Centre Bienvenue peuvent ouvrir autre chose : un lien de la liste, un lien que vous tapez (une page web ou un lien de console), ou **Ouvrir n'importe quelle application ou jeu installé sur votre console**, qui liste ce qui est installé pour que la vignette ouvre celui que vous choisissez. Une application qui n'ouvre qu'une page web (PS4Mount ou ShadowMount+, par exemple) est ouverte à sa propre adresse. La vignette prend le nom de ce qu'elle ouvre, et le menu affiche **S'ouvre comme …** avec ce nom. Appuyez sur **Utiliser ce lien** pour l'appliquer ; l'écran d'accueil s'actualise tout seul.
 
 - **Utiliser aussi son image** (à côté de la liste des applications et jeux) met aussi l'image de cette application ou de ce jeu sur la vignette. L'image est écrite dans le fichier d'image propre de la vignette, comme vous le remplaceriez à la main, donc la console ne peut pas remettre sa propre image pendant une installation. L'image propre de la vignette est conservée et revient quand la vignette ouvre autre chose ou récupère son propre lien.
 - **Nettoyer le fond du PlayStation Store** (vignette PlayStation Store uniquement) retire le message « Vous n'êtes pas connecté » et le bouton de connexion de l'écran derrière la vignette. Cela ne marche qu'avec un lien : choisissez un lien, cochez la case et appuyez sur **Utiliser ce lien**. Décochez-la et appuyez sur **Utiliser ce lien** pour le désactiver.

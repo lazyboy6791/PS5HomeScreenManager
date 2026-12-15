@@ -9,13 +9,48 @@
 ---
 
 **Ele faz simplesmente tudo na tela inicial do seu PS5.**<br>
-Crie pastas; troque a música, os avatares, os ícones e os planos de fundo;<br>reorganize, oculte e renomeie qualquer ícone, e muito mais...
+Crie pastas; fontes, temas, música, avatares e ícones personalizados,<br>planos de fundo estáticos e animados; reorganize, renomeie e oculte qualquer ícone, e muito mais...
 
 ![Platform Playstation 5](https://img.shields.io/badge/Platform-PlayStation%205-003791?style=flat&amp;logo=playstation)
 ![Tested on FW 13.60](https://img.shields.io/badge/tested-FW%2013.60-2ea44f)
 ![Version 2.4](https://img.shields.io/badge/version-2.4-7a4bf2)
 ![License GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-555)
 
+</div>
+
+---
+
+<div align="center">
+<details>
+<summary><b>📸 Clique para ver algumas capturas de tela 📸</b></summary>
+<br>
+<div align="left">
+<b>Layout da pasta "Grade 2x2"</b>
+<img src="../assets/screenshot004.png" alt="Layout da pasta Grade 2x2">
+<br>
+<b>Layout da pasta "Grade 3x3"</b>
+<img src="../assets/screenshot005.png" alt="Layout da pasta Grade 3x3">
+<br>
+<b>Layout da pasta "Destaque"</b>
+<img src="../assets/screenshot002.png" alt="Layout da pasta Destaque">
+<br>
+<b>Layout da pasta "Pilha"</b>
+<img src="../assets/screenshot003.png" alt="Layout da pasta Pilha">
+<br>
+<b>Exibição Ícones em uma pasta aberta</b>
+<img src="../assets/screenshot006.png" alt="Exibição Ícones em uma pasta aberta">
+<br>
+<b>Exibição Compacta em uma pasta aberta</b>
+<img src="../assets/screenshot007.png" alt="Exibição Compacta em uma pasta aberta">
+<br>
+<b>Exibição Lista em uma pasta aberta</b>
+<img src="../assets/screenshot008.png" alt="Exibição Lista em uma pasta aberta">
+<br>
+<b>Os ícones da PS Store, PS+ e Hub de Boas-vindas abrem o que você quiser</b>
+<img src="../assets/screenshot001.png" alt="Os ícones da PS Store, PS+ e Hub de Boas-vindas abrem o que você quiser">
+<br>
+</details>
+</div>
 </div>
 
 ---
@@ -41,7 +76,7 @@ Crie pastas; troque a música, os avatares, os ícones e os planos de fundo;<br>
    - **[Música da tela inicial personalizada](#home-screen-music)**
    - **[Fonte do sistema personalizada](#system-font)**
    - **[Limpar nomes de jogos](#clean-up-game-names)**
-   - **[Redirecionar onde os ícones do sistema abrem](#redirect-where-system-tiles-open)**
+   - **[Ícones da PS Store, PS+ e Hub de Boas-vindas](#ps-store-ps-and-welcome-hub-tiles)**
    - **[Autoload silencioso](#start-up-options)**
    - **[Exportar e importar todas as suas personalizações](#export--import)**
    - **[Aplicativo para PlayStation 5](#playstation-5-app)**
@@ -100,12 +135,12 @@ Há 2 formas de instalar o Home Screen Manager. Para o melhor resultado use as d
 
 1. **Pastas e ícones**
 2. **Opções de pastas e ícones**
-3. **Planos de fundo**
-4. **Fotos de perfil**
-5. **Música da tela inicial**
-6. **Fonte do sistema**
-7. **Limpar nomes de jogos**
-8. **Redirecionar onde os ícones do sistema abrem**
+3. **Ícones da PS Store, PS+ e Hub de Boas-vindas**
+4. **Planos de fundo**
+5. **Fotos de perfil**
+6. **Música da tela inicial**
+7. **Fonte do sistema**
+8. **Limpar nomes de jogos**
 9. **Opções de inicialização**
 10. **Configurações de atualização**
 11. **Exportar e importar**
@@ -119,12 +154,12 @@ A lista **Idioma** no topo, embaixo do botão Modo claro, mostra o menu, as pág
 Uma pasta é um ícone na aba **Jogos** ou **Mídia**. Ao selecioná-la, abre uma página parecida com a Biblioteca de jogos: escolha um jogo e ele inicia.
 
 - Os jogos de uma pasta ficam ocultos na tela inicial. Um jogo pode estar em mais de uma pasta e continua oculto enquanto estiver em alguma delas. Tire-o da última pasta e ele volta, a não ser que você o tenha ocultado antes.
-- Dê uma cor à pasta, ou escolha o quadriculado para **sem cor** (transparente).
+- Dê uma cor à pasta (**Estilo PS5** é uma mistura fixa das cores do anel de destaque do PS5), ou escolha o quadriculado para **sem cor** (transparente).
 - Use os jogos como imagem da pasta (cinco estilos: Grade 2×2, Grade 3×3, Pilha, Destaque, Único), ou escolha sua própria imagem e plano de fundo. Toda imagem que você escolhe abre primeiro uma janela de recorte e zoom.
 - Aplicativos web como o Payload Manager também podem ficar em pastas. Selecionar um abre a página dele.
 - Se outro jogo estiver em execução, a página da pasta pergunta antes de fechá-lo.
 - O direcional funciona na página da pasta. O primeiro jogo fica destacado quando a pasta abre, o direcional move o destaque e o X inicia o jogo destacado. Mover o ponteiro devolve o controle a ele.
-- A página da pasta mostra no topo a imagem e o nome da pasta, uma linha com a quantidade, o botão **Ordenar por** e o menu **Exibição** (**Ícones** com as imagens, **Compacta** com imagem e título em uma linha, ou **Lista** só com os títulos) e ao lado um menu para **Ícones por linha** (Ícones, de 5 a 10, padrão 6) ou **Colunas** (Compacta e Lista, de 1 a 3, padrão 1); suas escolhas são lembradas. Embaixo dos jogos fica o link **Editar esta pasta no Home Screen Manager**. Cada um pode ser desligado nas **Opções de pasta**. **Cor de destaque** nas **Opções de pastas e ícones** define a cor do destaque em volta do jogo selecionado: **Estilo PS5** (o padrão, o anel em movimento que a própria Biblioteca de jogos do PS5 usa), branco, dourado, azul PlayStation ou uma das cores de pasta.
+- A página da pasta mostra no topo a imagem e o nome da pasta, uma linha com a quantidade, o botão **Ordenar por** e o menu **Exibição** (**Ícones** com as imagens, **Compacta** com imagem e título em uma linha, ou **Lista** só com os títulos) e ao lado um menu para **Ícones por linha** (Ícones, de 5 a 10, padrão 6) ou **Colunas** (Compacta e Lista, de 1 a 3, padrão 1); suas escolhas são lembradas. Embaixo dos jogos fica o link **Editar esta pasta no Home Screen Manager**. Cada um pode ser desligado nas **Opções de pasta**. **Cor de destaque**, na linha do **Ordenar por** da página da pasta, define a cor do destaque em volta do jogo selecionado: **Estilo PS5** (o padrão, o anel em movimento que a própria Biblioteca de jogos do PS5 usa), branco, dourado, azul PlayStation ou uma das cores de pasta.
 - Uma pasta fica na aba em que foi criada. A aba é escolhida ao criar a pasta; a página de edição não tem escolha de aba. Para ter uma pasta na outra aba, crie uma nova lá.
 - Adicionar um ícone passa pelo instalador do console, o que normalmente leva cerca de 10 segundos, mas pode levar até cerca de 100 segundos em firmwares mais novos. O editor de pastas avisa isso acima dos botões, o menu mostra **Criando pasta…** e espera, e o Home Screen Manager continua respondendo enquanto isso. Durante a instalação, o console traz de volta os jogos ocultos em pastas; o Home Screen Manager oculta cada um de novo na hora. A pasta nova ou alterada aparece sem reiniciar a tela inicial. Salvar uma pasta sem alterar nada não faz nada e diz **Nada foi alterado**.
 - Editar uma pasta que já existe (nome, cor, jogos, imagem) é gravado direto no banco de dados da tela inicial sempre que possível, o que leva segundos. Criar uma pasta, trocar o plano de fundo dela, ou uma pasta cujo ícone não pode ser atualizado assim, passam pelo instalador.
@@ -148,10 +183,10 @@ A imagem é convertida uma vez para cada formato de arquivo e o resultado é com
 
 **Imagens dos ícones do sistema.** A imagem da PlayStation Store, PlayStation Plus, Biblioteca de jogos, Biblioteca de aplicativos, Galeria de mídia, Explorar, TV e vídeo, Música e Todos os aplicativos pode ser trocada no editor como a de um jogo (**Editar** ao lado do ícone, só ali, não na alteração em lote). Essas imagens são arquivos do console (`icon0.png` dentro da pasta do próprio ícone em `/system_ex/rnps/apps`, ou em `/mnt/rnps/apps` em firmwares que mantêm uma cópia ativa, que é usada primeiro). Na primeira vez que um ícone é alterado, o arquivo dele é copiado para `/data/homescreenmanager/sysicon`, e **Usar o original nos selecionados** (com a opção marcada) ou **Usar o original em todos** o recoloca byte a byte (**Usar o original em todos** também cobre esses). A tela inicial mostra a nova imagem depois de reiniciar.
 
-<a name="redirect-where-system-tiles-open"></a>
-## Redirecionar onde os ícones do sistema abrem
+<a name="ps-store-ps-and-welcome-hub-tiles"></a>
+## Ícones da PS Store, PS+ e Hub de Boas-vindas
 
-Na seção **Redirecionar onde os ícones do sistema abrem**, os ícones da PlayStation Store, do PlayStation Plus e do Hub de Boas-vindas podem abrir outra coisa: um link da lista, um que você digita (uma página web ou um link do console), ou **Abrir qualquer aplicativo ou jogo instalado no console**, que lista o que está instalado para o ícone abrir o que você escolher. Um aplicativo que só abre uma página web (PS4Mount ou ShadowMount+, por exemplo) é aberto no próprio endereço. O ícone recebe o nome do que ele abre, e o menu mostra **Abre como …** com esse nome. Toque em **Usar este link** para aplicar; a tela inicial é atualizada sozinha.
+Na seção **Ícones da PS Store, PS+ e Hub de Boas-vindas**, os ícones da PlayStation Store, do PlayStation Plus e do Hub de Boas-vindas podem abrir outra coisa: um link da lista, um que você digita (uma página web ou um link do console), ou **Abrir qualquer aplicativo ou jogo instalado no console**, que lista o que está instalado para o ícone abrir o que você escolher. Um aplicativo que só abre uma página web (PS4Mount ou ShadowMount+, por exemplo) é aberto no próprio endereço. O ícone recebe o nome do que ele abre, e o menu mostra **Abre como …** com esse nome. Toque em **Usar este link** para aplicar; a tela inicial é atualizada sozinha.
 
 - **Usar também a imagem dele** (ao lado da lista de aplicativos e jogos) coloca também a imagem desse aplicativo ou jogo no ícone. A imagem é gravada no próprio arquivo de imagem do ícone, do jeito que você trocaria à mão, então o console não consegue recolocar a própria imagem durante uma instalação. A imagem do próprio ícone é guardada e volta quando o ícone abre outra coisa ou recebe de volta o próprio link.
 - **Limpar o plano de fundo da PlayStation Store** (só no ícone da PlayStation Store) remove a mensagem "Você não está conectado" e o botão de entrar da tela atrás do ícone. Só funciona junto com um link: escolha um link, marque a caixa e toque em **Usar este link**. Desmarque e toque em **Usar este link** para desligar.

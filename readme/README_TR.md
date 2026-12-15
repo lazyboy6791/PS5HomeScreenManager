@@ -9,13 +9,48 @@
 ---
 
 **PS5 ana ekranınızda her şeyi yapar, o kadar.**<br>
-Klasör oluşturun; müziği, avatarları, kutucuk simgelerini, arka planları değiştirin;<br>herhangi bir kutucuğu yeniden sıralayın, gizleyin, yeniden adlandırın ve çok daha fazlası...
+Klasör oluşturun; özel yazı tipleri, temalar, müzik, avatarlar, kutucuk simgeleri,<br>sabit ve canlı arka planlar; herhangi bir kutucuğu yeniden sıralayın, yeniden adlandırın, gizleyin ve çok daha fazlası...
 
 ![Platform Playstation 5](https://img.shields.io/badge/Platform-PlayStation%205-003791?style=flat&amp;logo=playstation)
 ![Tested on FW 13.60](https://img.shields.io/badge/tested-FW%2013.60-2ea44f)
 ![Version 2.4](https://img.shields.io/badge/version-2.4-7a4bf2)
 ![License GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-555)
 
+</div>
+
+---
+
+<div align="center">
+<details>
+<summary><b>📸 Birkaç ekran görüntüsü için tıklayın 📸</b></summary>
+<br>
+<div align="left">
+<b>Klasör düzeni "Izgara 2x2"</b>
+<img src="../assets/screenshot004.png" alt="Klasör düzeni Izgara 2x2">
+<br>
+<b>Klasör düzeni "Izgara 3x3"</b>
+<img src="../assets/screenshot005.png" alt="Klasör düzeni Izgara 3x3">
+<br>
+<b>Klasör düzeni "Öne çıkan"</b>
+<img src="../assets/screenshot002.png" alt="Klasör düzeni Öne çıkan">
+<br>
+<b>Klasör düzeni "Yığın"</b>
+<img src="../assets/screenshot003.png" alt="Klasör düzeni Yığın">
+<br>
+<b>Açık klasörde Simgeler görünümü</b>
+<img src="../assets/screenshot006.png" alt="Açık klasörde Simgeler görünümü">
+<br>
+<b>Açık klasörde Sıkı görünümü</b>
+<img src="../assets/screenshot007.png" alt="Açık klasörde Sıkı görünümü">
+<br>
+<b>Açık klasörde Liste görünümü</b>
+<img src="../assets/screenshot008.png" alt="Açık klasörde Liste görünümü">
+<br>
+<b>PS Store, PS+ ve Hoş Geldiniz merkezi kutucukları istediğiniz yeri açar</b>
+<img src="../assets/screenshot001.png" alt="PS Store, PS+ ve Hoş Geldiniz merkezi kutucukları istediğiniz yeri açar">
+<br>
+</details>
+</div>
 </div>
 
 ---
@@ -41,7 +76,7 @@ Klasör oluşturun; müziği, avatarları, kutucuk simgelerini, arka planları d
    - **[Özel ana ekran müziği](#home-screen-music)**
    - **[Özel sistem yazı tipi](#system-font)**
    - **[Oyun adlarını temizleyin](#clean-up-game-names)**
-   - **[Sistem kutucuklarının açıldığı yeri yönlendirin](#redirect-where-system-tiles-open)**
+   - **[PS Store, PS+ ve Hoş Geldiniz merkezi kutucuklarıin](#ps-store-ps-and-welcome-hub-tiles)**
    - **[Sessiz Autoload](#start-up-options)**
    - **[Tüm özelleştirmelerinizi dışa ve içe aktarın](#export--import)**
    - **[PlayStation 5 uygulaması](#playstation-5-app)**
@@ -100,12 +135,12 @@ Home Screen Manager'ı kurmanın 2 yolu var. En iyi sonuç için ikisini de kull
 
 1. **Klasörler ve kutucuklar**
 2. **Klasör ve kutucuk seçenekleri**
-3. **Arka planlar**
-4. **Profil resimleri**
-5. **Ana ekran müziği**
-6. **Sistem yazı tipi**
-7. **Oyun adlarını temizle**
-8. **Sistem kutucuklarının açıldığı yeri yönlendir**
+3. **PS Store, PS+ ve Hoş Geldiniz merkezi kutucukları**
+4. **Arka planlar**
+5. **Profil resimleri**
+6. **Ana ekran müziği**
+7. **Sistem yazı tipi**
+8. **Oyun adlarını temizle**
 9. **Başlangıç seçenekleri**
 10. **Güncelleme ayarları**
 11. **Dışa ve içe aktar**
@@ -119,12 +154,12 @@ Home Screen Manager'ı kurmanın 2 yolu var. En iyi sonuç için ikisini de kull
 Klasör, **Oyunlar** veya **Medya** sekmesindeki bir kutucuktur. Seçtiğinizde Oyun Kütüphanesi'ne benzeyen bir sayfa açılır: bir oyun seçin, başlasın.
 
 - Bir klasördeki oyunlar ana ekrandan gizlenir. Bir oyun birden fazla klasörde olabilir ve bunlardan birinde olduğu sürece gizli kalır. Son klasöründen çıkarın, geri gelir; daha önce siz gizlemediyseniz.
-- Klasöre bir renk verin veya **renk yok** (saydam) için damalı kutuyu seçin.
+- Klasöre bir renk verin (**PS5 tarzı**, PS5'in kendi vurgu halkasının renklerinin sabit bir karışımıdır) veya **renk yok** (saydam) için damalı kutuyu seçin.
 - Oyunları klasör resmi olarak kullanın (beş stil: Izgara 2×2, Izgara 3×3, Yığın, Öne çıkan, Tekli) veya kendi resminizi ve arka planınızı seçin. Seçtiğiniz her resim önce bir kırpma ve yakınlaştırma penceresi açar.
 - Payload Manager gibi web uygulamaları da klasörlere girebilir. Birini seçmek sayfasını açar.
 - Başka bir oyun çalışıyorsa klasör sayfası onu kapatmadan önce sorar.
 - Yön tuşları klasör sayfasında çalışır. Klasör açılınca ilk oyun vurgulanır, yön tuşları vurguyu taşır ve X vurgulanan oyunu başlatır. İşaretçiyi hareket ettirmek kontrolü yeniden işaretçiye verir.
-- Klasör sayfası üstte klasörün resmini ve adını, sayıyı, **Sırala** düğmesini ve **Görünüm** menüsünü (**Simgeler** resimlerle, **Sıkı** resim ve başlık bir satırda, **Liste** yalnızca başlıklarla) içeren bir satırı ve yanında **Satır başına kutucuk** (Simgeler, 5 ile 10 arası, varsayılan 6) veya **Sütunlar** (Sıkı ve Liste, 1 ile 3 arası, varsayılan 1) için bir menü gösterir; seçimleriniz hatırlanır. Oyunların altında **Bu klasörü Home Screen Manager'da düzenle** bağlantısı vardır. Her biri **Klasör seçenekleri**'nden kapatılabilir. **Klasör ve kutucuk seçenekleri**'ndeki **Vurgu rengi**, seçili oyunun çevresindeki vurgunun rengini belirler: **PS5 tarzı** (varsayılan, PS5'in kendi Oyun Kütüphanesi'nin kullandığı dönen halka), beyaz, altın, PlayStation mavisi veya klasör renklerinden biri.
+- Klasör sayfası üstte klasörün resmini ve adını, sayıyı, **Sırala** düğmesini ve **Görünüm** menüsünü (**Simgeler** resimlerle, **Sıkı** resim ve başlık bir satırda, **Liste** yalnızca başlıklarla) içeren bir satırı ve yanında **Satır başına kutucuk** (Simgeler, 5 ile 10 arası, varsayılan 6) veya **Sütunlar** (Sıkı ve Liste, 1 ile 3 arası, varsayılan 1) için bir menü gösterir; seçimleriniz hatırlanır. Oyunların altında **Bu klasörü Home Screen Manager'da düzenle** bağlantısı vardır. Her biri **Klasör seçenekleri**'nden kapatılabilir. Klasör sayfasında **Sırala** satırındaki **Vurgu rengi**, seçili oyunun çevresindeki vurgunun rengini belirler: **PS5 tarzı** (varsayılan, PS5'in kendi Oyun Kütüphanesi'nin kullandığı dönen halka), beyaz, altın, PlayStation mavisi veya klasör renklerinden biri.
 - Klasör oluşturulduğu sekmede kalır. Sekme klasör oluşturulurken seçilir; düzenleme sayfasında sekme seçimi yoktur. Diğer sekmede bir klasör için orada yeni bir tane oluşturun.
 - Kutucuk eklemek konsolun yükleyicisinden geçer; bu genelde yaklaşık 10 saniye sürer, ancak yeni yazılımlarda yaklaşık 100 saniyeye kadar sürebilir. Klasör düzenleyicisi bunu düğmelerinin üstünde belirtir, menü **Klasör oluşturuluyor…** gösterip bekler ve Home Screen Manager bu sırada yanıt vermeye devam eder. Kurulum sırasında konsol klasörlerde gizli olan oyunları geri getirir; Home Screen Manager her birini hemen yeniden gizler. Yeni veya değişen klasör ana ekran yeniden başlatılmadan görünür. Hiçbir şey değiştirmeden bir klasörü kaydetmek hiçbir şey yapmaz ve **Hiçbir şey değiştirilmedi** der.
 - Var olan bir klasörü düzenlemek (ad, renk, oyunlar, resim) mümkün olduğunda doğrudan ana ekran veritabanına yazılır ve saniyeler sürer. Klasör oluşturmak, arka planını değiştirmek veya kutucuğu bu şekilde güncellenemeyen bir klasör yükleyiciden geçer.
@@ -148,10 +183,10 @@ Resim her dosya biçimi için bir kez dönüştürülür ve sonuç oyunlar aras�
 
 **Sistem kutucuklarının resimleri.** PlayStation Store, PlayStation Plus, Oyun Kütüphanesi, Uygulama Kütüphanesi, Medya Galerisi, Keşfet, TV ve Video, Müzik ve Tüm Uygulamalar'ın resmi, düzenleyicide bir oyununki gibi değiştirilebilir (kutucuğun yanındaki **Düzenle**, yalnızca orada, toplu değiştiricide değil). Bu resimler konsolun dosyalarıdır (`/system_ex/rnps/apps` altında kutucuğun kendi klasöründeki `icon0.png`, veya canlı bir kopya tutan yazılımlarda önce kullanılan `/mnt/rnps/apps` altında). Bir kutucuk ilk kez değiştirildiğinde kendi dosyası `/data/homescreenmanager/sysicon` klasörüne kopyalanır ve **Seçilenler için orijinali kullan** (seçenek işaretliyken) veya **Hepsi için orijinali kullan** onu bayt bayt geri koyar (**Hepsi için orijinali kullan** bunları da kapsar). Ana ekran yeni resmi yeniden başladıktan sonra gösterir.
 
-<a name="redirect-where-system-tiles-open"></a>
-## Sistem kutucuklarının açıldığı yeri yönlendir
+<a name="ps-store-ps-and-welcome-hub-tiles"></a>
+## PS Store, PS+ ve Hoş Geldiniz merkezi kutucukları
 
-**Sistem kutucuklarının açıldığı yeri yönlendir** bölümünde PlayStation Store, PlayStation Plus ve Hoş Geldiniz merkezi kutucuklarının başka bir şey açması sağlanabilir: listeden bir bağlantı, yazdığınız bir bağlantı (bir web sayfası veya bir konsol bağlantısı) ya da kutucuğun seçtiğinizi açması için yüklü olanları listeleyen **Konsolunuzda yüklü herhangi bir uygulamayı veya oyunu aç**. Yalnızca bir web sayfası açan bir uygulama (örneğin PS4Mount veya ShadowMount+) kendi adresinde açılır. Kutucuk açtığı şeyin adını alır ve menü bu adla **Şu olarak açılır: …** gösterir. Uygulamak için **Bu bağlantıyı kullan**'a basın; ana ekran kendiliğinden yenilenir.
+**PS Store, PS+ ve Hoş Geldiniz merkezi kutucukları** bölümünde PlayStation Store, PlayStation Plus ve Hoş Geldiniz merkezi kutucuklarının başka bir şey açması sağlanabilir: listeden bir bağlantı, yazdığınız bir bağlantı (bir web sayfası veya bir konsol bağlantısı) ya da kutucuğun seçtiğinizi açması için yüklü olanları listeleyen **Konsolunuzda yüklü herhangi bir uygulamayı veya oyunu aç**. Yalnızca bir web sayfası açan bir uygulama (örneğin PS4Mount veya ShadowMount+) kendi adresinde açılır. Kutucuk açtığı şeyin adını alır ve menü bu adla **Şu olarak açılır: …** gösterir. Uygulamak için **Bu bağlantıyı kullan**'a basın; ana ekran kendiliğinden yenilenir.
 
 - **Resmini de kullan** (uygulama ve oyun listesinin yanında) o uygulamanın veya oyunun resmini de kutucuğa koyar. Resim, elle değiştireceğiniz gibi kutucuğun kendi resim dosyasına yazılır, bu yüzden konsol bir kurulum sırasında kendi resmini geri koyamaz. Kutucuğun kendi resmi saklanır ve kutucuk başka bir şey açtığında veya kendi bağlantısını geri aldığında geri gelir.
 - **PlayStation Store arka planını temizle** (yalnızca PlayStation Store kutucuğu) kutucuğun arkasındaki ekrandan "Oturum açmadınız" mesajını ve oturum açma düğmesini kaldırır. Yalnızca bir bağlantıyla birlikte çalışır: bir bağlantı seçin, kutuyu işaretleyin ve **Bu bağlantıyı kullan**'a basın. Kapatmak için işareti kaldırıp **Bu bağlantıyı kullan**'a basın.

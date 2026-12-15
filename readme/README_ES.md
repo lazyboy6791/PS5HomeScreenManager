@@ -9,13 +9,48 @@
 ---
 
 **Solo hace todo en la pantalla de inicio de tu PS5.**<br>
-Crea carpetas; cambia tu música, avatares, iconos y fondos;<br>reorganiza, oculta y cambia el nombre de cualquier icono, y mucho más...
+Crea carpetas; fuentes, temas, música, avatares e iconos personalizados,<br>fondos fijos y animados; reorganiza, cambia el nombre y oculta cualquier icono, y mucho más...
 
 ![Platform Playstation 5](https://img.shields.io/badge/Platform-PlayStation%205-003791?style=flat&amp;logo=playstation)
 ![Tested on FW 13.60](https://img.shields.io/badge/tested-FW%2013.60-2ea44f)
 ![Version 2.4](https://img.shields.io/badge/version-2.4-7a4bf2)
 ![License GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-555)
 
+</div>
+
+---
+
+<div align="center">
+<details>
+<summary><b>📸 Haz clic para ver algunas capturas de pantalla 📸</b></summary>
+<br>
+<div align="left">
+<b>Diseño de carpeta "Cuadrícula 2x2"</b>
+<img src="../assets/screenshot004.png" alt="Diseño de carpeta Cuadrícula 2x2">
+<br>
+<b>Diseño de carpeta "Cuadrícula 3x3"</b>
+<img src="../assets/screenshot005.png" alt="Diseño de carpeta Cuadrícula 3x3">
+<br>
+<b>Diseño de carpeta "Destacado"</b>
+<img src="../assets/screenshot002.png" alt="Diseño de carpeta Destacado">
+<br>
+<b>Diseño de carpeta "Pila"</b>
+<img src="../assets/screenshot003.png" alt="Diseño de carpeta Pila">
+<br>
+<b>Vista Iconos en una carpeta abierta</b>
+<img src="../assets/screenshot006.png" alt="Vista Iconos en una carpeta abierta">
+<br>
+<b>Vista Compacta en una carpeta abierta</b>
+<img src="../assets/screenshot007.png" alt="Vista Compacta en una carpeta abierta">
+<br>
+<b>Vista Lista en una carpeta abierta</b>
+<img src="../assets/screenshot008.png" alt="Vista Lista en una carpeta abierta">
+<br>
+<b>Los iconos de PS Store, PS+ y Centro de bienvenida abren lo que quieras</b>
+<img src="../assets/screenshot001.png" alt="Los iconos de PS Store, PS+ y Centro de bienvenida abren lo que quieras">
+<br>
+</details>
+</div>
 </div>
 
 ---
@@ -41,7 +76,7 @@ Crea carpetas; cambia tu música, avatares, iconos y fondos;<br>reorganiza, ocul
    - **[Música de inicio personalizada](#home-screen-music)**
    - **[Fuente del sistema personalizada](#system-font)**
    - **[Limpiar nombres de juegos](#clean-up-game-names)**
-   - **[Redirigir dónde se abren tus iconos del sistema](#redirect-where-system-tiles-open)**
+   - **[Redirigir dónde se abren tus iconos del sistema](#ps-store-ps-and-welcome-hub-tiles)**
    - **[Autoload silencioso](#start-up-options)**
    - **[Exportar e importar todas tus personalizaciones](#export--import)**
    - **[Aplicación de PlayStation 5](#playstation-5-app)**
@@ -100,12 +135,12 @@ Hay 2 formas de instalar Home Screen Manager. Para mejores resultados usa las do
 
 1. **Carpetas e iconos**
 2. **Opciones de carpetas e iconos**
-3. **Fondos**
-4. **Fotos de perfil**
-5. **Música de la pantalla de inicio**
-6. **Fuente del sistema**
-7. **Limpiar nombres de juegos**
-8. **Redirigir dónde se abren los iconos del sistema**
+3. **Iconos de PS Store, PS+ y Centro de bienvenida**
+4. **Fondos**
+5. **Fotos de perfil**
+6. **Música de la pantalla de inicio**
+7. **Fuente del sistema**
+8. **Limpiar nombres de juegos**
 9. **Opciones de inicio**
 10. **Ajustes de actualización**
 11. **Exportar e importar**
@@ -119,12 +154,12 @@ La lista **Idioma** de arriba, debajo del botón Modo claro, muestra el menú, l
 Una carpeta es un icono en la pestaña **Juegos** o **Multimedia**. Al seleccionarla se abre una página que se parece a la Biblioteca de juegos: elige un juego y se inicia.
 
 - Los juegos de una carpeta se ocultan de la pantalla de inicio. Un juego puede estar en más de una carpeta y sigue oculto mientras esté en alguna de ellas. Sácalo de su última carpeta y vuelve, salvo que lo hubieras ocultado antes.
-- Dale un color a la carpeta, o elige la muestra de cuadros para **sin color** (transparente).
+- Dale un color a la carpeta (**Estilo PS5** es una mezcla fija de los colores del anillo de resaltado de la PS5), o elige la muestra de cuadros para **sin color** (transparente).
 - Usa los juegos como imagen de la carpeta (cinco estilos: Cuadrícula 2×2, Cuadrícula 3×3, Pila, Destacado, Única), o elige tu propia imagen y fondo. Cada imagen que eliges abre primero una ventana de recorte y zoom.
 - Las aplicaciones web como Payload Manager también pueden ir en carpetas. Al seleccionar una se abre su página.
 - Si hay otro juego en marcha, la página de la carpeta pregunta antes de cerrarlo.
 - La cruceta funciona en la página de la carpeta. Al abrir una carpeta se resalta el primer juego, la cruceta mueve el resaltado y X inicia el juego resaltado. Al mover el puntero, este vuelve a tomar el control.
-- La página de la carpeta muestra arriba la imagen y el nombre de la carpeta, una fila con el número, el botón **Ordenar por** y el menú **Vista** (**Iconos** con las imágenes, **Compacta** con la imagen y el título en una fila, o **Lista** solo con los títulos) y a su lado un menú para **Iconos por fila** (Iconos, de 5 a 10, 6 por defecto) o **Columnas** (Compacta y Lista, de 1 a 3, 1 por defecto); tus elecciones se recuerdan. Debajo de los juegos está el enlace **Editar esta carpeta en Home Screen Manager**. Cada uno se puede desactivar en las **Opciones de carpeta**. **Color de resaltado** en las **Opciones de carpetas e iconos** fija el color del resaltado alrededor del juego seleccionado: **Estilo PS5** (predeterminado, el anillo en movimiento que usa la propia Biblioteca de juegos de la PS5), blanco, dorado, azul PlayStation o uno de los colores de carpeta.
+- La página de la carpeta muestra arriba la imagen y el nombre de la carpeta, una fila con el número, el botón **Ordenar por** y el menú **Vista** (**Iconos** con las imágenes, **Compacta** con la imagen y el título en una fila, o **Lista** solo con los títulos) y a su lado un menú para **Iconos por fila** (Iconos, de 5 a 10, 6 por defecto) o **Columnas** (Compacta y Lista, de 1 a 3, 1 por defecto); tus elecciones se recuerdan. Debajo de los juegos está el enlace **Editar esta carpeta en Home Screen Manager**. Cada uno se puede desactivar en las **Opciones de carpeta**. **Color de resaltado**, en la fila de **Ordenar por** de la página de la carpeta, fija el color del resaltado alrededor del juego seleccionado: **Estilo PS5** (predeterminado, el anillo en movimiento que usa la propia Biblioteca de juegos de la PS5), blanco, dorado, azul PlayStation o uno de los colores de carpeta.
 - Una carpeta se queda en la pestaña en la que se creó. La pestaña se elige al crearla; la página de edición no tiene elección de pestaña. Para tener una carpeta en la otra pestaña, crea una nueva allí.
 - Añadir un icono pasa por el instalador de la consola, que suele tardar unos 10 segundos pero puede tardar hasta unos 100 segundos en firmwares más nuevos. El editor de carpetas lo avisa encima de sus botones, el menú muestra **Creando carpeta…** y espera, y Home Screen Manager sigue respondiendo mientras tanto. Durante la instalación, la consola vuelve a mostrar los juegos ocultos en carpetas; Home Screen Manager vuelve a ocultar cada uno enseguida. La carpeta nueva o cambiada aparece sin reiniciar la pantalla de inicio. Guardar una carpeta sin cambiar nada no hace nada y dice **No se ha cambiado nada**.
 - Editar una carpeta que ya existe (nombre, color, juegos, imagen) se escribe directamente en la base de datos de la pantalla de inicio siempre que es posible, lo que tarda segundos. Crear una carpeta, cambiar su fondo, o una carpeta cuyo icono no se puede actualizar así, pasan por el instalador.
@@ -148,10 +183,10 @@ La imagen se convierte una vez por cada formato de archivo y el resultado se com
 
 **Imágenes de los iconos del sistema.** La imagen de PlayStation Store, PlayStation Plus, Biblioteca de juegos, Biblioteca de aplicaciones, Galería de contenido multimedia, Explorar, TV y vídeo, Música y Todas las aplicaciones se puede cambiar en el editor como la de un juego (**Editar** junto al icono, solo ahí, no en el cambio en bloque). Estas imágenes son archivos de la consola (`icon0.png` dentro de la carpeta propia del icono en `/system_ex/rnps/apps`, o en `/mnt/rnps/apps` en firmwares que guardan una copia activa, que se usa primero). La primera vez que se cambia un icono, su archivo se copia a `/data/homescreenmanager/sysicon`, y **Usar el original en los seleccionados** (con la opción marcada) o **Usar el original en todos** lo devuelve byte a byte (**Usar el original en todos** también los cubre). La pantalla de inicio muestra una imagen nueva después de reiniciarse.
 
-<a name="redirect-where-system-tiles-open"></a>
-## Redirigir dónde se abren los iconos del sistema
+<a name="ps-store-ps-and-welcome-hub-tiles"></a>
+## Iconos de PS Store, PS+ y Centro de bienvenida
 
-En la sección **Redirigir dónde se abren los iconos del sistema**, los iconos de PlayStation Store, PlayStation Plus y Centro de bienvenida pueden abrir otra cosa: un enlace de la lista, uno que escribas (una página web o un enlace de consola), o **Abrir cualquier aplicación o juego instalado en tu consola**, que lista lo instalado para que el icono abra el que elijas. Una aplicación que solo abre una página web (PS4Mount o ShadowMount+, por ejemplo) se abre en su propia dirección. El icono toma el nombre de lo que abre, y el menú muestra **Se abre como …** con ese nombre. Pulsa **Usar este enlace** para aplicarlo; la pantalla de inicio se actualiza sola.
+En la sección **Iconos de PS Store, PS+ y Centro de bienvenida**, los iconos de PlayStation Store, PlayStation Plus y Centro de bienvenida pueden abrir otra cosa: un enlace de la lista, uno que escribas (una página web o un enlace de consola), o **Abrir cualquier aplicación o juego instalado en tu consola**, que lista lo instalado para que el icono abra el que elijas. Una aplicación que solo abre una página web (PS4Mount o ShadowMount+, por ejemplo) se abre en su propia dirección. El icono toma el nombre de lo que abre, y el menú muestra **Se abre como …** con ese nombre. Pulsa **Usar este enlace** para aplicarlo; la pantalla de inicio se actualiza sola.
 
 - **Usar también su imagen** (junto a la lista de aplicaciones y juegos) pone también la imagen de esa aplicación o juego en el icono. La imagen se escribe en el archivo de imagen propio del icono, como lo reemplazarías a mano, así que la consola no puede volver a poner su propia imagen durante una instalación. La imagen propia del icono se guarda y vuelve cuando el icono abre otra cosa o recupera su propio enlace.
 - **Limpiar el fondo de PlayStation Store** (solo icono de PlayStation Store) quita el mensaje "No has iniciado sesión" y el botón de iniciar sesión de la pantalla detrás del icono. Solo funciona junto con un enlace: elige un enlace, marca la casilla y pulsa **Usar este enlace**. Desmárcala y pulsa **Usar este enlace** para desactivarlo.

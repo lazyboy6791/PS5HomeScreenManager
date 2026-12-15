@@ -9,13 +9,48 @@
 ---
 
 **Fa solo tutto sulla schermata Home della tua PS5.**<br>
-Crea cartelle; cambia musica, avatar, icone dei riquadri e sfondi;<br>riordina, nascondi e rinomina qualsiasi riquadro, e molto altro...
+Crea cartelle; caratteri, temi, musica, avatar e icone dei riquadri personalizzati,<br>sfondi statici e animati; riordina, rinomina e nascondi qualsiasi riquadro, e molto altro...
 
 ![Platform Playstation 5](https://img.shields.io/badge/Platform-PlayStation%205-003791?style=flat&amp;logo=playstation)
 ![Tested on FW 13.60](https://img.shields.io/badge/tested-FW%2013.60-2ea44f)
 ![Version 2.4](https://img.shields.io/badge/version-2.4-7a4bf2)
 ![License GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-555)
 
+</div>
+
+---
+
+<div align="center">
+<details>
+<summary><b>📸 Clicca per vedere alcuni screenshot 📸</b></summary>
+<br>
+<div align="left">
+<b>Layout della cartella "Griglia 2x2"</b>
+<img src="../assets/screenshot004.png" alt="Layout della cartella Griglia 2x2">
+<br>
+<b>Layout della cartella "Griglia 3x3"</b>
+<img src="../assets/screenshot005.png" alt="Layout della cartella Griglia 3x3">
+<br>
+<b>Layout della cartella "In evidenza"</b>
+<img src="../assets/screenshot002.png" alt="Layout della cartella In evidenza">
+<br>
+<b>Layout della cartella "Pila"</b>
+<img src="../assets/screenshot003.png" alt="Layout della cartella Pila">
+<br>
+<b>Vista Icone in una cartella aperta</b>
+<img src="../assets/screenshot006.png" alt="Vista Icone in una cartella aperta">
+<br>
+<b>Vista Compatta in una cartella aperta</b>
+<img src="../assets/screenshot007.png" alt="Vista Compatta in una cartella aperta">
+<br>
+<b>Vista Elenco in una cartella aperta</b>
+<img src="../assets/screenshot008.png" alt="Vista Elenco in una cartella aperta">
+<br>
+<b>I riquadri di PS Store, PS+ e Hub di benvenuto aprono quello che vuoi</b>
+<img src="../assets/screenshot001.png" alt="I riquadri di PS Store, PS+ e Hub di benvenuto aprono quello che vuoi">
+<br>
+</details>
+</div>
 </div>
 
 ---
@@ -41,7 +76,7 @@ Crea cartelle; cambia musica, avatar, icone dei riquadri e sfondi;<br>riordina, 
    - **[Musica della schermata Home personalizzata](#home-screen-music)**
    - **[Carattere di sistema personalizzato](#system-font)**
    - **[Pulisci i nomi dei giochi](#clean-up-game-names)**
-   - **[Reindirizza dove si aprono i riquadri di sistema](#redirect-where-system-tiles-open)**
+   - **[Riquadri di PS Store, PS+ e Hub di benvenuto](#ps-store-ps-and-welcome-hub-tiles)**
    - **[Autoload silenzioso](#start-up-options)**
    - **[Esporta e importa tutte le tue personalizzazioni](#export--import)**
    - **[App per PlayStation 5](#playstation-5-app)**
@@ -100,12 +135,12 @@ Ci sono 2 modi per installare Home Screen Manager. Per i risultati migliori usal
 
 1. **Cartelle e riquadri**
 2. **Opzioni di cartelle e riquadri**
-3. **Sfondi**
-4. **Immagini del profilo**
-5. **Musica della schermata Home**
-6. **Carattere di sistema**
-7. **Pulisci i nomi dei giochi**
-8. **Reindirizza dove si aprono i riquadri di sistema**
+3. **Riquadri di PS Store, PS+ e Hub di benvenuto**
+4. **Sfondi**
+5. **Immagini del profilo**
+6. **Musica della schermata Home**
+7. **Carattere di sistema**
+8. **Pulisci i nomi dei giochi**
 9. **Opzioni di avvio**
 10. **Impostazioni di aggiornamento**
 11. **Esporta e importa**
@@ -119,12 +154,12 @@ L'elenco **Lingua** in alto, sotto il pulsante Modalità chiara, mostra il menu,
 Una cartella è un riquadro nella scheda **Giochi** o **Multimedia**. Selezionandola si apre una pagina che somiglia alla Raccolta di giochi: scegli un gioco e si avvia.
 
 - I giochi in una cartella vengono nascosti dalla schermata Home. Un gioco può stare in più cartelle e resta nascosto finché è in una di esse. Toglilo dalla sua ultima cartella e torna, a meno che non lo avessi nascosto prima.
-- Dai un colore alla cartella, o scegli il riquadro a scacchi per **nessun colore** (trasparente).
+- Dai un colore alla cartella (**Stile PS5** è una miscela fissa dei colori dell'anello di evidenziazione della PS5), o scegli il riquadro a scacchi per **nessun colore** (trasparente).
 - Usa i giochi come immagine della cartella (cinque stili: Griglia 2×2, Griglia 3×3, Pila, In evidenza, Singola), o scegli una tua immagine e un tuo sfondo. Ogni immagine scelta apre prima una finestra di ritaglio e zoom.
 - Anche le app web come Payload Manager possono stare nelle cartelle. Selezionandone una si apre la sua pagina.
 - Se è in esecuzione un altro gioco, la pagina della cartella chiede prima di chiuderlo.
 - La croce direzionale funziona nella pagina della cartella. All'apertura di una cartella il primo gioco è evidenziato, la croce sposta l'evidenziazione e X avvia il gioco evidenziato. Muovere il puntatore ridà il controllo al puntatore.
-- La pagina della cartella mostra in alto l'immagine e il nome della cartella, una riga con il conteggio, il pulsante **Ordina per** e il menu **Vista** (**Icone** con le immagini, **Compatta** con immagine e titolo in una riga, o **Elenco** solo con i titoli) e accanto un menu per **Riquadri per riga** (Icone, da 5 a 10, predefinito 6) o **Colonne** (Compatta ed Elenco, da 1 a 3, predefinito 1); le tue scelte vengono ricordate. Sotto i giochi c'è il link **Modifica questa cartella in Home Screen Manager**. Ognuno si può disattivare nelle **Opzioni della cartella**. **Colore di evidenziazione** nelle **Opzioni di cartelle e riquadri** imposta il colore dell'evidenziazione intorno al gioco selezionato: **Stile PS5** (predefinito, l'anello in movimento usato dalla Raccolta di giochi della PS5 stessa), bianco, oro, blu PlayStation o uno dei colori delle cartelle.
+- La pagina della cartella mostra in alto l'immagine e il nome della cartella, una riga con il conteggio, il pulsante **Ordina per** e il menu **Vista** (**Icone** con le immagini, **Compatta** con immagine e titolo in una riga, o **Elenco** solo con i titoli) e accanto un menu per **Riquadri per riga** (Icone, da 5 a 10, predefinito 6) o **Colonne** (Compatta ed Elenco, da 1 a 3, predefinito 1); le tue scelte vengono ricordate. Sotto i giochi c'è il link **Modifica questa cartella in Home Screen Manager**. Ognuno si può disattivare nelle **Opzioni della cartella**. **Colore di evidenziazione**, nella riga di **Ordina per** della pagina della cartella, imposta il colore dell'evidenziazione intorno al gioco selezionato: **Stile PS5** (predefinito, l'anello in movimento usato dalla Raccolta di giochi della PS5 stessa), bianco, oro, blu PlayStation o uno dei colori delle cartelle.
 - Una cartella resta nella scheda in cui è stata creata. La scheda si sceglie alla creazione; la pagina di modifica non ha la scelta della scheda. Per avere una cartella nell'altra scheda, creane una nuova lì.
 - Aggiungere un riquadro passa dal programma di installazione della console, che di solito impiega circa 10 secondi ma può arrivare a circa 100 secondi sui firmware più recenti. L'editor delle cartelle lo avvisa sopra i pulsanti, il menu mostra **Creazione cartella…** e attende, e Home Screen Manager continua a rispondere nel frattempo. Durante l'installazione la console riporta i giochi nascosti nelle cartelle; Home Screen Manager li nasconde di nuovo subito, uno per uno. La cartella nuova o modificata compare senza riavviare la schermata Home. Salvare una cartella senza cambiare nulla non fa niente e dice **Non è stato cambiato nulla**.
 - La modifica di una cartella esistente (nome, colore, giochi, immagine) viene scritta direttamente nel database della schermata Home ogni volta che è possibile, e richiede pochi secondi. Creare una cartella, cambiarne lo sfondo, o una cartella il cui riquadro non si può aggiornare così, passano dal programma di installazione.
@@ -148,10 +183,10 @@ L'immagine viene convertita una volta per ogni formato di file e il risultato vi
 
 **Immagini dei riquadri di sistema.** L'immagine di PlayStation Store, PlayStation Plus, Raccolta di giochi, Raccolta app, Galleria multimediale, Esplora, TV e video, Musica e Tutte le app si può cambiare nell'editor come quella di un gioco (**Modifica** accanto al riquadro, solo lì, non nella modifica in blocco). Queste immagini sono file della console (`icon0.png` nella cartella del riquadro sotto `/system_ex/rnps/apps`, o sotto `/mnt/rnps/apps` sui firmware che tengono una copia attiva, usata per prima). La prima volta che un riquadro viene modificato, il suo file viene copiato in `/data/homescreenmanager/sysicon`, e **Usa l'originale per i selezionati** (con l'opzione spuntata) o **Usa l'originale per tutti** lo rimette byte per byte (**Usa l'originale per tutti** copre anche questi). La schermata Home mostra una nuova immagine dopo il riavvio.
 
-<a name="redirect-where-system-tiles-open"></a>
-## Reindirizza dove si aprono i riquadri di sistema
+<a name="ps-store-ps-and-welcome-hub-tiles"></a>
+## Riquadri di PS Store, PS+ e Hub di benvenuto
 
-Nella sezione **Reindirizza dove si aprono i riquadri di sistema**, i riquadri PlayStation Store, PlayStation Plus e Hub di benvenuto possono aprire qualcos'altro: un collegamento dall'elenco, uno che scrivi tu (una pagina web o un collegamento della console), o **Apri qualsiasi app o gioco installato sulla console**, che elenca ciò che è installato così il riquadro apre quello che scegli. Un'app che apre solo una pagina web (PS4Mount o ShadowMount+, per esempio) viene aperta al suo indirizzo. Il riquadro prende il nome di ciò che apre, e il menu mostra **Si apre come …** con quel nome. Premi **Usa questo collegamento** per applicarlo; la schermata Home si aggiorna da sola.
+Nella sezione **Riquadri di PS Store, PS+ e Hub di benvenuto**, i riquadri PlayStation Store, PlayStation Plus e Hub di benvenuto possono aprire qualcos'altro: un collegamento dall'elenco, uno che scrivi tu (una pagina web o un collegamento della console), o **Apri qualsiasi app o gioco installato sulla console**, che elenca ciò che è installato così il riquadro apre quello che scegli. Un'app che apre solo una pagina web (PS4Mount o ShadowMount+, per esempio) viene aperta al suo indirizzo. Il riquadro prende il nome di ciò che apre, e il menu mostra **Si apre come …** con quel nome. Premi **Usa questo collegamento** per applicarlo; la schermata Home si aggiorna da sola.
 
 - **Usa anche la sua immagine** (accanto all'elenco di app e giochi) mette sul riquadro anche l'immagine di quell'app o gioco. L'immagine viene scritta nel file d'immagine del riquadro, come la sostituiresti a mano, quindi la console non può rimettere la sua immagine durante un'installazione. L'immagine propria del riquadro viene conservata e torna quando il riquadro apre qualcos'altro o riprende il suo collegamento.
 - **Pulisci lo sfondo del PlayStation Store** (solo riquadro PlayStation Store) toglie il messaggio "Non hai effettuato l'accesso" e il pulsante di accesso dalla schermata dietro il riquadro. Funziona solo insieme a un collegamento: scegli un collegamento, spunta la casella e premi **Usa questo collegamento**. Togli la spunta e premi **Usa questo collegamento** per disattivarlo.
