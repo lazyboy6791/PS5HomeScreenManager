@@ -17,6 +17,14 @@ Create Folders; Change your Music, Avatars, Tile Icons, Wallpapers;<br>Rearrange
 ![License GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-555)
 
 </div>
+---
+<details>
+<summary><b>📸 Screenshots</b> (click to expand)</summary>
+
+<br>
+img src="assets/screenshot001.png" alt="Redirect PS Store, PS+ & Welcome Hub to anywhere you like">
+<br>
+</details>
 
 ---
 
