@@ -37,6 +37,15 @@ Create Folders; Change your Music, Avatars, Tile Icons, Wallpapers;<br>Rearrange
 <b>Folder Layout "Stack"</b>
 <img src="assets/screenshot003.png" alt="Folder Layout Stack">
 <br>
+<b>Icon View in Opened Folder</b>
+<img src="assets/screenshot006.png" alt="Icon View in Opened Folder">
+<br>
+<b>Compact View in Opened Folder</b>
+<img src="assets/screenshot007.png" alt="Compact View in Opened Folder">
+<br>
+<b>List View in Opened Folder</b>
+<img src="assets/screenshot008.png" alt="List View in Opened Folder">
+<br>
 <b>Redirect the PS Store, PS+ & Welcome Hub Tiles to Anywhere you like</b>
 <img src="assets/screenshot001.png" alt="Redirect PS Store, PS+ & Welcome Hub to anywhere you like">
 <br>
