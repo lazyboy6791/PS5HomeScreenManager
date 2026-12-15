@@ -20,41 +20,6 @@ Create Folders; Change your Music, Avatars, Tile Icons, Wallpapers;<br>Rearrange
 
 ---
 
-<div align="center">
-<details>
-<summary><b>📸 Click to expand for some Screenshots 📸</b></summary>
-<br>
-<div align="left">
-<b>Folder Layout "Grid 2x2"</b>
-<img src="assets/screenshot004.png" alt="Folder Layout "Grid 2x2"">
-<br>
-<b>Folder Layout "Grid 3x3"</b>
-<img src="assets/screenshot005.png" alt="Folder Layout "Grid 3x3"">
-<br>
-<b>Folder Layout "Feature"</b>
-<img src="assets/screenshot002.png" alt="Folder Layout "Feature"">
-<br>
-<b>Folder Layout "Stack"</b>
-<img src="assets/screenshot003.png" alt="Folder Layout Stack">
-<br>
-<b>Icon View in Opened Folder</b>
-<img src="assets/screenshot006.png" alt="Icon View in Opened Folder">
-<br>
-<b>Compact View in Opened Folder</b>
-<img src="assets/screenshot007.png" alt="Compact View in Opened Folder">
-<br>
-<b>List View in Opened Folder</b>
-<img src="assets/screenshot008.png" alt="List View in Opened Folder">
-<br>
-<b>Redirect the PS Store, PS+ & Welcome Hub Tiles to Anywhere you like</b>
-<img src="assets/screenshot001.png" alt="Redirect PS Store, PS+ & Welcome Hub to anywhere you like">
-<br>
-</details>
-</div>
-</div>
-
----
-
 > [!IMPORTANT]
 > Your changes to the home screen stay in place even when the PS5 isn't jailbroken. Home Screen Manager writes them into the console's own database, so they survive restarts and boots. Some features, like opening folders, will not work unless Home Screen Manager is loaded either through autoload, a payload manager or the tile in the media tab after the jailbreak. Read the [Installation Guide](https://github.com/lazyboy6791/PS5HomeScreenManager#installation-guide) for more details. For the best experience access the HSM menu from a PC or phone in the same network as the PS5 under `http://<PS5-IP>:9797`.
 
@@ -75,7 +40,7 @@ Create Folders; Change your Music, Avatars, Tile Icons, Wallpapers;<br>Rearrange
    - **[Custom Home Screen Music](https://github.com/lazyboy6791/PS5HomeScreenManager#home-screen-music)**
    - **[Custom System Font](https://github.com/lazyboy6791/PS5HomeScreenManager#system-font)**
    - **[Clean Up Game Names](https://github.com/lazyboy6791/PS5HomeScreenManager#clean-up-game-names)**
-   - **[Redirect to Where Your System Tiles Open](https://github.com/lazyboy6791/PS5HomeScreenManager#redirect-where-system-tiles-open)**
+   - **[Redirect to Where Your System Tiles Open](https://github.com/lazyboy6791/PS5HomeScreenManager#ps-store-ps-and-welcome-hub-tiles)**
    - **[Quiet Autoload](https://github.com/lazyboy6791/PS5HomeScreenManager#start-up-options)**
    - **[Export & Import All of Your Customizations](https://github.com/lazyboy6791/PS5HomeScreenManager#export--import)**
    - **[Playstaton 5 App](https://github.com/lazyboy6791/PS5HomeScreenManager#playstation-5-app)**
@@ -129,12 +94,12 @@ There are 2 methods to install home screen manager. For best results use both bu
 
 1. **Folders and Tiles**
 2. **Folder and Tile Options**
-3. **Wallpapers**
-4. **Profile Pictures**
-5. **Home Screen Music**
-6. **System Font**
-7. **Clean Up Game Names**
-8. **Redirect Where System Tiles Open**
+3. **PS Store, PS+ and Welcome Hub Tiles**
+4. **Wallpapers**
+5. **Profile Pictures**
+6. **Home Screen Music**
+7. **System Font**
+8. **Clean Up Game Names**
 9. **Start-Up Options**
 10. **Update Settings**
 11. **Export & Import**
@@ -147,12 +112,12 @@ The **Language** list at the top, under the Light mode button, shows the menu, t
 A folder is one tile on the **Games** or **Media** tab. Selecting it opens a page that looks like the Game Library: pick a game and it starts.
 
 - Games in a folder are hidden from the home screen. A game can be in more than one folder, and it stays hidden while it is in any of them. Take it out of its last folder and it comes back, unless you had hidden it before.
-- Give the folder a colour, or choose the chequered swatch for **no colour** (see-through).
+- Give the folder a colour (**PS5 style** is a still blend of the colours of the PS5's own highlight ring), or choose the chequered swatch for **no colour** (see-through).
 - Use the games as the folder picture (five styles: Grid 2×2, Grid 3×3, Stack, Feature, Single), or choose your own picture and background. Every picture you choose opens a crop and zoom window first.
 - Web apps such as Payload Manager can go in folders too. Selecting one opens its page.
 - If another game is running, the folder page asks before closing it.
 - The d-pad works on the folder page. The first game is highlighted when a folder opens, the d-pad moves the highlight, and X starts the highlighted game. Moving the pointer takes over again.
-- The folder page shows the folder's picture and name at the top, a row with the count, the **Sort by** button and the **View** menu (**Icon** with the pictures, **Compact** with the picture and title in a row, or **List** with the titles only) and a menu next to it for **Tiles per row** (Icon, 5 to 10, default 6) or **Columns** (Compact and List, 1 to 3, default 1); your choices are remembered, and an **Edit this folder in Home Screen Manager** link under the games. Each can be switched off in **Folder options**. **Highlight Color** in **Folder and Tile Options** sets the colour of the highlight around the selected game: **PS5 style** (the default, the moving ring the PS5's own Game Library uses), white, gold, PlayStation blue or one of the folder colours.
+- The folder page shows the folder's picture and name at the top, a row with the count, the **Sort by** button and the **View** menu (**Icon** with the pictures, **Compact** with the picture and title in a row, or **List** with the titles only) and a menu next to it for **Tiles per row** (Icon, 5 to 10, default 6) or **Columns** (Compact and List, 1 to 3, default 1); your choices are remembered, and an **Edit this folder in Home Screen Manager** link under the games. Each can be switched off in **Folder options**. **Highlight Color**, in the row with **Sort by** on the folder page, sets the colour of the highlight around the selected game: **PS5 style** (the default, the moving ring the PS5's own Game Library uses), white, gold, PlayStation blue or one of the folder colours.
 - A folder stays in the tab it was created in. The tab is chosen when you create the folder; the edit page has no tab choice. To have a folder in the other tab, create a new one there.
 - Adding a tile goes through the console's installer, which usually takes about 10 seconds but can take up to about 100 seconds on newer firmware. The folder editor warns about this above its buttons, the menu shows **Creating folder…** and waits, and Home Screen Manager keeps answering meanwhile. During the install the console brings back the games hidden in folders; Home Screen Manager hides each one again right away. The new or changed folder shows without a home screen restart. Saving a folder without changing anything does nothing and says **Nothing was changed**.
 - Editing a folder that already exists (name, colour, games, picture) is put straight into the home screen database whenever that is possible, which takes seconds. Creating a folder, changing its background, or a folder whose tile can't be updated that way, go through the installer.
@@ -175,9 +140,9 @@ The picture is converted once for each file format and the result is shared betw
 
 **System tile pictures.** The picture of PlayStation Store, PlayStation Plus, Game Library, App Library, Media Gallery, Explore, TV & Video, Music and All Apps can be changed in the editor like a game's (**Edit** next to the tile, only there, not in the bulk changer). These pictures are files of the console's (`icon0.png` inside the tile's own folder under `/system_ex/rnps/apps`, or under `/mnt/rnps/apps` on firmware that keeps a live copy, which is used first). The first time a tile is changed its own file is copied to `/data/homescreenmanager/sysicon`, and **Use the original for the selected** (with the option ticked) or **Use the original for all** puts it back byte for byte (**Use the original for all** covers these too). The home screen shows a new picture after it restarts.
 
-## Redirect Where System Tiles Open
+## PS Store, PS+ and Welcome Hub Tiles
 
-In the menu section **Redirect Where System Tiles Open**, the PlayStation Store, PlayStation Plus and Welcome tiles can be made to open something else: a link from the list, one you type (a web page, or a console link), or **Open any App or Game Installed on Your Console**, which lists what is installed so the tile opens the one you pick. An app that only opens a web page (PS4Mount or ShadowMount+, for example) is opened at its own address. The tile takes the name of what it opens, and the menu shows **Opens …** with that name. Press **Use this link** to apply it; the home screen refreshes by itself.
+In the menu section **PS Store, PS+ and Welcome Hub Tiles**, the PlayStation Store, PlayStation Plus and Welcome tiles can be made to open something else: a link from the list, one you type (a web page, or a console link), or **Open any App or Game Installed on Your Console**, which lists what is installed so the tile opens the one you pick. An app that only opens a web page (PS4Mount or ShadowMount+, for example) is opened at its own address. The tile takes the name of what it opens, and the menu shows **Opens …** with that name. Press **Use this link** to apply it; the home screen refreshes by itself.
 
 - **Also use its picture** (next to the list of apps and games) puts that app's or game's picture on the tile too. The picture is written into the tile's own picture file, the way you would replace it by hand, so the console can't put its own picture back during an install. The tile's own picture is kept and comes back when the tile opens something else or gets its own link back.
 - **Clean up Playstation Store background** (PlayStation Store tile only) removes the "You're not signed in" message and the sign in button from the screen behind the tile. It only works together with a link: choose a link, tick the box and press **Use this link**. Untick it and press **Use this link** to turn it off.
