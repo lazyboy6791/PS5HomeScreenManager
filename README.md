@@ -25,6 +25,18 @@ Create Folders; Change your Music, Avatars, Tile Icons, Wallpapers;<br>Rearrange
 <summary><b>📸 Click to expand for some Screenshots 📸</b></summary>
 <br>
 <div align="left">
+<b>Folder Layout "Grid 2x2"</b>
+<img src="assets/screenshot004.png" alt="Folder Layout "Grid 2x2"">
+<br>
+<b>Folder Layout "Grid 3x3"</b>
+<img src="assets/screenshot005.png" alt="Folder Layout "Grid 3x3"">
+<br>
+<b>Folder Layout "Feature"</b>
+<img src="assets/screenshot002.png" alt="Folder Layout "Feature"">
+<br>
+<b>Folder Layout "Stack"</b>
+<img src="assets/screenshot003.png" alt="Folder Layout Stack">
+<br>
 <b>Redirect the PS Store, PS+ & Welcome Hub Tiles to Anywhere you like</b>
 <img src="assets/screenshot001.png" alt="Redirect PS Store, PS+ & Welcome Hub to anywhere you like">
 <br>
