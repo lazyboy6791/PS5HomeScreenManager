@@ -20,6 +20,41 @@ Create Folders; Change your Music, Avatars, Tile Icons, Wallpapers;<br>Rearrange
 
 ---
 
+<div align="center">
+<details>
+<summary><b>📸 Click to expand for some Screenshots 📸</b></summary>
+<br>
+<div align="left">
+<b>Folder Layout "Grid 2x2"</b>
+<img src="assets/screenshot004.png" alt="Folder Layout "Grid 2x2"">
+<br>
+<b>Folder Layout "Grid 3x3"</b>
+<img src="assets/screenshot005.png" alt="Folder Layout "Grid 3x3"">
+<br>
+<b>Folder Layout "Feature"</b>
+<img src="assets/screenshot002.png" alt="Folder Layout "Feature"">
+<br>
+<b>Folder Layout "Stack"</b>
+<img src="assets/screenshot003.png" alt="Folder Layout Stack">
+<br>
+<b>Icon View in Opened Folder</b>
+<img src="assets/screenshot006.png" alt="Icon View in Opened Folder">
+<br>
+<b>Compact View in Opened Folder</b>
+<img src="assets/screenshot007.png" alt="Compact View in Opened Folder">
+<br>
+<b>List View in Opened Folder</b>
+<img src="assets/screenshot008.png" alt="List View in Opened Folder">
+<br>
+<b>Redirect the PS Store, PS+ & Welcome Hub Tiles to Anywhere you like</b>
+<img src="assets/screenshot001.png" alt="Redirect PS Store, PS+ & Welcome Hub to anywhere you like">
+<br>
+</details>
+</div>
+</div>
+
+---
+
 > [!IMPORTANT]
 > Your changes to the home screen stay in place even when the PS5 isn't jailbroken. Home Screen Manager writes them into the console's own database, so they survive restarts and boots. Some features, like opening folders, will not work unless Home Screen Manager is loaded either through autoload, a payload manager or the tile in the media tab after the jailbreak. Read the [Installation Guide](https://github.com/lazyboy6791/PS5HomeScreenManager#installation-guide) for more details. For the best experience access the HSM menu from a PC or phone in the same network as the PS5 under `http://<PS5-IP>:9797`.
 
