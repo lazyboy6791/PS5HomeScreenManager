@@ -20,13 +20,15 @@ Create Folders; Change your Music, Avatars, Tile Icons, Wallpapers;<br>Rearrange
 
 ---
 
+<div align="center">
 <details>
-<center><summary><b>📸 Click to expand for some Screenshots 📸</b></summary></center>
+<summary><b>📸 Click to expand for some Screenshots 📸</b></summary>
 <br>
 <b>Redirect the PS Store, PS+ & Welcome Hub Tiles to Anywhere you like</b>
 <img src="assets/screenshot001.png" alt="Redirect PS Store, PS+ & Welcome Hub to anywhere you like">
 <br>
 </details>
+</div>
 
 ---
 
