@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/icon0.png" width="128" alt="Home Screen Manager icon">
+<img src="assets/icon0.png" width="128" alt="Home Screen Manager">
 
 # PS5 Home Screen Manager
 
@@ -26,13 +26,13 @@ Create Folders; Custom Fonts, Themes, Music, Avatars, Tile Icons,<br>Still & Liv
 <br>
 <div align="left">
 <b>Folder Layout "Grid 2x2"</b>
-<img src="assets/screenshot004.png" alt="Folder Layout "Grid 2x2"">
+<img src="assets/screenshot004.png" alt="Folder Layout Grid 2x2">
 <br>
 <b>Folder Layout "Grid 3x3"</b>
-<img src="assets/screenshot005.png" alt="Folder Layout "Grid 3x3"">
+<img src="assets/screenshot005.png" alt="Folder Layout Grid 3x3">
 <br>
 <b>Folder Layout "Feature"</b>
-<img src="assets/screenshot002.png" alt="Folder Layout "Feature"">
+<img src="assets/screenshot002.png" alt="Folder Layout Feature">
 <br>
 <b>Folder Layout "Stack"</b>
 <img src="assets/screenshot003.png" alt="Folder Layout Stack">
@@ -67,15 +67,15 @@ Create Folders; Custom Fonts, Themes, Music, Avatars, Tile Icons,<br>Still & Liv
    - **Rename any Tile**
    - **Hide any Tile**
    - **[Rearrange Tiles and Folders](https://github.com/lazyboy6791/PS5HomeScreenManager#rearrange-tiles-and-folders)**
-   - **Move Tiles and Folders Between Tabs**
+   - **Move Tiles Between Tabs**
    - **Custom Icons on any Tile or Folder**
    - **Start any Game/App from the Menu through PC or Phone**
+   - **[Custom PS Store, PS+ and Welcome Hub Tiles](https://github.com/lazyboy6791/PS5HomeScreenManager#ps-store-ps-and-welcome-hub-tiles)**
    - **[Custom Wallpapers on any Tile or Folder](https://github.com/lazyboy6791/PS5HomeScreenManager#wallpapers)**
-   - **[Custom Profile Picture ((Avatar)](https://github.com/lazyboy6791/PS5HomeScreenManager#profile-pictures)**
+   - **[Custom Profile Picture (Avatar)](https://github.com/lazyboy6791/PS5HomeScreenManager#profile-pictures)**
    - **[Custom Home Screen Music](https://github.com/lazyboy6791/PS5HomeScreenManager#home-screen-music)**
    - **[Custom System Font](https://github.com/lazyboy6791/PS5HomeScreenManager#system-font)**
    - **[Clean Up Game Names](https://github.com/lazyboy6791/PS5HomeScreenManager#clean-up-game-names)**
-   - **[Redirect to Where Your System Tiles Open](https://github.com/lazyboy6791/PS5HomeScreenManager#ps-store-ps-and-welcome-hub-tiles)**
    - **[Quiet Autoload](https://github.com/lazyboy6791/PS5HomeScreenManager#start-up-options)**
    - **[Export & Import All of Your Customizations](https://github.com/lazyboy6791/PS5HomeScreenManager#export--import)**
    - **[Playstaton 5 App](https://github.com/lazyboy6791/PS5HomeScreenManager#playstation-5-app)**
