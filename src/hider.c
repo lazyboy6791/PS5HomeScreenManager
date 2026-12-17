@@ -281,6 +281,7 @@ int hh_open(hh_t *h, const char *app_db, const char *state_db) {
   }
   /* columns added in later versions (fails harmlessly when present) */
   sqlite3_exec(sdb, "ALTER TABLE folders ADD COLUMN style INTEGER NOT NULL DEFAULT 0", NULL, NULL, NULL); /* collage style */
+  sqlite3_exec(sdb, "ALTER TABLE folders ADD COLUMN sort TEXT NOT NULL DEFAULT ''", NULL, NULL, NULL); /* order of the games inside */
   sqlite3_exec(sdb, "ALTER TABLE custom ADD COLUMN bg_file TEXT", NULL, NULL, NULL);
   sqlite3_exec(sdb, "ALTER TABLE custom ADD COLUMN name_src TEXT", NULL, NULL, NULL);    /* 'tool' = Clean Up Game Names */
   sqlite3_exec(sdb, "ALTER TABLE custom ADD COLUMN name_before TEXT", NULL, NULL, NULL); /* a name by hand that the tool replaced */

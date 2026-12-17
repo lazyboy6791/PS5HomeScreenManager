@@ -77,6 +77,13 @@ void folders_forget_pending(void);
 int  folders_install_pending(hh_t *h);
 
 
+/* Order of the games inside a folder's page: "" (the viewer's own choice, as before), "name_asc", "name_desc",
+ * "installed_asc", "installed_desc", "recent_asc", "recent_desc", or "custom" (the order the games are saved in). */
+int  folders_sort_valid(const char *sort);
+int  folders_set_sort(hh_t *h, const char *tid, const char *sort);
+/* When a game was installed (seconds since 1970; 0 if unknown): the creation time of its folder in the apps folder. */
+long long folders_install_time(const char *tid);
+
 int  folders_delete(hh_t *h, const char *tid);
 int  folders_ids(hh_t *h, char (*ids)[16], int max);
 /* Moves a folder's tile to the Games or Media tab. */

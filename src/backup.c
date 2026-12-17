@@ -212,7 +212,7 @@ int backup_export(hh_t *h, const char *settings_path, strbuf_t *out) {
   /* folders, with their games in order and their own picture and background */
   sb_init(&sb);
   sb_puts(&sb, "[");
-  sqlite3_stmt *st = prep(h, "SELECT title_id, name, tab, color, custom_icon, style FROM hh.folders ORDER BY title_id");
+  sqlite3_stmt *st = prep(h, "SELECT title_id, name, tab, color, custom_icon, style, sort FROM hh.folders ORDER BY title_id");
   while (st && sqlite3_step(st) == SQLITE_ROW) {
     const char *id = col(st, 0);
     int icon = 0, bg = 0;
@@ -238,6 +238,8 @@ int backup_export(hh_t *h, const char *settings_path, strbuf_t *out) {
     sb_json_str(&sb, col(st, 2));
     sb_puts(&sb, ",\"color\":");
     sb_json_str(&sb, col(st, 3));
+    sb_puts(&sb, ",\"sort\":");
+    sb_json_str(&sb, col(st, 6));
     sb_printf(&sb, ",\"style\":%d,\"icon\":%s,\"bg\":%s,\"items\":[", sqlite3_column_int(st, 5), icon ? "true" : "false", bg ? "true" : "false");
     sqlite3_stmt *it = prep(h, "SELECT title_id, was_hidden FROM hh.folder_items WHERE folder=?1 ORDER BY pos");
     if (it) {
@@ -729,6 +731,10 @@ int backup_apply(hh_t *h, backup_t *b, backup_progress_t *p, int (*apply_setting
       }
       sb_free(&csv);
       p->folders_made++;
+      char sortv[24] = "";
+      jstr(&d, fo, "sort", sortv, sizeof(sortv));
+      if (sortv[0] && folders_sort_valid(sortv) && folders_set_sort(h, out_id, sortv))
+        problem(p, "folder \"%s\": the sort order was not kept: %s", name, h->err);
       if (nmap < BK_MAX_FOLDERS) {
         snprintf(old_ids[nmap], 16, "%.15s", oldid);
         snprintf(new_ids[nmap], 16, "%.15s", out_id);

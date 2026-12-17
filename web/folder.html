@@ -25,6 +25,7 @@ body.nobar .bar{display:none}
 .sort{font:inherit;color:var(--muted);background:none;border:2px solid transparent;border-radius:10px;padding:6px 12px;cursor:pointer}
 .sort b{color:var(--text);font-weight:500}
 .sort:focus{border-color:#ffffff55;outline:none}
+.sort:disabled{opacity:.35;cursor:default}
 .ctl{display:flex;align-items:center}
 .vwrap{position:relative;display:inline-block}
 .vmenu{display:none;position:absolute;right:0;top:calc(100% + 6px);z-index:6;min-width:190px;background:#1d2436;
@@ -89,8 +90,14 @@ body.nonames .grid:not(.compact):not(.list){grid-gap:18px;gap:18px} /* no names:
 body.noedit .foot{display:none}
 .foot a{color:var(--muted);font-size:.8em;text-decoration:none;border:2px solid transparent;border-radius:8px;padding:6px 10px}
 .foot a:focus{border-color:#ffffff55;outline:none;color:#fff}
+html.tint body{background:linear-gradient(155deg,var(--fc2) 0%,var(--bg) 75%) fixed;
+  background:radial-gradient(90% 70% at 85% 0%,color-mix(in srgb,var(--fc1) 55%,transparent) 0%,transparent 70%),
+  linear-gradient(155deg,color-mix(in srgb,var(--fc2) 85%,#07080c) 0%,#0b0d13 60%,var(--bg) 100%) fixed;
+  background-color:var(--bg)}
 [data-theme="light"]{--bg:#f2f4f9;--text:#161b26;--muted:#566077;--focus:#1f55d0;--accent:#2f6df5}
 [data-theme="light"] body{background:radial-gradient(120% 90% at 85% 10%,#ffffff 0%,#eef1f8 45%,var(--bg) 100%) fixed;background-color:var(--bg)}
+[data-theme="light"].tint body{background:radial-gradient(90% 70% at 85% 0%,color-mix(in srgb,var(--fc1) 35%,transparent) 0%,transparent 70%),
+  linear-gradient(155deg,color-mix(in srgb,var(--fc1) 18%,#ffffff) 0%,#eef1f8 55%,var(--bg) 100%) fixed;background-color:var(--bg)}
 [data-theme="light"] .ficon{background:#dfe5f2}
 [data-theme="light"] .sort:focus{border-color:#1f55d088}
 [data-theme="light"] .vmenu{background:#ffffff;border-color:#2f6df566;box-shadow:0 10px 30px #0003}
@@ -117,7 +124,8 @@ body.noedit .foot{display:none}
   <div class="bar" id="bar">
     <span id="count"></span>
     <span class="ctl">
-      <button class="sort" id="sortBtn" onclick="toggleSort()">Sort by: <b id="sortLbl">Most Recent</b></button>
+      <button class="sort" id="sortBtn" onclick="toggleSort()">Sort by: <b id="sortLbl">Recently Used</b></button>
+      <button class="sort" id="dirBtn" onclick="toggleDir()" title="Ascending / descending"><b id="dirLbl">&#8595;</b></button>
       <span class="vwrap">
         <button class="sort" id="viewBtn" aria-haspopup="true" onclick="toggleView()">View: <b id="viewLbl">Icon</b><i class="arr"></i></button>
         <div class="vmenu" id="vmenu">
@@ -141,11 +149,13 @@ body.noedit .foot{display:none}
   <button id="askYes">Close it and start</button><button class="ghost" id="askNo" onclick="hideAsk()">Cancel</button></div></div>
 
 <script>
-var folder = null, sortMode = 'recent', cols = 5, viewMode = 'grid';
+var folder = null, sortMode = '', sortDir = '', cols = 5, viewMode = 'grid';
 var perRow = 6, listCols = { compact: 1, list: 1 }; /* tiles per row in the icon view (5 to 10), columns in compact and in list (1 to 3, each its own) */
 var VIEWS = { grid: 'Icon', compact: 'Compact', list: 'List' }; /* grid: icons; compact: picture + title; list: titles only */
 var id = (location.pathname.match(/\/folder\/([A-Z0-9]{9})/) || [])[1] || '';
-try { if (localStorage.getItem('hh_sort') === 'name') sortMode = 'name'; } catch (e) {}
+/* the sort type and direction are remembered per folder */
+var SORT_KEY = 'hh_sort_' + id, DIR_KEY = 'hh_sortdir_' + id;
+try { sortMode = localStorage.getItem(SORT_KEY) || ''; sortDir = localStorage.getItem(DIR_KEY) || ''; } catch (e) {}
 try { var sv = localStorage.getItem('hh_view'); if (sv && VIEWS[sv]) viewMode = sv; } catch (e) {}
 try { var pr = parseInt(localStorage.getItem('hh_perrow'), 10); if (pr >= 5 && pr <= 10) perRow = pr; } catch (e) {}
 try {
@@ -186,6 +196,19 @@ function toast(t) {
   el._t = setTimeout(function () { el.className = 'toast'; }, 3500);
 }
 
+/* the folder's colour (same palette as the tile, icons.c): without a background picture the page gets a gradient of it */
+var PAL = { blue: ['#2f6df5', '#102463'], purple: ['#864bf2', '#2c1563'], red: ['#e5484d', '#5c121a'],
+  orange: ['#f08c2e', '#6b2d0a'], green: ['#2fb36b', '#0b452a'], teal: ['#1fb5c4', '#08404a'],
+  gray: ['#5b6378', '#161922'], darkgray: ['#3c414f', '#0d0f14'], black: ['#1f2127', '#040405'] };
+function tint(f) {
+  var c = !f.custom_bg && PAL[f.color];
+  if (!c) return;
+  var st = document.documentElement.style;
+  st.setProperty('--fc1', c[0]);
+  st.setProperty('--fc2', c[1]);
+  document.documentElement.classList.add('tint');
+}
+
 function load() {
   if (!id) { showMsg('Folder not found.'); return; }
   document.getElementById('edit').href = '/#folder=' + id;
@@ -193,6 +216,7 @@ function load() {
   req('GET', '/api/folder?id=' + id, function (j) {
     if (!j.ok) { showMsg(j.error); return; }
     folder = j.folder;
+    tint(folder);
     document.title = folder.name;
     /* the settings decide whether the picture + name and the count/sort row show */
     var pg = j.page || {};
@@ -206,16 +230,44 @@ function load() {
   });
 }
 
+/* The viewer cycles "Sort by" through these; the arrow button next to it flips the direction (not for Custom).
+   Custom = the order set for the folder in Home Screen Manager. folder.sort (older builds) is only the starting choice. */
+var MODES = ['name', 'recent', 'installed', 'custom'];
+var MODE_LBL = { name: 'Name', recent: 'Recently Used', installed: 'Install Date', custom: 'Custom' };
+var DEF_DIR = { name: 'asc', recent: 'desc', installed: 'desc' };
+function curMode() {
+  if (MODE_LBL[sortMode]) return sortMode;
+  var f = folder && folder.sort ? folder.sort.split('_')[0] : '';
+  return MODE_LBL[f] ? f : 'recent';
+}
+function curDir() {
+  var m = curMode();
+  if (sortDir === 'asc' || sortDir === 'desc') return sortDir;
+  if (!sortMode && folder && folder.sort && folder.sort.indexOf(m + '_') === 0) return folder.sort.split('_')[1];
+  return DEF_DIR[m] || 'asc';
+}
+
+function byName(x, y) { var a = x.name.toLowerCase(), b = y.name.toLowerCase(); return a < b ? -1 : (a > b ? 1 : 0); }
 function sorted() {
-  var a = folder.items.slice();
-  if (sortMode === 'name') a.sort(function (x, y) { return x.name.toLowerCase() < y.name.toLowerCase() ? -1 : 1; });
-  else a.sort(function (x, y) { return y.recent - x.recent; });
+  var a = folder.items.slice(), m = curMode(), d = curDir();
+  for (var i = 0; i < a.length; i++) a[i]._i = i; /* ties keep the saved order */
+  if (m === 'custom') return a;                                 /* the order the games were saved in */
+  var cmp = m === 'name' ? byName
+    : m === 'installed' ? function (x, y) { return (x.installed || 0) - (y.installed || 0); }
+    : function (x, y) { return x.recent - y.recent; };
+  a.sort(function (x, y) { return (d === 'desc' ? cmp(y, x) : cmp(x, y)) || x._i - y._i; });
   return a;
 }
 
 function render() {
   var items = sorted();
-  document.getElementById('sortLbl').textContent = sortMode === 'name' ? 'Name' : 'Most Recent';
+  var m = curMode(), db = document.getElementById('dirBtn');
+  document.getElementById('sortLbl').textContent = MODE_LBL[m];
+  var dl = document.getElementById('dirLbl'), dsc = curDir() === 'desc';
+  dl.innerHTML = dsc ? '&#8595;' : '&#8593;'; /* arrow only */
+  document.getElementById('dirBtn').title = dsc ? 'Descending' : 'Ascending';
+  document.getElementById('dirBtn').setAttribute('aria-label', dsc ? 'Descending' : 'Ascending');
+  db.disabled = m === 'custom';
   document.getElementById('count').textContent = 'All: ' + items.length;
   document.getElementById('viewLbl').textContent = VIEWS[viewMode];
   var opts = document.querySelectorAll('.vopt');
@@ -274,10 +326,20 @@ function measure() {
 }
 
 function toggleSort() {
-  sortMode = sortMode === 'name' ? 'recent' : 'name';
-  try { localStorage.setItem('hh_sort', sortMode); } catch (e) {}
+  sortMode = MODES[(MODES.indexOf(curMode()) + 1) % MODES.length];
+  sortDir = '';
+  try { localStorage.setItem(SORT_KEY, sortMode); localStorage.removeItem(DIR_KEY); } catch (e) {}
   render();
   document.getElementById('sortBtn').focus(); /* the highlight stays on Sort by (render() moves it to the first game) */
+}
+
+function toggleDir() {
+  if (curMode() === 'custom') return; /* custom has no direction */
+  sortMode = curMode();
+  sortDir = curDir() === 'desc' ? 'asc' : 'desc';
+  try { localStorage.setItem(SORT_KEY, sortMode); localStorage.setItem(DIR_KEY, sortDir); } catch (e) {}
+  render();
+  document.getElementById('dirBtn').focus();
 }
 
 function openMenu() { return document.querySelector('.vmenu.show'); }
@@ -430,7 +492,7 @@ var lastPad = 0, lastPtr = 0, ptrX = -1, ptrY = -1, redirecting = false, downFoc
 function askOpen() { return document.getElementById('ask').className.indexOf('show') >= 0; }
 
 function isOurs(el) {
-  return !!(el && el.classList && (el.classList.contains('tile') || el.classList.contains('vopt') || el.id === 'sortBtn' || el.id === 'viewBtn' || el.id === 'optBtn' || el.id === 'edit'));
+  return !!(el && el.classList && (el.classList.contains('tile') || el.classList.contains('vopt') || el.id === 'sortBtn' || el.id === 'dirBtn' || el.id === 'viewBtn' || el.id === 'optBtn' || el.id === 'edit'));
 }
 
 /* Where the d-pad goes from el: the sort button, the games, then the edit link. Returns an element or null. */
@@ -439,9 +501,11 @@ function padTarget(el, code) {
   var sortBtn = document.getElementById('sortBtn'), edit = document.getElementById('edit');
   var editOk = edit && edit.offsetParent !== null;
   var viewBtn = document.getElementById('viewBtn');
-  if (el === sortBtn) return code === 40 && n ? tiles[0] : code === 39 ? viewBtn : null;
+  var dirBtn = document.getElementById('dirBtn'), dirOk = dirBtn && !dirBtn.disabled;
+  if (el === sortBtn) return code === 40 && n ? tiles[0] : code === 39 ? (dirOk ? dirBtn : viewBtn) : null;
+  if (el === dirBtn) return code === 40 && n ? tiles[0] : code === 37 ? sortBtn : code === 39 ? viewBtn : null;
   var optBtn = document.getElementById('optBtn');
-  if (el === viewBtn) return code === 40 && n ? tiles[0] : code === 37 ? sortBtn : code === 39 ? optBtn : null;
+  if (el === viewBtn) return code === 40 && n ? tiles[0] : code === 37 ? (dirOk ? dirBtn : sortBtn) : code === 39 ? optBtn : null;
   if (el === optBtn) return code === 40 && n ? tiles[0] : code === 37 ? viewBtn : null;
   if (el === edit) return code === 38 && n ? tiles[n - 1] : null;
   if (!el.classList || !el.classList.contains('tile')) return null;

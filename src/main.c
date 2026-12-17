@@ -657,6 +657,28 @@ static void handle_tab_move(int fd, const char *query) {
   hh_close(&h);
 }
 
+/* The order of the games inside a folder's page. Only the folder's record changes: the tile stays as it is. */
+static void handle_folder_sort(int fd, const char *query) {
+  char tid[32] = "", sort[24] = "";
+  if (http_query_get(query, "id", tid, sizeof(tid)) || !folders_is_folder(tid)) {
+    send_error(fd, 400, "Invalid folder id.");
+    return;
+  }
+  http_query_get(query, "sort", sort, sizeof(sort));
+  if (!folders_sort_valid(sort)) {
+    send_error(fd, 400, "Unknown sort order.");
+    return;
+  }
+  hh_t h;
+  if (hh_open(&h, g_app_db, g_state_db)) {
+    send_error(fd, 500, h.err);
+    return;
+  }
+  if (folders_set_sort(&h, tid, sort)) send_error(fd, 409, h.err);
+  else send_ok(fd, "Saved.");
+  hh_close(&h);
+}
+
 static void handle_folder_take_out(int fd, const char *query) {
   if (g_import_running) {
     send_error(fd, 409, "Another long job (an import or a bulk change) is running. Please wait until it has finished.");
@@ -3925,6 +3947,8 @@ static void handle_client(int fd) {
     handle_folder_delete(fd, r.query);
   } else if (!strcmp(p, "/api/folders/take_out")) {
     handle_folder_take_out(fd, r.query);
+  } else if (post && !strcmp(p, "/api/folders/sort")) {
+    handle_folder_sort(fd, r.query);
   } else if (!strcmp(p, "/api/clientlog")) {
     char msg[300] = "";
     http_query_get(r.query, "msg", msg, sizeof(msg));

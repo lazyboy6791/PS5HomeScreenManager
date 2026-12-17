@@ -230,6 +230,9 @@ summary .n{margin-left:10px;color:var(--muted);font-weight:500;font-size:.85em}
 .pickc:hover{background:var(--surface2)}
 .pickc.sel{border-color:#fabd3c;background:rgba(250,189,60,.14)}
 .pickc .icon{width:96px;height:96px}
+.pickw{position:relative}
+.pickw .ord{position:absolute;top:8px;left:8px;z-index:1}
+.pickbrk{grid-column:1/-1;height:0;border-top:1px dashed var(--line);margin:4px 0}
 .avpool{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
 .avp{position:relative;display:inline-block}
 .avp img{width:64px;height:64px;border-radius:50%;object-fit:cover;display:block;border:2px solid var(--line)}
@@ -623,6 +626,7 @@ summary .n{margin-left:10px;color:var(--muted);font-weight:500;font-size:.85em}
     <div class="field" id="fmTabField"><div class="lbl">Show the folder on</div>
       <div class="chips" id="fmTab"></div></div>
     <div class="field"><div class="lbl">Games in this folder: <b id="fmCount">0</b> <span class="hint">(they're hidden from the home screen and shown inside the folder)</span></div>
+      <div class="hint">The games in the folder come first, in their Custom order: move them with the ▲▼ arrows (the folder page shows this order when Sort by is Custom). The other games follow.</div>
       <div class="toolbar"><input class="search" id="fmQ" type="search" placeholder="Search" oninput="renderPicker()" autocomplete="off">
         <div class="chips" id="fmChips"></div></div>
       <div class="pick" id="fmPick"></div></div>
@@ -2553,6 +2557,12 @@ function renderPicker() {
     h += '<button class="chip' + (fmFilter === F[i][0] ? ' on' : '') + '" onclick="fmFilter=\'' + F[i][0] + '\';renderPicker()">' + F[i][1] + '</button>';
   document.getElementById('fmChips').innerHTML = h;
   h = '';
+  var byId = {}, ord = [], rest = [];
+  for (var b = 0; b < list.length; b++) byId[list[b].id] = list[b];
+  for (var c = 0; c < fm.items.length; c++) if (byId[fm.items[c]]) ord.push(byId[fm.items[c]]);
+  for (var e = 0; e < list.length; e++) if (fm.items.indexOf(list[e].id) < 0) rest.push(list[e]);
+  list = ord.concat(rest);
+  var brk = false;
   for (var k = 0; k < list.length; k++) {
     var t = list[k], sel = fm.items.indexOf(t.id) >= 0;
     if (fmFilter === 'sel' && !sel) continue;
@@ -2560,13 +2570,35 @@ function renderPicker() {
     if (q && t.name.toLowerCase().indexOf(q) < 0 && t.id.toLowerCase().indexOf(q) < 0) continue;
     var elsewhere = (t.folders || []).filter(function (x) { return x !== fm.id; }).map(folderName);
     var other = elsewhere.length ? '<span class="other">Also in ' + esc(elsewhere.join(', ')) + '</span>' : '';
-    h += '<button class="pickc' + (sel ? ' sel' : '') + '" onclick="togglePick(\'' + t.id + '\')">' +
+    if (!sel && !brk) { brk = true; if (h) h += '<div class="pickbrk"></div>'; } /* the other games start on a new row */
+    var card = '<button class="pickc' + (sel ? ' sel' : '') + '" onclick="togglePick(\'' + t.id + '\')">' +
       '<span class="chk">&#10003;</span><span class="pin"><span class="icon" data-id="' + t.id + '">' + svg(GAME_ICON) + '</span>' +
       '<span class="pn">' + esc(t.name) + '</span>' + other + '</span></button>';
+    h += sel ? '<div class="pickw">' + fmOrdCtrl(fm.items.indexOf(t.id)) + card + '</div>' : card;
   }
   document.getElementById('fmPick').innerHTML = h || '<div class="empty">Nothing here.</div>';
   document.getElementById('fmCount').textContent = fm.items.length;
   loadIcons();
+}
+
+/* ▲▼ on the cards of the games in the folder (same controls as the home screen order); they set the Custom order */
+function fmOrdCtrl(idx) {
+  return '<span class="ord">' +
+    '<button class="ghost"' + (idx === 0 ? ' disabled' : '') + ' title="Move earlier" onclick="moveFmItem(' + idx + ',-1)">▲</button>' +
+    '<button class="ghost"' + (idx === fm.items.length - 1 ? ' disabled' : '') + ' title="Move later" onclick="moveFmItem(' + idx + ',1)">▼</button></span>';
+}
+function moveFmItem(i, d) {
+  var j = i + d;
+  if (j < 0 || j >= fm.items.length) return;
+  var t = fm.items[i]; fm.items[i] = fm.items[j]; fm.items[j] = t;
+  var box = document.getElementById('fmPick'), scroll = box.scrollTop;
+  renderPicker();
+  box.scrollTop = scroll;
+  var w = box.querySelector('.icon[data-id="' + t + '"]');
+  while (w && !(w.classList && w.classList.contains('pickw'))) w = w.parentNode;
+  var bs = w ? w.querySelectorAll('.ord button') : [];
+  var f = bs[d > 0 ? 1 : 0]; if (f && f.disabled) f = bs[d > 0 ? 0 : 1];
+  if (f && f.focus) f.focus();
 }
 
 function togglePick(id) {

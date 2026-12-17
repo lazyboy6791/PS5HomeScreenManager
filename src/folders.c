@@ -965,8 +965,43 @@ static int update_tile(hh_t *h, const char *tid, char *note, size_t notesz) {
 /* JSON                                                                      */
 /* ------------------------------------------------------------------------- */
 
+static const char *SORTS[] = {"", "name_asc", "name_desc", "installed_asc", "installed_desc", "recent_asc", "recent_desc", "custom"};
+
+int folders_sort_valid(const char *sort) {
+  if (!sort) return 0;
+  for (size_t i = 0; i < sizeof(SORTS) / sizeof(SORTS[0]); i++)
+    if (!strcmp(sort, SORTS[i])) return 1;
+  return 0;
+}
+
+int folders_set_sort(hh_t *h, const char *tid, const char *sort) {
+  if (!folders_is_folder(tid) || count1(h, "SELECT count(*) FROM hh.folders WHERE title_id=?1", tid) == 0) {
+    ferr(h, "%s", "No such folder.");
+    return -1;
+  }
+  if (!folders_sort_valid(sort)) {
+    ferr(h, "%s", "Unknown sort order.");
+    return -1;
+  }
+  return run1(h, "UPDATE hh.folders SET sort=?2 WHERE title_id=?1", tid, sort);
+}
+
+/* The console keeps no install date in app.db that we know of (tbl_contentinfo / tbl_iconinfo have none), so it
+ * is the creation time of the game's folder in the apps folder (the modification time where there is none). */
+long long folders_install_time(const char *tid) {
+  if (!hh_valid_tid(tid)) return 0;
+  char p[400];
+  snprintf(p, sizeof(p), "%s/%s", F.app_dir, tid);
+  struct stat st;
+  if (stat(p, &st)) return 0;
+#ifdef st_birthtime /* FreeBSD (the PS5) and macOS */
+  if (st.st_birthtime > 0) return (long long)st.st_birthtime;
+#endif
+  return (long long)st.st_mtime;
+}
+
 static void folder_json(hh_t *h, const char *tid, strbuf_t *sb) {
-  sqlite3_stmt *st = prep(h, "SELECT name, tab, color, custom_icon, style FROM hh.folders WHERE title_id=?1");
+  sqlite3_stmt *st = prep(h, "SELECT name, tab, color, custom_icon, style, sort FROM hh.folders WHERE title_id=?1");
   if (!st) return;
   sqlite3_bind_text(st, 1, tid, -1, SQLITE_TRANSIENT);
   if (sqlite3_step(st) != SQLITE_ROW) {
@@ -980,6 +1015,9 @@ static void folder_json(hh_t *h, const char *tid, strbuf_t *sb) {
   sb_puts(sb, ",\"color\":");
   sb_json_str(sb, (const char *)sqlite3_column_text(st, 2));
   sb_printf(sb, ",\"custom_icon\":%s,\"style\":%d", sqlite3_column_int(st, 3) ? "true" : "false", sqlite3_column_int(st, 4));
+  const char *so = (const char *)sqlite3_column_text(st, 5);
+  sb_puts(sb, ",\"sort\":");
+  sb_json_str(sb, so && folders_sort_valid(so) ? so : "");
   sqlite3_finalize(st);
   char bgp[400];
   sb_printf(sb, ",\"custom_bg\":%s", folders_bg_path(tid, bgp, sizeof(bgp)) == 0 ? "true" : "false");
@@ -1000,7 +1038,7 @@ static void folder_json(hh_t *h, const char *tid, strbuf_t *sb) {
       title_info(h, it, name, sizeof(name), &recent);
       sb_printf(sb, "%s{\"id\":\"%s\",\"name\":", first ? "" : ",", it);
       sb_json_str(sb, name);
-      sb_printf(sb, ",\"recent\":%lld}", recent);
+      sb_printf(sb, ",\"recent\":%lld,\"installed\":%lld}", recent, folders_install_time(it));
       first = 0;
     }
     sqlite3_finalize(st);
