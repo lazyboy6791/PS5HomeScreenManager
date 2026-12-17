@@ -1,0 +1,104 @@
+# A release: raise HH_VERSION in src/hider.h, add a "## <version>" entry to CHANGELOG.md, then push the tag v<version> (for example v2.5).
+# The workflow checks the tag, runs the tests, builds HomeScreenManager.elf with the ps5-payload-sdk, publishes the release
+# (HomeScreenManager.elf, its .sha256 and the notes from `make release`), then updates payloads.json (the Payload Manager
+# custom repository) on the default branch. Works in forks: the repository comes from GITHUB_REPOSITORY.
+name: Release
+
+on:
+  push:
+    tags: ["v[0-9]*"]
+
+permissions:
+  contents: read
+
+env:
+  SDK_VERSION: v0.50
+  SDK_SHA256: 2993a69e52fea04a32bf1753318fc60b3f918ab635bdf946870e7d1849557bb2
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: The tag matches HH_VERSION and CHANGELOG.md has an entry
+        run: |
+          version="$(sed -n 's/^#define[[:space:]]*HH_VERSION[[:space:]]*"\([0-9][0-9.]*\)".*/\1/p' src/hider.h)"
+          [ -n "$version" ] || { echo "HH_VERSION not found in src/hider.h"; exit 1; }
+          [ "$GITHUB_REF_NAME" = "v$version" ] || { echo "the tag $GITHUB_REF_NAME does not match HH_VERSION ($version): it must be v$version"; exit 1; }
+          grep -Eq "^## v?${version//./\\.}([[:space:]]|$)" CHANGELOG.md || { echo "CHANGELOG.md has no '## $version' entry"; exit 1; }
+
+  tests:
+    needs: check
+    uses: ./.github/workflows/tests.yml
+
+  release:
+    needs: [check, tests]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the build tools (clang/lld 18)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang-18 lld-18 llvm-18 llvm-18-dev make python3 curl unzip
+
+      - name: Cache the SDK
+        id: sdk-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/ps5-payload-sdk
+          key: ps5-payload-sdk-${{ env.SDK_VERSION }}-${{ env.SDK_SHA256 }}
+
+      - name: Download the SDK
+        if: steps.sdk-cache.outputs.cache-hit != 'true'
+        run: |
+          curl -fsSL --retry 3 -o /tmp/sdk.zip "https://github.com/ps5-payload-dev/sdk/releases/download/$SDK_VERSION/ps5-payload-sdk.zip"
+          echo "$SDK_SHA256  /tmp/sdk.zip" | sha256sum -c -
+          rm -rf /tmp/sdk && mkdir /tmp/sdk && unzip -q /tmp/sdk.zip -d /tmp/sdk
+          rm -rf ~/ps5-payload-sdk && mv /tmp/sdk/ps5-payload-sdk ~/ps5-payload-sdk
+
+      - name: Build
+        run: |
+          # the SDK wrappers need the ABSOLUTE path of llvm-config (a bare name is resolved against the working directory)
+          export LLVM_CONFIG="$(command -v llvm-config-18)"
+          "$LLVM_CONFIG" --version
+          make PS5_PAYLOAD_SDK="$HOME/ps5-payload-sdk" HH_GITHUB_REPO="$GITHUB_REPOSITORY"
+          make PS5_PAYLOAD_SDK="$HOME/ps5-payload-sdk" HH_GITHUB_REPO="$GITHUB_REPOSITORY" release
+          (cd release && sha256sum -c HomeScreenManager.elf.sha256)
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" release/HomeScreenManager.elf release/HomeScreenManager.elf.sha256 \
+            --title "Home Screen Manager $GITHUB_REF_NAME" --notes-file release/RELEASE_NOTES.md --verify-tag
+
+  catalog:
+    needs: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+
+      - name: Update payloads.json for this release on the default branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          mkdir -p /tmp/rel
+          gh release download "$GITHUB_REF_NAME" --pattern HomeScreenManager.elf.sha256 --dir /tmp/rel
+          scripts/update-catalog.sh "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" /tmp/rel/HomeScreenManager.elf.sha256 "$(date -u +%F)" "$BRANCH"
+          if git diff --quiet payloads.json; then echo "payloads.json is already up to date"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add payloads.json
+          git commit -m "chore: payloads.json for $GITHUB_REF_NAME"
+          git pull --rebase origin "$BRANCH"
+          git push origin "HEAD:$BRANCH"
