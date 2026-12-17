@@ -203,7 +203,7 @@ Change the font the whole console draws its text with, from the *System Font* se
 
 - **Built-in fonts.** Ten fonts are included: Copperplate Gothic Bold, Black Ops One, Batman Forever Alternate, Mortal Kombat 4, Angry Birds, Shojumaru, Firecat, Distant Galaxy, God of War and Homoarakhn. They are listed A to Z, and each one is shown in its own typeface.
 - **Console fonts.** Sony System Font Italic and Sony System Font Typewriter appear in the same list when all their files are on the console.
-- **Your own font.** Add a `.ttf` or `.otf` file by choosing it from a PS5 USB drive or uploading it from this device (the upload is hidden in the PS5 browser). *Download a Font Collection* gets `font_collection.zip` from the HSM repository on GitHub. Your own fonts stay in the list until you remove them.
+- **Your own font.** Add a `.ttf` or `.otf` file by choosing it from a PS5 USB drive or uploading it from this device (the upload is hidden in the PS5 browser). *Download a Font Collection* gets [font_collection.zip](https://raw.githubusercontent.com/lazyboy6791/PS5HomeScreenManager/main/assets/font_collection.zip) from the HSM repository on GitHub. Your own fonts stay in the list until you remove them.
 - **Using a font.** Pick a font and press *Use this font*. The font in use is highlighted in gold with "Currently in use". The home screen refreshes by itself afterwards, or waits if "Make several changes before manually refreshing the home screen" is on.
 - **Going back.** *Use the original font* puts the console's own fonts back. *Undo everything I changed* does this too.
 - **Safety.**
