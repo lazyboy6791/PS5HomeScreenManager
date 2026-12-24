@@ -1,3 +1,4 @@
+#include "sysredirect.h"
 #include "custom.h"
 
 #include <dirent.h>
@@ -1667,7 +1668,8 @@ static int custom_reapply_unlocked(hh_t *h, int *fixed) {
       rc = point_icons(h, rows[i].tid, rows[i].meta, rows[i].meta, &c2, &found);
       ch += c2;
     }
-    if (rc == 0 && rows[i].name[0]) {
+    char rdn[128];
+    if (rc == 0 && rows[i].name[0] && !sysredirect_own_name(rows[i].tid, rdn, sizeof(rdn))) { /* a redirect's name wins over a rename */
       int c3 = 0;
       apply_name(h, rows[i].tid, rows[i].name, &c3); /* game may be gone: not an error */
       ch += c3;

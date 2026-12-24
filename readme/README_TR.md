@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="../assets/icon0.png" width="128" alt="Home Screen Manager simgesi">
+<img src="../assets/banner.png" alt="Home Screen Manager">
 
-# PS5 Home Screen Manager
+---
 
 🇩🇪 [Deutsch](https://github.com/lazyboy6791/PS5HomeScreenManager/blob/main/readme/README_DE.md) · 🇬🇧 [English](https://github.com/lazyboy6791/PS5HomeScreenManager/blob/main/README.md) · 🇪🇸 [Español](https://github.com/lazyboy6791/PS5HomeScreenManager/blob/main/readme/README_ES.md) ·  🇫🇷 [Français](https://github.com/lazyboy6791/PS5HomeScreenManager/blob/main/readme/README_FR.md) · 🇮🇹 [Italiano](https://github.com/lazyboy6791/PS5HomeScreenManager/blob/main/readme/README_IT.md) · 🇧🇷 [Português](https://github.com/lazyboy6791/PS5HomeScreenManager/blob/main/readme/README_PT.md) · 🇹🇷 **Türkçe**
 
@@ -13,7 +13,7 @@ Klasör oluşturun; özel yazı tipleri, temalar, müzik, avatarlar, kutucuk sim
 
 ![Platform Playstation 5](https://img.shields.io/badge/Platform-PlayStation%205-003791?style=flat&amp;logo=playstation)
 ![Tested on FW 13.60](https://img.shields.io/badge/tested-FW%2013.60-2ea44f)
-![Version 2.4](https://img.shields.io/badge/version-2.4-7a4bf2)
+![Version 2.5](https://img.shields.io/badge/version-2.5-7a4bf2)
 ![License GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-555)
 
 </div>
@@ -68,15 +68,15 @@ Klasör oluşturun; özel yazı tipleri, temalar, müzik, avatarlar, kutucuk sim
    - **Herhangi bir kutucuğu yeniden adlandırın**
    - **Herhangi bir kutucuğu gizleyin**
    - **[Kutucukları ve klasörleri yeniden sıralayın](#rearrange-tiles-and-folders)**
-   - **Kutucukları ve klasörleri sekmeler arasında taşıyın**
+   - **Kutucukları sekmeler arasında taşıyın**
    - **Herhangi bir kutucuğa veya klasöre özel simge**
    - **Herhangi bir oyunu veya uygulamayı menüden, bilgisayardan veya telefondan başlatın**
+   - **[Özel PS Store, PS+ ve Hoş Geldiniz merkezi kutucukları](#ps-store-ps-and-welcome-hub-tiles)**
    - **[Herhangi bir kutucuğa veya klasöre özel arka plan](#wallpapers)**
    - **[Özel profil resmi (avatar)](#profile-pictures)**
    - **[Özel ana ekran müziği](#home-screen-music)**
    - **[Özel sistem yazı tipi](#system-font)**
    - **[Oyun adlarını temizleyin](#clean-up-game-names)**
-   - **[PS Store, PS+ ve Hoş Geldiniz merkezi kutucuklarıin](#ps-store-ps-and-welcome-hub-tiles)**
    - **[Sessiz Autoload](#start-up-options)**
    - **[Tüm özelleştirmelerinizi dışa ve içe aktarın](#export--import)**
    - **[PlayStation 5 uygulaması](#playstation-5-app)**
@@ -144,7 +144,7 @@ Home Screen Manager'ı kurmanın 2 yolu var. En iyi sonuç için ikisini de kull
 9. **Başlangıç seçenekleri**
 10. **Güncelleme ayarları**
 11. **Dışa ve içe aktar**
-12. **Sorun giderme ve daha fazlası**
+12. **Gelişmiş ayarlar**
 
 Üstte, Açık mod düğmesinin altındaki **Dil** listesi menüyü, klasör sayfalarını ve konsoldaki bildirimleri İngilizce, Almanca, Fransızca, İspanyolca, Portekizce, İtalyanca veya Türkçe gösterir. **Konsolla aynı** (varsayılan) PS5'in ayarlı olduğu dili izler; listesi olmayan bir dil İngilizce gösterilir. Günlük İngilizce kalır.
 
@@ -156,10 +156,12 @@ Klasör, **Oyunlar** veya **Medya** sekmesindeki bir kutucuktur. Seçtiğinizde 
 - Bir klasördeki oyunlar ana ekrandan gizlenir. Bir oyun birden fazla klasörde olabilir ve bunlardan birinde olduğu sürece gizli kalır. Son klasöründen çıkarın, geri gelir; daha önce siz gizlemediyseniz.
 - Klasöre bir renk verin (**PS5 tarzı**, PS5'in kendi vurgu halkasının renklerinin sabit bir karışımıdır) veya **renk yok** (saydam) için damalı kutuyu seçin.
 - Oyunları klasör resmi olarak kullanın (beş stil: Izgara 2×2, Izgara 3×3, Yığın, Öne çıkan, Tekli) veya kendi resminizi ve arka planınızı seçin. Seçtiğiniz her resim önce bir kırpma ve yakınlaştırma penceresi açar.
+- **Klasör kapağında rastgele oyunlar göster**, **Rastgele renk** ve **Rastgele düzen** (klasör düzenleyicisinde, otomatik resim için; her biri tek başına işaretlenebilir) kapağı ara sıra değiştirir: klasörün başka oyunları, on iki düz renkten bir diğeri, başka bir düzen (Izgara 2×2, Izgara 3×3, Yığın veya Öne çıkan; Tekli değil). Klasör açıldığında ve bir oyun başladığında, en fazla **Şu aralıkla değiştir:** ayarının izin verdiği sıklıkta değişirler (**Varsayılan**: her seferinde ya da 5 ile 120 dakika). Her oyun ve her renk, biri tekrar gelmeden önce bir kez gösterilir; seçtiğiniz renk ve düzen, işaretleri kaldırdığınızda kullanılmak üzere kayıtlı kalır. Yeni kapak, ana ekran yeniden çizildiğinde görünür, örneğin bir oyundan döndüğünüzde. Kendi resminizle üçü de işaretsiz ve gri olur. Artık yüklü olmayan bir oyun kapaktan kendiliğinden kaldırılır (Home Screen Manager başladığında ve klasör açıldığında), rastgele olsun ya da olmasın.
 - Payload Manager gibi web uygulamaları da klasörlere girebilir. Birini seçmek sayfasını açar.
 - Başka bir oyun çalışıyorsa klasör sayfası onu kapatmadan önce sorar.
 - Yön tuşları klasör sayfasında çalışır. Klasör açılınca ilk oyun vurgulanır, yön tuşları vurguyu taşır ve X vurgulanan oyunu başlatır. İşaretçiyi hareket ettirmek kontrolü yeniden işaretçiye verir.
 - Klasör sayfası üstte klasörün resmini ve adını, sayıyı, **Sırala** düğmesini ve **Görünüm** menüsünü (**Simgeler** resimlerle, **Sıkı** resim ve başlık bir satırda, **Liste** yalnızca başlıklarla) içeren bir satırı ve yanında **Satır başına kutucuk** (Simgeler, 5 ile 10 arası, varsayılan 6) veya **Sütunlar** (Sıkı ve Liste, 1 ile 3 arası, varsayılan 1) için bir menü gösterir; seçimleriniz hatırlanır. Oyunların altında **Bu klasörü Home Screen Manager'da düzenle** bağlantısı vardır. Her biri **Klasör seçenekleri**'nden kapatılabilir. Klasör sayfasında **Sırala** satırındaki **Vurgu rengi**, seçili oyunun çevresindeki vurgunun rengini belirler: **PS5 tarzı** (varsayılan, PS5'in kendi Oyun Kütüphanesi'nin kullandığı dönen halka), beyaz, altın, PlayStation mavisi veya klasör renklerinden biri.
+- **Sırala** bir açılır menüdür: Ad, Son kullanılanlar veya Yükleme tarihi, her biri ↑ ya da ↓, veya klasör düzenleyicisinde belirlenen sıra olan **Özel** (düzenleyici klasörün oyunlarını önce, taşımak için ▲▼ ile gösterir). Sırala, Görünüm, Satır başına kutucuk / Sütunlar ve Vurgu rengi her klasör için ayrı ayrı konsolda saklanır; böylece PS5'te ve telefonunuzda aynıdır ve yedekler bunları korur. Her menüdeki ilk seçenek olan **Varsayılan**, varsayılan klasör ayarlarına döner. Düzenleyicide oyunları ▲▼ ile taşımak, kaydedince klasörü **Özel** sıraya geçirir. **Bu rengi bu klasörün içinde de arka plan rengi olarak kullan** (klasör düzenleyicisinde rengin altında; PS5 stili ve renksiz için değil) açık klasöre koyu ve açık modda klasörün renginde bir arka plan verir.
 - Klasör oluşturulduğu sekmede kalır. Sekme klasör oluşturulurken seçilir; düzenleme sayfasında sekme seçimi yoktur. Diğer sekmede bir klasör için orada yeni bir tane oluşturun.
 - Kutucuk eklemek konsolun yükleyicisinden geçer; bu genelde yaklaşık 10 saniye sürer, ancak yeni yazılımlarda yaklaşık 100 saniyeye kadar sürebilir. Klasör düzenleyicisi bunu düğmelerinin üstünde belirtir, menü **Klasör oluşturuluyor…** gösterip bekler ve Home Screen Manager bu sırada yanıt vermeye devam eder. Kurulum sırasında konsol klasörlerde gizli olan oyunları geri getirir; Home Screen Manager her birini hemen yeniden gizler. Yeni veya değişen klasör ana ekran yeniden başlatılmadan görünür. Hiçbir şey değiştirmeden bir klasörü kaydetmek hiçbir şey yapmaz ve **Hiçbir şey değiştirilmedi** der.
 - Var olan bir klasörü düzenlemek (ad, renk, oyunlar, resim) mümkün olduğunda doğrudan ana ekran veritabanına yazılır ve saniyeler sürer. Klasör oluşturmak, arka planını değiştirmek veya kutucuğu bu şekilde güncellenemeyen bir klasör yükleyiciden geçer.
@@ -177,21 +179,34 @@ Resim her dosya biçimi için bir kez dönüştürülür ve sonuç oyunlar aras�
 
 **Klasörler.** Klasörleriniz kendi grubu olarak listelenir ve başlangıçta işaretli değildir (**Tümünü seç** onları da kapsar). İşaretlediğiniz her klasöre tek bir resim gider ve tüm klasörler konsola tek seferde kaydedilir, bu yüzden hızlıdır. **Üzerine yaz** ve **Orijinali kullan** klasörler için de çalışır.
 
-**Sistem kutucukları.** PlayStation Plus, PlayStation Store, TV ve Video, Müzik, Tüm Uygulamalar, Keşfet, Oyun Kütüphanesi, Medya Galerisi, Uygulama Kütüphanesi, Share Play, Disk Oynatıcı, Desteklenmeyen Disk ve Uzaktan Oynatma (13 kutucuk) da tek tek (kutucuğun yanındaki **Düzenle**) veya diğerleriyle birlikte arka plan alabilir. Konsol bu arka planları `/system_ex/vsh_asset` klasöründe dosya olarak tutar, bu yüzden HSM resmini oraya aynı türde dosya olarak yazar. Bir kutucuk ilk kez değiştirildiğinde orijinal dosyası `/data/homescreenmanager/sysbg` klasörüne kopyalanır ve **Orijinali kullan** bu kopyayı bayt bayt geri koyar (**Hepsi için orijinali kullan** bunları da kapsar). Ana ekran yeni arka planı yeniden başladıktan sonra gösterir; bazı yazılımlarda bu dosyalardaki bir değişiklik konsolun yeniden başlatılmasını gerektirebilir.
+**Sistem kutucukları.** PlayStation Plus, PlayStation Store, TV ve Video, Müzik, Tüm Uygulamalar, Hoş Geldiniz merkezi, Oyun Kütüphanesi, Medya Galerisi, Uygulama Kütüphanesi, Share Play, Disk Oynatıcı, Desteklenmeyen Disk ve Uzaktan Oynatma (13 kutucuk) da tek tek (kutucuğun yanındaki **Düzenle**) veya diğerleriyle birlikte arka plan alabilir. Konsol bu arka planları `/system_ex/vsh_asset` klasöründe dosya olarak tutar, bu yüzden HSM resmini oraya aynı türde dosya olarak yazar. Bir kutucuk ilk kez değiştirildiğinde orijinal dosyası `/data/homescreenmanager/sysbg` klasörüne kopyalanır ve **Orijinali kullan** bu kopyayı bayt bayt geri koyar (**Hepsi için orijinali kullan** bunları da kapsar). Ana ekran yeni arka planı yeniden başladıktan sonra gösterir; bazı yazılımlarda bu dosyalardaki bir değişiklik konsolun yeniden başlatılmasını gerektirebilir.
 
 **Varsayılan arka plan.** **Daha önce ayarladığım arka planların üzerine yaz**'ın altında bir seçenek daha vardır: **PS5'in varsayılan arka planını değiştir**. Bu, konsolun ana arka plan dosyasıdır (`bg_hub_default.dds.zst`, sistem kutucuklarınınkilerin yanında): kendi arka planı olmayan her oyunun ve uygulamanın gösterdiği resim, HSM'nin kayıtlarını dolduramadıkları da dahil. İşaretleyin ve resminizi orada kullanmak için Uygula'ya basın. Bir sistem kutucuğu gibi çalışır: orijinal saklanır, **Seçilenler için orijinali kullan** (seçenek işaretliyken) veya **Hepsi için orijinali kullan** onu bayt bayt geri koyar ve ana ekranın göstermesi için yeniden başlaması gerekebilir. Yalnızca konsolda bu dosya varsa görünür.
 
-**Sistem kutucuklarının resimleri.** PlayStation Store, PlayStation Plus, Oyun Kütüphanesi, Uygulama Kütüphanesi, Medya Galerisi, Keşfet, TV ve Video, Müzik ve Tüm Uygulamalar'ın resmi, düzenleyicide bir oyununki gibi değiştirilebilir (kutucuğun yanındaki **Düzenle**, yalnızca orada, toplu değiştiricide değil). Bu resimler konsolun dosyalarıdır (`/system_ex/rnps/apps` altında kutucuğun kendi klasöründeki `icon0.png`, veya canlı bir kopya tutan yazılımlarda önce kullanılan `/mnt/rnps/apps` altında). Bir kutucuk ilk kez değiştirildiğinde kendi dosyası `/data/homescreenmanager/sysicon` klasörüne kopyalanır ve **Seçilenler için orijinali kullan** (seçenek işaretliyken) veya **Hepsi için orijinali kullan** onu bayt bayt geri koyar (**Hepsi için orijinali kullan** bunları da kapsar). Ana ekran yeni resmi yeniden başladıktan sonra gösterir.
+**Sistem kutucuklarının resimleri.** PlayStation Store, PlayStation Plus, Oyun Kütüphanesi, Uygulama Kütüphanesi, Medya Galerisi, Hoş Geldiniz merkezi, TV ve Video, Müzik ve Tüm Uygulamalar'ın resmi, düzenleyicide bir oyununki gibi değiştirilebilir (kutucuğun yanındaki **Düzenle**, yalnızca orada, toplu değiştiricide değil). Bu resimler konsolun dosyalarıdır (`/system_ex/rnps/apps` altında kutucuğun kendi klasöründeki `icon0.png`, veya canlı bir kopya tutan yazılımlarda önce kullanılan `/mnt/rnps/apps` altında). Bir kutucuk ilk kez değiştirildiğinde kendi dosyası `/data/homescreenmanager/sysicon` klasörüne kopyalanır ve **Seçilenler için orijinali kullan** (seçenek işaretliyken) veya **Hepsi için orijinali kullan** onu bayt bayt geri koyar (**Hepsi için orijinali kullan** bunları da kapsar). Ana ekran yeni resmi yeniden başladıktan sonra gösterir.
 
 <a name="ps-store-ps-and-welcome-hub-tiles"></a>
 ## PS Store, PS+ ve Hoş Geldiniz merkezi kutucukları
 
-**PS Store, PS+ ve Hoş Geldiniz merkezi kutucukları** bölümünde PlayStation Store, PlayStation Plus ve Hoş Geldiniz merkezi kutucuklarının başka bir şey açması sağlanabilir: listeden bir bağlantı, yazdığınız bir bağlantı (bir web sayfası veya bir konsol bağlantısı) ya da kutucuğun seçtiğinizi açması için yüklü olanları listeleyen **Konsolunuzda yüklü herhangi bir uygulamayı veya oyunu aç**. Yalnızca bir web sayfası açan bir uygulama (örneğin PS4Mount veya ShadowMount+) kendi adresinde açılır. Kutucuk açtığı şeyin adını alır ve menü bu adla **Şu olarak açılır: …** gösterir. Uygulamak için **Bu bağlantıyı kullan**'a basın; ana ekran kendiliğinden yenilenir.
+**PS Store, PS+ ve Hoş Geldiniz merkezi kutucukları** bölümünde PlayStation Store, PlayStation Plus ve Hoş Geldiniz merkezi kutucuklarının başka bir şey açması sağlanabilir: listeden bir bağlantı, yazdığınız bir bağlantı (bir web sayfası veya bir konsol bağlantısı) ya da kutucuğun seçtiğinizi açması için yüklü olanları listeleyen **Konsolunuzda yüklü herhangi bir uygulamayı veya oyunu aç**. Yalnızca bir web sayfası açan bir uygulama (örneğin PS4Mount veya ShadowMount+) kendi adresinde açılır. Kutucuk açtığı şeyin adını alır ve menü bu adla **Şu olarak açılır: …** gösterir. Uygulamak için **Uygula**'ya basın; ana ekran kendiliğinden yenilenir. Klasörler ve kutucuklar bölümünde bu üç kutucuğun yalnızca resmi ve arka planı değiştirilebilir: adı bu bölümden gelir ve başka bir sekmeye taşınamazlar. Yönlendirilmiş bir kutucuk kendi adıyla ve neyi açtığıyla listelenir, örneğin "PlayStation Plus (Trophies açılır)".
 
 - **Resmini de kullan** (uygulama ve oyun listesinin yanında) o uygulamanın veya oyunun resmini de kutucuğa koyar. Resim, elle değiştireceğiniz gibi kutucuğun kendi resim dosyasına yazılır, bu yüzden konsol bir kurulum sırasında kendi resmini geri koyamaz. Kutucuğun kendi resmi saklanır ve kutucuk başka bir şey açtığında veya kendi bağlantısını geri aldığında geri gelir.
-- **PlayStation Store arka planını temizle** (yalnızca PlayStation Store kutucuğu) kutucuğun arkasındaki ekrandan "Oturum açmadınız" mesajını ve oturum açma düğmesini kaldırır. Yalnızca bir bağlantıyla birlikte çalışır: bir bağlantı seçin, kutuyu işaretleyin ve **Bu bağlantıyı kullan**'a basın. Kapatmak için işareti kaldırıp **Bu bağlantıyı kullan**'a basın.
+- **PlayStation Store arka planını temizle**, **PlayStation Plus arka planını temizle** ve **Hoş Geldiniz merkezi arka planını temizle**: her kutucuğun kendi kutusu vardır; bu kutu, o kutucuğun arkasındaki ekrandan oturum açma mesajını ve oturum açma düğmesini kaldırır. Yalnızca bir bağlantıyla birlikte çalışır: bir bağlantı seçin, kutuyu işaretleyin ve **Uygula**'ya basın. Kapatmak için işareti kaldırıp **Uygula**'ya basın.
+- **Bu kutucuğu ana ekranda göster** (PlayStation Plus ve Hoş Geldiniz): PlayStation Network'te hiç oturum açmamış bir konsol bu iki kutucuğu gizli tutar. Kutucuk yalnızca bir bağlantıyla birlikte gösterilir (Hoş Geldiniz: ya da widgetlarla, aşağıya bakın): bir bağlantı seçmek kutuyu kendiliğinden işaretler, bağlantısız seçeneğe dönmek işareti yeniden kaldırır. **Uygula** ardından kutucuğu bağlantısıyla birlikte konsolun onu tuttuğu her kullanıcıya gösterir. Hiçbir zaman kutucuk eklenmez. Her kullanıcı kutucuğa konsolun kendisinden zaten sahipse kutu yoktur ve kutucuk Store kutucuğu gibi çalışır. Gösterilen bir kutucuğu kaldırmak için her şeyi geri koyan **Orijinali kullan**'a basın. Gösterilen kutucuk diğerleri gibi Klasörler ve kutucuklar'da, düzenleyicide ve Arka planlar'da **Gizle** düğmesi olmadan yer alır. Konsolda kutucuk için bir başlatma bağlantısı yoksa bölümde yalnızca **Bu kutucuk konsolunuzda gösterilemez** yazar (Home Screen Manager daha önce göstermişse **Orijinali kullan** ile birlikte).
+- **Hoş Geldiniz** iki yoldan biriyle kullanılabilir, ikisi birden değil: **Kutucuğu yönlendir** kutusu (yukarıdaki gibi bir bağlantı ve temizleme) ya da kutucuğu Hoş Geldiniz merkezinin kendi içeriğiyle gösteren **Hoş Geldiniz merkezi widgetlarını göster** seçeneğiyle **Hoş Geldiniz merkezi widgetları (FW 10.00 ve üzeri)** kutusu. Bir bağlantı seçmek widget kutusunu soluklaştırır, widgetları işaretlemek yönlendirme kutusunu soluklaştırır. Widgetlar etkinleştirilmiş ve oturum açmış bir kullanıcı gerektirir (gerçek ya da sahte oturum açma, bkz. Hesabı çevrimdışı etkinleştirme); o zamana kadar kutu soluktur. Tek bir **Uygula** ve tek bir **Orijinali kullan** iki kutu için de geçerlidir. Widgetlar açıkken [Welcome Hub Activator](https://github.com/ghost1372/WelcomeHubActivator) aracının yazdığı değerler de yazılır ve kapatılınca kutucuğun kendi değerleri geri gelir. Konsol bunlardan birini değiştirirse Home Screen Manager yeniden yazar ve günlük bunu söyler.
 
 Bir kutucuk ilk kez değiştirildiğinde içinde ne olduğu kaydedilir ve **Orijinali kullan** (veya Her şeyi geri al), kutucuğun hiç bağlantısı olmasa bile bağlantıyı, adı, resmi ve temizlemeyi geri koyar. Home Screen Manager çalışmıyorken konsol kendi bağlantısını geri yazdıysa, Home Screen Manager bir sonraki başlangıçta sizinkini geri koyar. Bu, konsolun kendi veritabanını değiştirir: bir kutucuk artık açılmazsa orijinali kullanın. Fikir [JailbreakStore]by maj0r'dan (MIT lisansı) gelir.
+
+<a name="offline-account-activation"></a>
+## Hesabı çevrimdışı etkinleştirme
+
+**Gelişmiş ayarlar** içinde **Hesabı çevrimdışı etkinleştirme** her kullanıcı için kullanıcının profil resmini (ya da adının ilk harfini) ve adını gösteren bir kutu içerir:
+
+- **Hesabı etkinleştir**: işaretlenince yazılacak kimlikle birlikte **Hesap kimliği:** görünür: kullanıcının kendi kimliği varsa o, yoksa [ProsperoMgr](https://github.com/notmaj0r/ProsperoMgr) gibi kullanıcının adından oluşturulan bir kimlik. Değiştirilebilir (16 karakter, 0-9 ve a-f). **Etkinleştir**, konsolun kayıt defterine üç değer yazar (hesap numarası, tür ve bayraklar). Bazı oyunlar ve uygulamalar kullanıcıyı bundan sonra etkinleştirilmiş bir profil olarak görür. Etkin olunca kutu sarı bir onay işaretiyle **Hesap etkin** gösterir, kimlik soluklaşır ve düğme, kullanıcının kendi değerlerini geri koyan **Devre dışı bırak** olur. Konsolun kendisinin etkinleştirdiği bir kullanıcı etkin olarak gösterilir ve dokunulmaz.
+- **Sahte oturum açma**, ProsperoMgr'nin sahte oturum açmasının yaptığını yapar, ama yalnızca o kullanıcının kendi değerlerinde: kayıt defterindeki oturum açma değerleri ve kullanıcının klasöründeki `config.dat` ile `np/auth.dat` dosyaları. Etkinleştirilmiş hesap gerektirir ve ardından konsolun yeniden başlatılması gerekir. Oturum açılınca kutu **Oturum açık** gösterir ve düğme, her şeyi geri koyan **Sahte oturum açmayı geri al** olur. Kullanıcı sahte oturum açmışken **Devre dışı bırak** soluktur. Home Screen Manager dışında etkinleştirilmiş olanlar da dahil, her etkin hesapta çalışır.
+- Bir pencere ne yapıldığını söyler ve **Değiştirdiğim her şeyi geri al** her etkinleştirmeyi ve sahte oturum açmayı da geri alır.
+
+Bir kullanıcı hesabını etkinleştirmek hesap kimliğini değiştirir ve oyun kayıtları, özellikle PS4 kayıtları, yeni kimlikle kullanılamaz hale gelebilir. Devre dışı bırakmak özgün kimliği geri koyar ya da bir kayıt aracı kayıtları yeni kimliğe yeniden yazabilir.
 
 <a name="home-screen-music"></a>
 ## Ana ekran müziği
@@ -213,7 +228,7 @@ Konsolun tüm metinleri çizdiği yazı tipini menünün *Sistem yazı tipi* bö
 
 - **Hazır yazı tipleri.** On yazı tipi dahildir: Copperplate Gothic Bold, Black Ops One, Batman Forever Alternate, Mortal Kombat 4, Angry Birds, Shojumaru, Firecat, Distant Galaxy, God of War ve Homoarakhn. A'dan Z'ye sıralanırlar ve her biri kendi yazı tipiyle gösterilir.
 - **Konsolun yazı tipleri.** Sony System Font Italic ve Sony System Font Typewriter, tüm dosyaları konsoldaysa aynı listede görünür.
-- **Kendi yazı tipiniz.** Bir PS5 USB sürücüsünden seçerek veya bu cihazdan yükleyerek bir `.ttf` ya da `.otf` dosyası ekleyin (yükleme PS5 tarayıcısında gizlidir). *Bir yazı tipi koleksiyonu indir*, GitHub'daki HSM deposundan `font_collection.zip` dosyasını alır. Kendi yazı tipleriniz siz kaldırana kadar listede kalır.
+- **Kendi yazı tipiniz.** Bir PS5 USB sürücüsünden seçerek veya bu cihazdan yükleyerek bir `.ttf` ya da `.otf` dosyası ekleyin (yükleme PS5 tarayıcısında gizlidir). *Bir yazı tipi koleksiyonu indir*, GitHub'daki HSM deposundan [font_collection.zip](https://raw.githubusercontent.com/lazyboy6791/PS5HomeScreenManager/main/assets/font_collection.zip) dosyasını alır. Kendi yazı tipleriniz siz kaldırana kadar listede kalır.
 - **Bir yazı tipini kullanmak.** Bir yazı tipi seçin ve *Bu yazı tipini kullan*'a basın. Kullanılan yazı tipi "Şu anda kullanılıyor" ile altın renginde vurgulanır. Ana ekran sonra kendiliğinden yenilenir veya "Ana ekranı elle yenilemeden önce birkaç değişiklik yap" açıksa bekler.
 - **Geri dönmek.** *Orijinal yazı tipini kullan* konsolun kendi yazı tiplerini geri koyar. *Değiştirdiğim her şeyi geri al* da bunu yapar.
 - **Güvenlik.**
@@ -340,9 +355,9 @@ Home Screen Manager kendini güncellemez. Menüdeki **Güncelleme ayarları** Gi
 | Geri almak için | Bunu yapın |
 |---|---|
 | Bir kutucuk | **Göster** veya **Düzenle > Orijinali kullan…** |
-| Gizlediğiniz her şey | **Sorun giderme ve daha fazlası > Gizlediğim her şeyi göster** |
-| Home Screen Manager'ın değiştirdiği her şey | **Sorun giderme ve daha fazlası > Değiştirdiğim her şeyi geri al**. Klasörleri, taşınan kutucukları, sıralamayı, gizli kutucukları, resimleri, arka planları ve adları geri alır; veritabanının geri kalanına dokunmaz |
-| Tüm veritabanı (son çare) | **Sorun giderme ve daha fazlası > Orijinal yedeği geri yükle**, ardından PS5'i yeniden başlatın. Yedekten sonra silinen oyunlar, yalnızca Güvenli Mod > Veritabanını Yeniden Oluştur'un kaldırabildiği boş kutucuklar olarak geri gelebilir |
+| Gizlediğiniz her şey | **Gelişmiş ayarlar > Gizlediğim her şeyi göster** |
+| Home Screen Manager'ın değiştirdiği her şey | **Gelişmiş ayarlar > Değiştirdiğim her şeyi geri al**. Klasörleri, taşınan kutucukları, sıralamayı, gizli kutucukları, resimleri, arka planları ve adları geri alır; veritabanının geri kalanına dokunmaz |
+| Tüm veritabanı (son çare) | **Gelişmiş ayarlar > Orijinal yedeği geri yükle**, ardından PS5'i yeniden başlatın. Yedekten sonra silinen oyunlar, yalnızca Güvenli Mod > Veritabanını Yeniden Oluştur'un kaldırabildiği boş kutucuklar olarak geri gelebilir |
 | Jailbreak olmadan | Güvenli Mod > **Veritabanını Yeniden Oluştur** |
 
 Ana ekran veritabanının ilk çalıştırmadaki yedeği `/data/homescreenmanager/backup/app.db.original` konumunda tutulur.
@@ -361,7 +376,7 @@ Ana ekran veritabanının ilk çalıştırmadaki yedeği `/data/homescreenmanage
 | "PS5 USB sürücüsünden seç" hiçbir şey bulmuyor | exFAT veya FAT32 kullanın, resimleri en üst klasörden en fazla dört klasör derinde tutun ve **Yenile**'ye basın. |
 | Bir arka plan "henüz yazılamıyor" | O oyun alışılmadık bir doku biçimi kullanıyor. |
 | "9797 numaralı bağlantı noktası meşgul" | PS5'i yeniden başlatın ve Home Screen Manager'ı yeniden başlatın. |
-| Başka her şey | **Sorun giderme ve daha fazlası > Tanılama** her adımın günlüğünü ve oyun olmayan kutucuklarla klasörlerin listelerini gösterir; **Günlüğü kopyala** onu tek dokunuşla kopyalar. Bir sorun bildirirken lütfen ekleyin. |
+| Başka her şey | **Gelişmiş ayarlar > Tanılama** her adımın günlüğünü ve oyun olmayan kutucuklarla klasörlerin listelerini gösterir; **Günlüğü indir** onu bir metin dosyası olarak kaydeder. Bir sorun bildirirken lütfen ekleyin. |
 
 </details>
 
@@ -396,7 +411,8 @@ Bkz. [BUILDING.md](../BUILDING.md) (İngilizce). PS5 derlemesini, masaüstü tes
 - Ana ekran araştırması: [PS5-TabShifter](https://github.com/xvvulcanvx/PS5-TabShifter), [psgfx](https://github.com/elripalda/psgfx), [PS5 Art Swap](https://github.com/griches/PS5_ArtSwap) ve [PS5 Developer Wiki](https://www.psdevwiki.com/ps5/Title_ID)
 - [SQLite](https://sqlite.org) ve [stb](https://github.com/nothings/stb) (kamu malı)
 - Ana ekran müziği: ATRAC9 kodlayıcısı, Darkatek7'nin [Prospero Themes](https://github.com/Darkatek7/ProsperoThemes)'indeki kodlayıcının C'ye aktarımıdır (GPL-3.0-or-later); o da [Blaze414](https://github.com/Blaze414/ps5-theme)'ün kodlayıcısının (GPL-3.0-or-later) aktarımıdır ve Alex Barney'nin [LibAtrac9](https://github.com/Thealexbarney/LibAtrac9)'u (MIT) üzerine kuruludur. MP3 dosyaları Lieff'in [minimp3](https://github.com/lieff/minimp3)'ü (CC0) ile okunur
-- notmaj0r'un [JailbreakStore](https://github.com/notmaj0r/JailbreakStore)'u (MIT)
+- notmaj0r'un [JailbreakStore](https://github.com/notmaj0r/JailbreakStore) (MIT) ve [ProsperoMgr](https://github.com/notmaj0r/ProsperoMgr) (GPL-3.0) projeleri
+- ghost1372'nin [Welcome Hub Activator](https://github.com/ghost1372/WelcomeHubActivator)'ı (MIT), Hoş Geldiniz kutucuğunun değerleri için
 - Yazı tipi sürücüsünün değiştirilebileceğini gösterdiği için NikoBellikJR31'in [PS5 Custom Tool Manager](https://github.com/NikoBellikJR31/PS5-Custom-Tool-Manager-)'ı
 - Yazı tipi koleksiyonu için DeViL303'ün [PS3 Ultimate Toolbox](https://github.com/DeViL303/PS3_Ultimate_Toolbox)'ı
 

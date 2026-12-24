@@ -67,6 +67,14 @@ int  folders_preview(hh_t *h, const char *items_csv, const char *color, int styl
  * console's installer can take about 90 seconds, and the background repair of
  * folder tiles waits for it. */
 int  folders_busy(void);
+/* The folder cover (automatic picture): random games, random colour and random layout, each on or off, and the timer
+ * in minutes (0: every time). *changed is 1 if a setting changed. */
+int  folders_cover_set(hh_t *h, const char *tid, int on, int rcolor, int rstyle, int every, int *changed);
+/* draws the cover again now (after a setting change); 1 if there was nothing to draw (own picture, no tile yet) */
+int  folders_cover_redraw(hh_t *h, const char *tid);
+/* why 0: HSM start (redraws a cover that shows a game no longer installed), 1: the folder tid was opened, 2: a game
+ * started (every folder); random covers change on 1 and 2 once their timer is up. unit_s: seconds in a timer minute. */
+void folders_cover_event(hh_t *h, const char *tid, int why, int unit_s);
 /* Marks a long job (an import) as running, so the background repair waits like it does for a save. */
 void folders_hold(int on);
 /* While on (for the calling thread), creating a folder or changing its picture or background only writes
@@ -77,6 +85,10 @@ void folders_forget_pending(void);
 int  folders_install_pending(hh_t *h);
 
 
+/* The folder page's own settings (sort, view, perrow, cols_compact, cols_list, hl); "" = the default folder settings */
+int  folders_page_valid(const char *key, const char *val);
+int  folders_page_set(hh_t *h, const char *tid, const char *key, const char *val);
+void folders_page_json(hh_t *h, const char *tid, strbuf_t *sb);
 int  folders_delete(hh_t *h, const char *tid);
 int  folders_ids(hh_t *h, char (*ids)[16], int max);
 /* Moves a folder's tile to the Games or Media tab. */

@@ -3,6 +3,7 @@
 #include "folders.h"
 #include "sysbg.h"
 #include "sysicon.h"
+#include "sysredirect.h"
 
 #include <ctype.h>
 #include <dirent.h>
@@ -261,6 +262,14 @@ int hh_open(hh_t *h, const char *app_db, const char *state_db) {
                    " orig_access INTEGER, orig_pinned INTEGER, orig_idx INTEGER,"
                    " PRIMARY KEY(title_id, user));"
                    "CREATE TABLE IF NOT EXISTS folder_meta(title_id TEXT PRIMARY KEY, icon_meta TEXT);"
+                   "CREATE TABLE IF NOT EXISTS folder_page(title_id TEXT PRIMARY KEY, sort TEXT NOT NULL DEFAULT '',"
+                   " view TEXT NOT NULL DEFAULT '', perrow INTEGER NOT NULL DEFAULT 0, cols_compact INTEGER NOT NULL DEFAULT 0,"
+                   " cols_list INTEGER NOT NULL DEFAULT 0, hl TEXT NOT NULL DEFAULT '', tint INTEGER NOT NULL DEFAULT 0,"
+                   " tint_rand INTEGER NOT NULL DEFAULT 0);"
+                   "CREATE TABLE IF NOT EXISTS folder_cover(title_id TEXT PRIMARY KEY, random INTEGER NOT NULL DEFAULT 0,"
+                   " every INTEGER NOT NULL DEFAULT 0, last INTEGER NOT NULL DEFAULT 0, cover TEXT, used TEXT,"
+                   " rcolor INTEGER NOT NULL DEFAULT 0, rstyle INTEGER NOT NULL DEFAULT 0, cur_color TEXT, cur_style INTEGER,"
+                   " used_colors TEXT);"
                    "CREATE TABLE IF NOT EXISTS front_state(k TEXT PRIMARY KEY, v INTEGER);"
                    "CREATE TABLE IF NOT EXISTS front_folders("
                    " title_id TEXT NOT NULL, user TEXT NOT NULL, orig_access INTEGER,"
@@ -281,6 +290,8 @@ int hh_open(hh_t *h, const char *app_db, const char *state_db) {
   }
   /* columns added in later versions (fails harmlessly when present) */
   sqlite3_exec(sdb, "ALTER TABLE folders ADD COLUMN style INTEGER NOT NULL DEFAULT 0", NULL, NULL, NULL); /* collage style */
+  sqlite3_exec(sdb, "ALTER TABLE folder_page ADD COLUMN tint INTEGER NOT NULL DEFAULT 0", NULL, NULL, NULL); /* the colour inside the folder */
+  sqlite3_exec(sdb, "ALTER TABLE folder_page ADD COLUMN tint_rand INTEGER NOT NULL DEFAULT 0", NULL, NULL, NULL); /* ... following the random colour */
   sqlite3_exec(sdb, "ALTER TABLE custom ADD COLUMN bg_file TEXT", NULL, NULL, NULL);
   sqlite3_exec(sdb, "ALTER TABLE custom ADD COLUMN name_src TEXT", NULL, NULL, NULL);    /* 'tool' = Clean Up Game Names */
   sqlite3_exec(sdb, "ALTER TABLE custom ADD COLUMN name_before TEXT", NULL, NULL, NULL); /* a name by hand that the tool replaced */
@@ -1009,6 +1020,11 @@ int hh_list(hh_t *h, strbuf_t *out) {
                           : tab_of(it->disp, it->pinned);
     sb_printf(out, "%s{\"id\":\"%s\",\"name\":", first ? "" : ",", it->id);
     sb_json_str(out, it->name[0] ? it->name : it->id);
+    char rd_own[128];
+    if (system && sysredirect_own_name(it->id, rd_own, sizeof(rd_own))) { /* PS Store, PS+, Welcome with a link's name: its own name too */
+      sb_puts(out, ",\"rd_own\":");
+      sb_json_str(out, rd_own);
+    }
     sb_printf(out,
               ",\"kind\":\"%s\",\"tab\":\"%s\",\"hidden\":%s,\"on_list\":%s,"
               "\"pinned\":%s,\"recent\":%lld,\"folder\":",

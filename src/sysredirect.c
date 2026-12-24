@@ -3,6 +3,7 @@
 #include <ctype.h>
 #include <errno.h>
 #include <pthread.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -11,7 +12,10 @@
 
 
 #include "log.h"
+#include "platform.h"
 #include "strbuf.h"
+#include "../third_party/account_activation/npdat_auth.h"   /* ProsperoMgr (notmaj0r, GPL-3.0): the fake sign-in templates */
+#include "../third_party/account_activation/npdat_config.h"
 
 #define URL_MAX 400
 
@@ -22,6 +26,7 @@ static const struct {
   const char *id, *name;
 } TILES[] = {{"NPXS40047", "PlayStation Store"}, {"NPXS40037", "PlayStation Plus"}, {"NPXS40063", "Welcome"}};
 #define NTILES ((int)(sizeof(TILES) / sizeof(TILES[0])))
+static void tile_look(hh_t *h, int mode);
 
 /* Links offered in the menu's list (name, link, and the name the tile itself gets — the same as the menu name
  * for every preset here). Anything else can be typed in; a typed web address gets the tile name "Website". */
@@ -938,7 +943,10 @@ static void hub_default(hh_t *h) {
   sysredirect_hub_test(h, 2);
 }
 
-static int clean_apply(hh_t *h, int quiet);
+static int clean_apply(hh_t *h, const char *tid, int quiet);
+static int show_apply(hh_t *h, int quiet);
+static int welcome_apply(hh_t *h, int quiet);
+static void welcome_name_fix(hh_t *h);
 
 /* Once per start: an earlier version added its own links to appinfo.db under the label of the first row it found
  * ("prior") while the console keeps them for system tiles and folders under "prior:shellapp", so some had the same value
@@ -980,7 +988,9 @@ static int links_check(hh_t *h) {
 
 static int reapply_unlocked(hh_t *h) {
   info_dedupe_once();
-  clean_apply(h, 1); /* the Store clean-up, if it is on */
+  for (int i = 0; i < NTILES; i++) clean_apply(h, TILES[i].id, 1); /* the clean-ups that are on */
+  show_apply(h, 1);    /* PS+ / Welcome shown or not, as chosen */
+  welcome_apply(h, 1); /* the Welcome values, if that is on */
   hub_default(h);
   if (sysredirect_hub_test_on()) hub_apply(h, 1); /* new folders, and what the console put back */
   /* The links themselves are no longer checked here: in all the installs tested on 13.60 the console never changed
@@ -1011,6 +1021,7 @@ static pthread_mutex_t g_rd_mx = PTHREAD_MUTEX_INITIALIZER;
 int sysredirect_set(hh_t *h, const char *tid, const char *url, const char *name, char *err, size_t errsz) {
   pthread_mutex_lock(&g_rd_mx);
   int rc = set_unlocked(h, tid, url, name, err, errsz);
+  tile_look(h, 2);
   pthread_mutex_unlock(&g_rd_mx);
   return rc;
 }
@@ -1018,30 +1029,83 @@ int sysredirect_set(hh_t *h, const char *tid, const char *url, const char *name,
 int sysredirect_reset(hh_t *h, const char *tid, char *err, size_t errsz) {
   pthread_mutex_lock(&g_rd_mx);
   int rc = reset_unlocked(h, tid, err, errsz);
+  tile_look(h, 2);
   pthread_mutex_unlock(&g_rd_mx);
   return rc;
 }
 
 /* the Store clean-up written again if the console took it away (during and right after a folder install) */
 int sysredirect_clean_keep(hh_t *h) {
-  if (!sysredirect_clean_on()) return 0;
+  if (!sysredirect_clean_any()) return 0;
   pthread_mutex_lock(&g_rd_mx);
-  int n = clean_apply(h, 1);
+  int n = 0;
+  for (int i = 0; i < NTILES; i++) n += clean_apply(h, TILES[i].id, 1);
+  tile_look(h, 2);
   pthread_mutex_unlock(&g_rd_mx);
   return n;
 }
 
+/* read-only look, for the three tiles whose link can be changed: whether the tile is shown, the values the Store
+ * clean-up changes and the ones the Welcome Hub activation writes, so the log shows whether PlayStation Plus and Welcome
+ * are like the Store tile and whether each has a row at all. Nothing is written.
+ * mode 0 (start-up): one line per tile, and the values are remembered. mode 1 (the regular check): only the values that
+ * changed since the last look are logged, old -> new. mode 2: remembered without a log line (after HSM's own changes
+ * here, so those don't show as changes). */
+#define LOOK_NCOL 15
+static char g_look[3][2][LOOK_NCOL][120];
+static int g_look_done;
+static void tile_look(hh_t *h, int mode) {
+  static const char *cols[LOOK_NCOL + 1] = {"visible", "hubAppUri", "pprHubAppUri", "appType", "appDrmType", "contentBadgeType",
+                                            "pprAttribute3", "pprAgeLevel", "titleName", "installStatus", "dispLocation",
+                                            "contentStatus", "viewCategory", "categoryType", "localConceptId", NULL};
+  if (mode && !g_look_done) return; /* nothing remembered yet */
+  for (int t = 0; t < NTILES && t < 3; t++) {
+    char line[3000] = "", changed[1500] = "", tables[2][64];
+    snprintf(tables[0], 64, "tbl_contentinfo");
+    snprintf(tables[1], 64, "tbl_iconinfo_%s", h->nusers > 0 ? h->users[0] : "");
+    for (int i = 0; i < (h->nusers > 0 ? 2 : 1); i++) {
+      size_t l = strlen(line);
+      snprintf(line + l, sizeof(line) - l, "%s%s:", i ? " | " : "", i ? "iconinfo" : "contentinfo");
+      for (int c = 0; cols[c]; c++) {
+        char sql[300], v[120];
+        if (!has_col(h, tables[i], cols[c])) continue;
+        snprintf(sql, sizeof(sql), "SELECT quote(\"%s\") FROM main.\"%s\" WHERE titleId=?1", cols[c], tables[i]);
+        if (!text_of(h, sql, TILES[t].id, v, sizeof(v))) snprintf(v, sizeof(v), "(no row)");
+        l = strlen(line);
+        snprintf(line + l, sizeof(line) - l, " %s=%s", cols[c], v);
+        if (mode == 1 && strcmp(g_look[t][i][c], v)) {
+          l = strlen(changed);
+          snprintf(changed + l, sizeof(changed) - l, "%s%s %s %s -> %s", l ? ", " : "", i ? "iconinfo" : "contentinfo", cols[c],
+                   g_look[t][i][c], v);
+        }
+        snprintf(g_look[t][i][c], sizeof(g_look[t][i][c]), "%s", v);
+      }
+    }
+    if (mode == 0)
+      hh_log("tile look %s %s%s: %s", TILES[t].id, TILES[t].name,
+             !strcmp(TILES[t].id, ATTR_TID) && sysredirect_clean_on() ? " (clean-up on)" : "", line);
+    else if (mode == 1 && changed[0])
+      hh_log("tile watch %s %s: changed since the last look: %s", TILES[t].id, TILES[t].name, changed);
+  }
+  g_look_done = 1;
+}
+
 int sysredirect_startup(hh_t *h) {
   pthread_mutex_lock(&g_rd_mx);
+  tile_look(h, 0);
+  welcome_name_fix(h);
   int n = links_check(h);
   n += reapply_unlocked(h);
+  tile_look(h, 2);
   pthread_mutex_unlock(&g_rd_mx);
   return n;
 }
 
 int sysredirect_reapply(hh_t *h) {
   pthread_mutex_lock(&g_rd_mx);
+  tile_look(h, 1); /* first: what changed before HSM writes anything back */
   int n = reapply_unlocked(h);
+  tile_look(h, 2);
   pthread_mutex_unlock(&g_rd_mx);
   return n;
 }
@@ -1233,27 +1297,36 @@ static const struct { const char *col, *val; } kClean[] = {
   {"hubAppUri", "NULL"}, {"pprHubAppUri", "NULL"}, {"appType", "5"}, {"appDrmType", "5"}, {"contentBadgeType", "1"},
   {"pprAttribute3", "1048576"}, {"pprAgeLevel", "'{\"default\":0}'"}, {NULL, NULL}};
 
-static void clean_file(char *out, size_t n) { snprintf(out, n, "%s/%s.clean.orig", g_dir, ATTR_TID); }
+/* The same clean-up works for the PlayStation Plus and Welcome tiles: their hub link (psplus:browse,
+ * pshome:explorehub) is what opens the screen behind them. Each tile keeps its own file. */
+static void clean_file(const char *tid, char *out, size_t n) { snprintf(out, n, "%s/%s.clean.orig", g_dir, tid); }
+static const char *clean_label(const char *tid) { return !strcmp(tid, ATTR_TID) ? "store clean-up" : "tile clean-up"; }
 
-int sysredirect_clean_on(void) {
+int sysredirect_clean_on_tile(const char *tid) {
   char f[400];
-  clean_file(f, sizeof(f));
+  clean_file(tid, f, sizeof(f));
   return access(f, F_OK) == 0;
+}
+int sysredirect_clean_on(void) { return sysredirect_clean_on_tile(ATTR_TID); }
+int sysredirect_clean_any(void) {
+  for (int i = 0; i < NTILES; i++)
+    if (sysredirect_clean_on_tile(TILES[i].id)) return 1;
+  return 0;
 }
 
 /* writes the values (again); returns how many changed */
-static int clean_apply(hh_t *h, int quiet) {
+static int clean_apply(hh_t *h, const char *tid, int quiet) {
   char path[400];
-  clean_file(path, sizeof(path));
+  clean_file(tid, path, sizeof(path));
   if (access(path, F_OK) != 0) return 0;
   char tcid[64] = "", names[600] = "";
-  text_of(h, "SELECT localConceptId FROM main.tbl_contentinfo WHERE titleId=?1", ATTR_TID, tcid, sizeof(tcid));
+  text_of(h, "SELECT localConceptId FROM main.tbl_contentinfo WHERE titleId=?1", tid, tcid, sizeof(tcid));
   struct { char table[64]; const char *keycol, *key; } t[2 + 2 * HH_MAX_USERS];
   int nt = 0;
-  snprintf(t[nt].table, 64, "tbl_contentinfo"), t[nt].keycol = "titleId", t[nt++].key = ATTR_TID;
+  snprintf(t[nt].table, 64, "tbl_contentinfo"), t[nt].keycol = "titleId", t[nt++].key = tid;
   if (tcid[0]) snprintf(t[nt].table, 64, "tbl_conceptmetadata"), t[nt].keycol = "localConceptId", t[nt++].key = tcid;
   for (int u = 0; u < h->nusers && u < HH_MAX_USERS; u++) {
-    snprintf(t[nt].table, 64, "tbl_iconinfo_%s", h->users[u]), t[nt].keycol = "titleId", t[nt++].key = ATTR_TID;
+    snprintf(t[nt].table, 64, "tbl_iconinfo_%s", h->users[u]), t[nt].keycol = "titleId", t[nt++].key = tid;
     if (tcid[0]) snprintf(t[nt].table, 64, "tbl_concepticoninfo_%s", h->users[u]), t[nt].keycol = "localConceptId", t[nt++].key = tcid;
   }
   int n = 0;
@@ -1284,19 +1357,19 @@ static int clean_apply(hh_t *h, int quiet) {
     }
   }
   if (n || !quiet)
-    hh_log("store clean-up: %s %s (%d value(s)%s%s)", ATTR_TID, quiet ? "had lost some of the clean-up, written again" : "cleaned up",
+    hh_log("%s: %s %s (%d value(s)%s%s)", clean_label(tid), tid, quiet ? "had lost some of the clean-up, written again" : "cleaned up",
            n, names[0] ? ": " : "", names);
   return n;
 }
 
 /* all 1: every value back, the file removed. all 0: every value but the hub link back (the rest stays written). */
-static int clean_restore(hh_t *h, int all) {
+static int clean_restore(hh_t *h, const char *tid, int all) {
   char path[400];
-  clean_file(path, sizeof(path));
+  clean_file(tid, path, sizeof(path));
   FILE *f = fopen(path, "r");
   if (!f) return 0;
   char line[1400], whole[1402], tcid[64] = "";
-  text_of(h, "SELECT localConceptId FROM main.tbl_contentinfo WHERE titleId=?1", ATTR_TID, tcid, sizeof(tcid));
+  text_of(h, "SELECT localConceptId FROM main.tbl_contentinfo WHERE titleId=?1", tid, tcid, sizeof(tcid));
   strbuf_t rest;
   sb_init(&rest);
   int n = 0, bad = 0;
@@ -1316,7 +1389,7 @@ static int clean_restore(hh_t *h, int all) {
     int by_concept = !strcmp(line, "tbl_conceptmetadata") || !strncmp(line, "tbl_concepticoninfo_", 20);
     char sql[1700];
     snprintf(sql, sizeof(sql), "UPDATE main.\"%s\" SET \"%s\"=%s WHERE \"%s\"=?1", line, col, val, by_concept ? "localConceptId" : "titleId");
-    if (exec1(h->db, sql, by_concept ? tcid : ATTR_TID, NULL, NULL) < 0) bad++;
+    if (exec1(h->db, sql, by_concept ? tcid : tid, NULL, NULL) < 0) bad++;
     else n++;
   }
   fclose(f);
@@ -1329,36 +1402,746 @@ static int clean_restore(hh_t *h, int all) {
       }
     }
     sb_free(&rest);
-    hh_log("store clean-up: test: only the hub link, the other values are %s's own again (%d value(s)%s)", ATTR_TID, n, bad ? ", some couldn't be written" : "");
+    hh_log("%s: test: only the hub link, the other values are %s's own again (%d value(s)%s)", clean_label(tid), tid, n, bad ? ", some couldn't be written" : "");
     return bad ? -1 : 0;
   }
   sb_free(&rest);
   if (!bad) unlink(path);
-  hh_log("store clean-up: off, %s has its own values back (%d value(s)%s)", ATTR_TID, n, bad ? ", some couldn't be written, the file is kept" : "");
+  hh_log("%s: off, %s has its own values back (%d value(s)%s)", clean_label(tid), tid, n, bad ? ", some couldn't be written, the file is kept" : "");
   return bad ? -1 : 0;
 }
 
-int sysredirect_clean(hh_t *h, int on) {
+int sysredirect_clean_tile(hh_t *h, const char *tid, int on) {
+  if (!sysredirect_is(tid)) return -1;
   pthread_mutex_lock(&g_rd_mx);
   int rc = 0;
   if (on) {
-    if (!sysredirect_clean_on()) {
+    if (!sysredirect_clean_on_tile(tid)) {
       char path[400];
-      clean_file(path, sizeof(path));
+      clean_file(tid, path, sizeof(path));
       FILE *f = fopen(path, "w");
       if (!f) {
         snprintf(h->err, sizeof(h->err), "Couldn't save the tile's own values.");
         rc = -1;
       } else {
         fclose(f);
-        rc = clean_apply(h, 0) < 0 ? -1 : 0;
+        rc = clean_apply(h, tid, 0) < 0 ? -1 : 0;
       }
     }
   } else {
-    rc = clean_restore(h, 1);
+    rc = clean_restore(h, tid, 1);
   }
+  tile_look(h, 2);
   pthread_mutex_unlock(&g_rd_mx);
   return rc;
+}
+int sysredirect_clean(hh_t *h, int on) { return sysredirect_clean_tile(h, ATTR_TID, on); }
+
+/* ---- PlayStation Plus and Welcome shown on the home screen or not, per user. The console has a row for both tiles
+ * in each user's tbl_iconinfo with visible 0 when they aren't shown (no PlayStation Network sign-in); only that value
+ * is changed. <data>/redirect/<tile>.show keeps one line per user HSM changed: user, the choice, the user's own value.
+ * Choosing the user's own value again takes the line away. Nothing is added where a user has no row. */
+#define WELCOME_TID "NPXS40063"
+static int show_ok(const char *tid) { return !strcmp(tid, "NPXS40037") || !strcmp(tid, WELCOME_TID); }
+static void show_file(const char *tid, char *out, size_t n) { snprintf(out, n, "%s/%s.show", g_dir, tid); }
+
+/* the line for this user: 1 with want/orig filled, 0 none */
+static int show_get(const char *tid, const char *user, int *want, int *orig) {
+  char path[400], line[128];
+  show_file(tid, path, sizeof(path));
+  FILE *f = fopen(path, "r");
+  if (!f) return 0;
+  int found = 0;
+  while (!found && fgets(line, sizeof(line), f)) {
+    char u[HH_USER_LEN] = "";
+    int w, o;
+    if (sscanf(line, "%15s %d %d", u, &w, &o) == 3 && !strcmp(u, user)) found = 1, *want = w, *orig = o;
+  }
+  fclose(f);
+  return found;
+}
+
+/* the line set (keep 1) or taken away (keep 0) */
+static int show_put(const char *tid, const char *user, int keep, int want, int orig) {
+  char path[400], line[128];
+  strbuf_t out;
+  sb_init(&out);
+  show_file(tid, path, sizeof(path));
+  FILE *f = fopen(path, "r");
+  if (f) {
+    while (fgets(line, sizeof(line), f)) {
+      char u[HH_USER_LEN] = "";
+      if (sscanf(line, "%15s", u) == 1 && strcmp(u, user)) sb_puts(&out, line);
+    }
+    fclose(f);
+  }
+  if (keep) sb_printf(&out, "%s\t%d\t%d\n", user, want, orig);
+  int rc = 0;
+  if (out.oom) rc = -1;
+  else if (!out.len) unlink(path);
+  else if ((f = fopen(path, "w"))) {
+    fwrite(out.data, 1, out.len, f);
+    fclose(f);
+  } else rc = -1;
+  sb_free(&out);
+  return rc;
+}
+
+/* the user's visible value now: 0/1, or -1 when the user has no row for the tile */
+static int visible_now(hh_t *h, const char *tid, const char *user) {
+  char t[64], sql[200], v[32];
+  snprintf(t, sizeof(t), "tbl_iconinfo_%s", user);
+  if (!has_col(h, t, "visible")) return -1;
+  snprintf(sql, sizeof(sql), "SELECT visible FROM main.\"%s\" WHERE titleId=?1", t);
+  if (!text_of(h, sql, tid, v, sizeof(v))) return -1;
+  return atoi(v) ? 1 : 0;
+}
+
+static int visible_set(hh_t *h, const char *tid, const char *user, int on) {
+  char sql[200];
+  snprintf(sql, sizeof(sql), "UPDATE main.\"tbl_iconinfo_%s\" SET visible=%d WHERE titleId=?1", user, on ? 1 : 0);
+  return exec1(h->db, sql, tid, NULL, NULL);
+}
+
+static int show_wanted(const char *tid) { /* 1 when any user has it shown by HSM */
+  char path[400], line[128];
+  show_file(tid, path, sizeof(path));
+  FILE *f = fopen(path, "r");
+  if (!f) return 0;
+  int any = 0;
+  while (fgets(line, sizeof(line), f)) {
+    char u[HH_USER_LEN];
+    int w, o;
+    if (sscanf(line, "%15s %d %d", u, &w, &o) == 3 && w) any = 1;
+  }
+  fclose(f);
+  return any;
+}
+
+/* the choices written again where the console changed them; returns how many */
+static int show_apply(hh_t *h, int quiet) {
+  int n = 0;
+  for (int i = 0; i < NTILES; i++) {
+    if (!show_ok(TILES[i].id)) continue;
+    for (int u = 0; u < h->nusers && u < HH_MAX_USERS; u++) {
+      int want, orig, now;
+      if (!show_get(TILES[i].id, h->users[u], &want, &orig)) continue;
+      if ((now = visible_now(h, TILES[i].id, h->users[u])) < 0 || now == want) continue;
+      if (visible_set(h, TILES[i].id, h->users[u], want) > 0) {
+        n++;
+        if (quiet) hh_log("tile shown: the console had changed %s for user %s to %s, written again", TILES[i].id, h->users[u], now ? "shown" : "not shown");
+      }
+    }
+  }
+  return n;
+}
+
+/* The values the Welcome Hub Activator (ghost1372, MIT) writes for the Welcome tile in tbl_contentinfo. Written only
+ * while a user has the Welcome tile shown by HSM, and only where the tile has its rows; what was there first is kept in
+ * <data>/redirect/NPXS40063.welcome.orig (table, column, SQL literal) and comes back when no user has it shown. */
+static const struct { const char *col, *val; } kWelcome[] = {
+  {"titleName", "'Welcome'"}, {"installStatus", "0"}, {"dispLocation", "147"}, {"contentStatus", "0"},
+  {"viewCategory", "'game'"}, {"categoryType", "67108864"}, {"localConceptId", "'cid:local:NPXS40063'"}, {NULL, NULL}};
+static void welcome_file(char *out, size_t n) { snprintf(out, n, "%s/%s.welcome.orig", g_dir, WELCOME_TID); }
+
+static int welcome_restore(hh_t *h) {
+  char path[400], line[1400];
+  welcome_file(path, sizeof(path));
+  FILE *f = fopen(path, "r");
+  if (!f) return 0;
+  int n = 0, bad = 0, left = 0;
+  while (fgets(line, sizeof(line), f)) {
+    line[strcspn(line, "\r\n")] = '\0';
+    char *col = strchr(line, '\t'), *val;
+    if (!col) continue;
+    *col++ = '\0';
+    if (!(val = strchr(col, '\t'))) continue;
+    *val++ = '\0';
+    /* only a value that is still the one HSM wrote goes back (a later change, e.g. a redirect's name, is left alone) */
+    const char *mine = NULL;
+    for (int c = 0; kWelcome[c].col; c++)
+      if (!strcmp(kWelcome[c].col, col)) mine = kWelcome[c].val;
+    char sql[1700], cur[1200] = "", want[64] = "";
+    snprintf(sql, sizeof(sql), "SELECT quote(\"%s\") FROM main.\"%s\" WHERE titleId=?1", col, line);
+    text_of(h, sql, WELCOME_TID, cur, sizeof(cur));
+    if (mine) {
+      snprintf(sql, sizeof(sql), "SELECT quote(%s)", mine);
+      text_of(h, sql, NULL, want, sizeof(want));
+    }
+    if (!mine || strcmp(cur, want)) {
+      left++;
+      continue;
+    }
+    if (!strcmp(col, "titleName")) { /* a copy an older build made under a redirect's name: that name doesn't go back */
+      int redir = 0;
+      for (int k = 0; k < NPRESETS; k++) {
+        char q[160];
+        if (!PRESETS[k].tile_name) continue;
+        snprintf(sql, sizeof(sql), "SELECT quote(?1)");
+        q[0] = '\0';
+        text_of(h, sql, PRESETS[k].tile_name, q, sizeof(q));
+        if (q[0] && !strcmp(q, val)) redir = 1;
+      }
+      if (redir) continue;
+    }
+    snprintf(sql, sizeof(sql), "UPDATE main.\"%s\" SET \"%s\"=%s WHERE titleId=?1", line, col, val);
+    if (exec1(h->db, sql, WELCOME_TID, NULL, NULL) < 0) bad++;
+    else n++;
+  }
+  fclose(f);
+  if (!bad) unlink(path);
+  char lt[64] = "";
+  if (left) snprintf(lt, sizeof(lt), ", %d changed since and left as they are", left);
+  hh_log("welcome: the tile has its own values back (%d value(s)%s%s)", n, lt, bad ? ", some couldn't be written, the file is kept" : "");
+  return bad ? -1 : n;
+}
+
+static int welcome_apply(hh_t *h, int quiet) {
+  if (!show_wanted(WELCOME_TID)) return welcome_restore(h) > 0 ? 1 : 0;
+  char v[32];
+  if (!text_of(h, "SELECT 1 FROM main.tbl_contentinfo WHERE titleId=?1", WELCOME_TID, v, sizeof(v))) return 0;
+  char path[400], names[300] = "";
+  welcome_file(path, sizeof(path));
+  int n = 0;
+  state_t rs;
+  int named = state_load(WELCOME_TID, &rs) == 0 && rs.name[0]; /* a redirect set the tile's name: that one stays */
+  for (int c = 0; kWelcome[c].col; c++) {
+    if (!has_col(h, "tbl_contentinfo", kWelcome[c].col)) continue;
+    if (named && !strcmp(kWelcome[c].col, "titleName")) continue;
+    char sql[300], cur[1200], want[64];
+    snprintf(sql, sizeof(sql), "SELECT quote(\"%s\") FROM main.tbl_contentinfo WHERE titleId=?1", kWelcome[c].col);
+    if (!text_of(h, sql, WELCOME_TID, cur, sizeof(cur))) continue;
+    snprintf(sql, sizeof(sql), "SELECT quote(%s)", kWelcome[c].val);
+    text_of(h, sql, NULL, want, sizeof(want));
+    if (!strcmp(cur, want)) continue;
+    if (!attr_kept(path, "tbl_contentinfo", kWelcome[c].col)) {
+      FILE *f = fopen(path, "a");
+      if (!f) continue;
+      fprintf(f, "tbl_contentinfo\t%s\t%s\n", kWelcome[c].col, cur);
+      fclose(f);
+    }
+    snprintf(sql, sizeof(sql), "UPDATE main.tbl_contentinfo SET \"%s\"=%s WHERE titleId=?1", kWelcome[c].col, kWelcome[c].val);
+    if (exec1(h->db, sql, WELCOME_TID, NULL, NULL) > 0) {
+      n++;
+      size_t l = strlen(names);
+      snprintf(names + l, sizeof(names) - l, "%s%s", l ? ", " : "", kWelcome[c].col);
+    }
+  }
+  if (n) hh_log("welcome: %s (%d value(s): %s)", quiet ? "the console had changed the Welcome values, written again" : "the Welcome values written", n, names);
+  return n;
+}
+
+/* Once at start-up: a 2.5 test build could leave the Welcome tile's name in tbl_contentinfo as the name of its earlier
+ * redirect. With no redirect name and no Welcome values of HSM's on the tile, that name is set back to the tile's own
+ * (the one the first user with the tile has in tbl_iconinfo). */
+static void welcome_name_fix(hh_t *h) {
+  state_t rs;
+  char wf[400], cur[200] = "", own[200] = "", sql[200];
+  welcome_file(wf, sizeof(wf));
+  if ((state_load(WELCOME_TID, &rs) == 0 && rs.name[0]) || access(wf, F_OK) == 0 || h->nusers < 1) return;
+  if (!text_of(h, "SELECT titleName FROM main.tbl_contentinfo WHERE titleId=?1", WELCOME_TID, cur, sizeof(cur))) return;
+  for (int u = 0; u < h->nusers && u < HH_MAX_USERS && !own[0]; u++) { /* the first user that has the tile */
+    snprintf(sql, sizeof(sql), "SELECT titleName FROM main.\"tbl_iconinfo_%s\" WHERE titleId=?1", h->users[u]);
+    text_of(h, sql, WELCOME_TID, own, sizeof(own));
+  }
+  if (!own[0] || !strcmp(cur, own)) return;
+  int left = 0; /* only a name from the redirect list (what such a link leaves), never another difference */
+  for (int i = 0; i < NPRESETS; i++)
+    if (PRESETS[i].tile_name && !strcmp(cur, PRESETS[i].tile_name)) left = 1;
+  if (!left) return;
+  if (exec1(h->db, "UPDATE main.tbl_contentinfo SET titleName=?2 WHERE titleId=?1", WELCOME_TID, own, NULL) > 0)
+    hh_log("welcome: the tile's name in tbl_contentinfo was \"%s\" (left by an earlier redirect), set back to its own \"%s\"", cur, own);
+}
+
+/* one user's choice for PlayStation Plus or Welcome: on 1 shown, 0 not shown, -1 the user's own value back */
+int sysredirect_show(hh_t *h, const char *tid, const char *user, int on, int *changed) {
+  if (!show_ok(tid)) {
+    snprintf(h->err, sizeof(h->err), "Only PlayStation Plus and Welcome can be shown or taken away.");
+    return -1;
+  }
+  int u = 0;
+  while (u < h->nusers && strcmp(h->users[u], user)) u++;
+  if (u >= h->nusers) {
+    snprintf(h->err, sizeof(h->err), "That user isn't on this console.");
+    return -1;
+  }
+  pthread_mutex_lock(&g_rd_mx);
+  int rc = 0, now = visible_now(h, tid, user), want, orig;
+  int had = show_get(tid, user, &want, &orig);
+  if (now < 0) {
+    snprintf(h->err, sizeof(h->err), "This user has no %s tile on this console, so it can't be shown.", tid);
+    rc = -1;
+  } else {
+    if (!had) orig = now;
+    int target = on < 0 ? orig : on;
+    if (target != now && visible_set(h, tid, user, target) <= 0) {
+      snprintf(h->err, sizeof(h->err), "The tile couldn't be changed.");
+      rc = -1;
+    } else {
+      /* the choice is kept even when the tile already shows it (the console may have changed it) */
+      if (show_put(tid, user, target != orig, target, orig)) hh_log("tile shown: %s couldn't keep the choice for user %s", tid, user);
+      if (target != now) {
+        if (changed) *changed = 1;
+        hh_log("tile shown: %s for user %s: %s%s", tid, user, target ? "shown" : "not shown", target == orig ? " (the user's own value)" : "");
+      }
+      if (!strcmp(tid, WELCOME_TID) && welcome_apply(h, 0) > 0 && changed) *changed = 1;
+    }
+  }
+  tile_look(h, 2);
+  pthread_mutex_unlock(&g_rd_mx);
+  return rc;
+}
+
+/* Use the original on PS+ / Welcome: every user HSM changed gets their own value back (and Welcome its own values) */
+int sysredirect_show_reset(hh_t *h, const char *tid, int *changed) {
+  if (!show_ok(tid)) return 0;
+  int rc = 0;
+  for (int u = 0; u < h->nusers && u < HH_MAX_USERS; u++) {
+    int want, orig;
+    if (show_get(tid, h->users[u], &want, &orig) && sysredirect_show(h, tid, h->users[u], -1, changed)) rc = -1;
+  }
+  return rc;
+}
+
+int sysredirect_show_ours(const char *tid) {
+  char p[400];
+  if (!show_ok(tid)) return 0;
+  show_file(tid, p, sizeof(p));
+  return access(p, F_OK) == 0;
+}
+
+int sysredirect_show_any(void) {
+  char p[400];
+  for (int i = 0; i < NTILES; i++) {
+    if (!show_ok(TILES[i].id)) continue;
+    show_file(TILES[i].id, p, sizeof(p));
+    if (access(p, F_OK) == 0) return 1;
+  }
+  welcome_file(p, sizeof(p));
+  return access(p, F_OK) == 0;
+}
+
+/* Undo everything: every user's own value back, the Welcome values back, every clean-up off */
+int sysredirect_extras_off(hh_t *h) {
+  int n = 0;
+  for (int i = 0; i < NTILES; i++) {
+    if (sysredirect_clean_on_tile(TILES[i].id) && sysredirect_clean_tile(h, TILES[i].id, 0) == 0) n++;
+    if (!show_ok(TILES[i].id)) continue;
+    for (int u = 0; u < h->nusers && u < HH_MAX_USERS; u++) {
+      int want, orig;
+      if (show_get(TILES[i].id, h->users[u], &want, &orig) && sysredirect_show(h, TILES[i].id, h->users[u], -1, NULL) == 0) n++;
+    }
+  }
+  pthread_mutex_lock(&g_rd_mx);
+  if (welcome_restore(h) > 0) n++;
+  pthread_mutex_unlock(&g_rd_mx);
+  return n;
+}
+
+/* ---- Offline account activation, per user: the three registry values ProsperoMgr (GPL-3.0) writes for it: an
+ * account number (the user's own when it already has one, otherwise one made from the user's name the way ProsperoMgr
+ * suggests it), type "np" and flags 4098. The slot's values before are kept in <data>/redirect/account_<slot>.orig
+ * (account hex, type, flags) and written back when it is switched off. A user the console activated itself has no
+ * file and is left alone. */
+static void account_file(int slot, char *out, size_t n) { snprintf(out, n, "%s/account_%d.orig", g_dir, slot); }
+
+static void signin_file(int slot, char *out, size_t n, const char *what) { snprintf(out, n, "%s/signin_%d.%s", g_dir, slot, what); }
+int sysredirect_signin(hh_t *h, const char *user, int on);
+
+static void account_suggest(const char *name, unsigned char id[8]) {
+  uint64_t base = 0;
+  for (const unsigned char *c = (const unsigned char *)name; *c; c++) base = 0x100000001b3ULL * (base ^ *c);
+  for (int i = 0; i < 8; i++) id[i] = (unsigned char)(base >> (56 - 8 * i)); /* written in the order it reads */
+}
+
+/* after a write: the values read back from the console, compared with what was written (for the log) */
+static void account_readback(const char *uname, const unsigned char id[8], const char *type, int flags, char *out, size_t n) {
+  unsigned char rid[8];
+  char rtype[32] = "";
+  int rslot = 0, rflags = 0;
+  if (plat_account_get(uname, &rslot, rid, rtype, sizeof(rtype), &rflags)) snprintf(out, n, ", read back: couldn't be read");
+  else if (!memcmp(rid, id, 8) && !strcmp(rtype, type) && rflags == flags) snprintf(out, n, ", read back: correct");
+  else
+    snprintf(out, n, ", read back: NOT what was written (account %02x%02x%02x%02x%02x%02x%02x%02x, type '%s', flags %d)", rid[0], rid[1], rid[2], rid[3], rid[4],
+             rid[5], rid[6], rid[7], rtype, rflags);
+}
+
+static int id_zero(const unsigned char id[8]) {
+  for (int i = 0; i < 8; i++)
+    if (id[i]) return 0;
+  return 1;
+}
+
+void sysredirect_accounts_json(hh_t *h, strbuf_t *sb) {
+  sb_puts(sb, "[");
+  for (int u = 0; u < h->nusers && u < HH_MAX_USERS; u++) {
+    char uname[64] = "", type[32] = "", f[400];
+    unsigned char id[8];
+    int slot = 0, flags = 0;
+    plat_user_name((unsigned)strtoul(h->users[u], NULL, 10), uname, sizeof(uname));
+    int found = plat_account_get(uname, &slot, id, type, sizeof(type), &flags) == 0;
+    if (found) account_file(slot, f, sizeof(f));
+    sb_printf(sb, "%s{\"id\":\"%s\",\"name\":", u ? "," : "", h->users[u]);
+    sb_json_str(sb, uname);
+    int sflag = 0;
+    char sf[400];
+    if (found) {
+      plat_reg_get_int(125874185 + (slot - 1) * 65536, &sflag); /* the sign-in flag (2 after a fake sign-in) */
+      signin_file(slot, sf, sizeof(sf), "orig");
+    }
+    unsigned char sid[8] = {0};
+    if (found) { /* the ID shown in the menu: the user's own, else the one Activate would write */
+      memcpy(sid, id, 8);
+      if (id_zero(sid)) account_suggest(uname, sid);
+    }
+    sb_printf(sb, ",\"account\":\"%02x%02x%02x%02x%02x%02x%02x%02x\"", sid[0], sid[1], sid[2], sid[3], sid[4], sid[5], sid[6], sid[7]);
+    sb_printf(sb, ",\"found\":%s,\"active\":%s,\"ours\":%s,\"signedin\":%s,\"signinOurs\":%s}", found ? "true" : "false",
+              found && !strcmp(type, "np") ? "true" : "false", found && access(f, F_OK) == 0 ? "true" : "false", found && sflag ? "true" : "false",
+              found && access(sf, F_OK) == 0 ? "true" : "false");
+  }
+  sb_puts(sb, "]");
+}
+
+int sysredirect_account(hh_t *h, const char *user, int on, const char *want) {
+  int u = 0;
+  while (u < h->nusers && strcmp(h->users[u], user)) u++;
+  char uname[64] = "", type[32] = "", f[400];
+  unsigned char id[8];
+  int slot = 0, flags = 0;
+  if (u < h->nusers) plat_user_name((unsigned)strtoul(user, NULL, 10), uname, sizeof(uname));
+  if (!uname[0] || plat_account_get(uname, &slot, id, type, sizeof(type), &flags)) {
+    snprintf(h->err, sizeof(h->err), "This user's account values can't be read.");
+    hh_log("account: %s (%s) can't be read", user, uname[0] ? uname : "no name");
+    return -1;
+  }
+  account_file(slot, f, sizeof(f));
+  int kept = access(f, F_OK) == 0;
+  if (on) {
+    if (!strcmp(type, "np")) return 0; /* already activated */
+    if (!kept) {
+      FILE *o = fopen(f, "w");
+      if (!o) {
+        snprintf(h->err, sizeof(h->err), "Couldn't save the user's own values.");
+        return -1;
+      }
+      fprintf(o, "%02x%02x%02x%02x%02x%02x%02x%02x\t%s\t%d\n", id[0], id[1], id[2], id[3], id[4], id[5], id[6], id[7], type, flags);
+      fclose(o);
+    }
+    unsigned char nid[8];
+    memcpy(nid, id, 8);
+    if (id_zero(nid)) account_suggest(uname, nid);
+    if (want && *want) { /* an Account ID typed in the menu */
+      if (strlen(want) != 16 || strspn(want, "0123456789abcdefABCDEF") != 16) {
+        if (!kept) unlink(f);
+        snprintf(h->err, sizeof(h->err), "The Account ID needs 16 characters (0-9, a-f).");
+        return -1;
+      }
+      for (int i = 0; i < 8; i++) {
+        unsigned v = 0;
+        sscanf(want + 2 * i, "%2x", &v);
+        nid[i] = (unsigned char)v;
+      }
+    }
+    int rc = plat_account_set(slot, nid, "np", 4098);
+    char rb[160];
+    account_readback(uname, nid, "np", 4098, rb, sizeof(rb));
+    hh_log("account: %s (slot %d) activated offline: %s (account %02x%02x%02x%02x%02x%02x%02x%02x, before: type '%s', flags %d)%s", uname, slot,
+           rc ? "the console refused it" : "written", nid[0], nid[1], nid[2], nid[3], nid[4], nid[5], nid[6], nid[7], type, flags, rc ? "" : rb);
+    if (rc) {
+      if (!kept) unlink(f);
+      snprintf(h->err, sizeof(h->err), "The console didn't take the new values.");
+      return -1;
+    }
+    return 0;
+  }
+  if (!kept) {
+    snprintf(h->err, sizeof(h->err), "This user was activated by the console itself, Home Screen Manager leaves it alone.");
+    return -1;
+  }
+  {
+    char sf[400];
+    signin_file(slot, sf, sizeof(sf), "orig");
+    if (access(sf, F_OK) == 0) {
+      snprintf(h->err, sizeof(h->err), "Take the fake sign-in back first.");
+      return -1;
+    }
+  }
+  FILE *o = fopen(f, "r");
+  char line[128] = "", hex[40] = "", otype[32] = "";
+  int oflags = 0;
+  if (o) {
+    if (!fgets(line, sizeof(line), o)) line[0] = '\0';
+    fclose(o);
+  }
+  unsigned char oid[8] = {0};
+  char *t1 = strchr(line, '\t'), *t2 = t1 ? strchr(t1 + 1, '\t') : NULL;
+  if (!t1 || !t2 || t1 - line != 16) {
+    snprintf(h->err, sizeof(h->err), "The user's own values couldn't be read back.");
+    return -1;
+  }
+  memcpy(hex, line, 16);
+  snprintf(otype, sizeof(otype), "%.*s", (int)(t2 - t1 - 1), t1 + 1);
+  oflags = atoi(t2 + 1);
+  for (int i = 0; i < 8; i++) {
+    unsigned v = 0;
+    sscanf(hex + 2 * i, "%2x", &v);
+    oid[i] = (unsigned char)v;
+  }
+  int rc = plat_account_set(slot, oid, otype, oflags);
+  char rb[160];
+  account_readback(uname, oid, otype, oflags, rb, sizeof(rb));
+  hh_log("account: %s (slot %d) own values back: %s (account %s, type '%s', flags %d)%s", uname, slot, rc ? "the console refused it" : "written", hex, otype,
+         oflags, rc ? "" : rb);
+  if (rc) {
+    snprintf(h->err, sizeof(h->err), "The console didn't take the user's own values back.");
+    return -1;
+  }
+  unlink(f);
+  return 0;
+}
+
+/* ---- Fake sign-in, per user: what ProsperoMgr (notmaj0r, GPL-3.0) writes for its sign-in, but only into this
+ * user's own registry block (ProsperoMgr also writes the first user's block). Its two templates are filled in with the
+ * user's name, account number and the console's language: config.dat and np/auth.dat go into
+ * /system_data/priv/home/<user>/, the registry gets the values below, the account number and type "np". Everything
+ * it changes is kept first: <data>/redirect/signin_<slot>.orig (values) and .auth / .config (the files as they were,
+ * when there were any), and Use the original puts it all back. The console needs a restart for it. */
+static const struct { int base; int size; int off; } kSignStr[] = {
+  {125830656, 65, 0x108},  {125874188, 17, 0x1AD}, {125874183, 17, 0x177}, {125874190, 3, 0x1BE},  {125874191, 6, 0x1C1},
+  {125874192, 36, 0x1C7},  {125874189, 65, 0x1100}, {125874193, 11, 0x1141}, {125874195, 65, 0x114C}, {0, 0, 0}};
+static const struct { int base; int off; } kSignInt[] = {
+  {125830144, 0x48}, {125831424, 0x4C}, {125831168, 0x50}, {125832960, 0x5C}, {125874194, 0x1F4}, {125874185, 0x1F8}, {125874186, 0x1FC},
+  {125830912, 0xA4}, {125831936, 0xB4}, {125832704, 0xD0}, {125882625, 0xD4}, {125854723, 0xDC}, {125833216, 0xF4}, {0, 0}};
+static const struct { const char *country, *lang, *locale; } kRegions[] = {
+  {"jp", "ja", "ja-JP"}, {"us", "en", "en-US"}, {"fr", "fr", "fr-FR"}, {"es", "es", "es-ES"}, {"de", "de", "de-DE"}, {"it", "it", "it-IT"},
+  {"nl", "nl", "nl-NL"}, {"pt", "pt", "pt-PT"}, {"ru", "ru", "ru-RU"}, {"kr", "ko", "ko-KR"}, {"tw", "zh", "zh-TW"}, {"cn", "zh", "zh-CN"},
+  {"fi", "fi", "fi-FI"}, {"se", "sv", "sv-SE"}, {"dk", "da", "da-DK"}, {"no", "no", "no-NO"}, {"pl", "pl", "pl-PL"}, {"br", "pt", "pt-BR"},
+  {"gb", "en", "en-GB"}, {"tr", "tr", "tr-TR"}, {"mx", "es", "es-MX"}, {"sa", "ar", "ar-SA"}, {"ca", "fr", "fr-CA"}, {"cz", "cs", "cs-CZ"},
+  {"hu", "hu", "hu-HU"}, {"gr", "el", "el-GR"}, {"ro", "ro", "ro-RO"}, {"th", "th", "th-TH"}, {"vn", "vi", "vi-VN"}, {"id", "id", "id-ID"}};
+
+static void cfg_str(unsigned char *buf, size_t off, const char *str, size_t max) { /* as ProsperoMgr's PatchStr */
+  memset(buf + off, 0, max);
+  size_t l = strlen(str);
+  if (l > max - 1) l = max - 1;
+  memcpy(buf + off, str, l);
+}
+
+static const char *priv_home(void) { const char *e = getenv("HH_PRIV_HOME"); return e && e[0] ? e : "/system_data/priv/home"; }
+
+static int file_copy(const char *from, const char *to) {
+  FILE *a = fopen(from, "rb"), *b = a ? fopen(to, "wb") : NULL;
+  int ok = a && b;
+  char buf[8192];
+  size_t r;
+  while (ok && (r = fread(buf, 1, sizeof(buf), a)) > 0) ok = fwrite(buf, 1, r, b) == r;
+  if (a) fclose(a);
+  if (b && fclose(b)) ok = 0;
+  return ok ? 0 : -1;
+}
+
+static int file_put(const char *path, const unsigned char *data, size_t len) {
+  FILE *f = fopen(path, "wb");
+  if (!f) return -1;
+  int ok = fwrite(data, 1, len, f) == len;
+  if (fclose(f)) ok = 0;
+  return ok ? 0 : -1;
+}
+
+/* a registry number added to a list for the log ("125874185, 125874188") */
+static void num_add(char *buf, size_t n, int k) {
+  size_t l = strlen(buf);
+  if (l + 16 < n) snprintf(buf + l, n - l, "%s%d", l ? ", " : "", k);
+}
+
+int sysredirect_signin(hh_t *h, const char *user, int on) {
+  int u = 0;
+  while (u < h->nusers && strcmp(h->users[u], user)) u++;
+  char uname[64] = "", type[32] = "", orig[400], dir[300], fa[400], fc[400], ka[400], kc[400];
+  unsigned char id[8];
+  int slot = 0, flags = 0;
+  if (u < h->nusers) plat_user_name((unsigned)strtoul(user, NULL, 10), uname, sizeof(uname));
+  if (!uname[0] || plat_account_get(uname, &slot, id, type, sizeof(type), &flags)) {
+    snprintf(h->err, sizeof(h->err), "This user's account values can't be read.");
+    return -1;
+  }
+  int off = (slot - 1) * 65536;
+  snprintf(dir, sizeof(dir), "%s/%lx", priv_home(), strtoul(user, NULL, 10)); /* the user's folder: the number in hex */
+  snprintf(fa, sizeof(fa), "%s/np/auth.dat", dir);
+  snprintf(fc, sizeof(fc), "%s/config.dat", dir);
+  signin_file(slot, orig, sizeof(orig), "orig");
+  signin_file(slot, ka, sizeof(ka), "auth");
+  signin_file(slot, kc, sizeof(kc), "config");
+  int kept = access(orig, F_OK) == 0;
+  if (on) {
+    if (kept) return 0;
+    if (strcmp(type, "np")) {
+      snprintf(h->err, sizeof(h->err), "Activate the account first.");
+      return -1;
+    }
+    /* keep everything it changes */
+    FILE *o = fopen(orig, "w");
+    if (!o) {
+      snprintf(h->err, sizeof(h->err), "Couldn't save the user's own values.");
+      return -1;
+    }
+    fprintf(o, "id\t%02x%02x%02x%02x%02x%02x%02x%02x\ntype\t%s\n", id[0], id[1], id[2], id[3], id[4], id[5], id[6], id[7], type);
+    for (int i = 0; kSignStr[i].base; i++) {
+      char v[80] = "";
+      plat_reg_get_str(kSignStr[i].base + off, v, sizeof(v));
+      fprintf(o, "s\t%d\t%s\n", kSignStr[i].base + off, v);
+    }
+    for (int i = 0; kSignInt[i].base; i++) {
+      int v = 0;
+      plat_reg_get_int(kSignInt[i].base + off, &v);
+      fprintf(o, "i\t%d\t%d\n", kSignInt[i].base + off, v);
+    }
+    int had_a = access(fa, F_OK) == 0, had_c = access(fc, F_OK) == 0;
+    fprintf(o, "f\tauth\t%d\nf\tconfig\t%d\n", had_a, had_c);
+    int bad = fclose(o) != 0;
+    if (!bad && had_a) bad = file_copy(fa, ka);
+    if (!bad && had_c) bad = file_copy(fc, kc);
+    if (bad) {
+      unlink(orig), unlink(ka), unlink(kc);
+      snprintf(h->err, sizeof(h->err), "Couldn't save the user's own values.");
+      return -1;
+    }
+    /* the templates filled in, as ProsperoMgr does it */
+    int lang = 1;
+    if (plat_system_lang(&lang) || lang < 0 || lang >= (int)(sizeof(kRegions) / sizeof(kRegions[0]))) lang = 1;
+    unsigned char cfg[sizeof(config_dat)];
+    memcpy(cfg, config_dat, sizeof(cfg));
+    cfg_str(cfg, 0x1BE, kRegions[lang].country, 3);
+    cfg_str(cfg, 0x1C1, kRegions[lang].lang, 6);
+    cfg_str(cfg, 0x1C7, kRegions[lang].locale, 36);
+    cfg_str(cfg, 0x04, uname, 17);
+    memcpy(cfg + 0x100, id, 8);
+    cfg_str(cfg, 0x1AD, uname, 17);
+    char country[3] = {0}, email[65];
+    memcpy(country, cfg + 0x1BE, 2);
+    if (!country[0]) country[0] = 'u', country[1] = 's';
+    snprintf(email, sizeof(email), "%s@a8.%s.np.playstation.net", uname, country);
+    cfg_str(cfg, 0x108, email, 65);
+    cfg_str(cfg, 0x1100, email, 65);
+    char npdir[320];
+    snprintf(npdir, sizeof(npdir), "%s/np", dir);
+    mkdir(dir, 0777);
+    mkdir(npdir, 0777);
+    int fbad = file_put(fa, auth_dat, sizeof(auth_dat)) || file_put(fc, cfg, sizeof(cfg));
+    int rbad = 0, wrong = 0;
+    char which[300] = "", diff[300] = ""; /* the registry numbers refused, and those that read back differently */
+    if (!fbad) {
+      for (int i = 0; kSignStr[i].base; i++) {
+        if (kSignStr[i].base == 125830656 && !cfg[0x108]) continue; /* the e-mail only when there is one */
+        int k = kSignStr[i].base + off;
+        if (plat_reg_set_str(k, (const char *)cfg + kSignStr[i].off, (size_t)kSignStr[i].size)) rbad++, num_add(which, sizeof(which), k);
+        char v[80] = "";
+        plat_reg_get_str(k, v, sizeof(v));
+        if (strncmp(v, (const char *)cfg + kSignStr[i].off, sizeof(v) - 1)) wrong++, num_add(diff, sizeof(diff), k);
+      }
+      for (int i = 0; kSignInt[i].base; i++) {
+        int want, v = 0, k = kSignInt[i].base + off;
+        /* the console never lets homebrew write 0x48 (FLAG_1); the sign-in works without it, so a refusal there is not an error */
+        int optional = kSignInt[i].base == 125830144;
+        memcpy(&want, cfg + kSignInt[i].off, 4);
+        if (plat_reg_set_int(k, want) && !optional) rbad++, num_add(which, sizeof(which), k);
+        plat_reg_get_int(k, &v);
+        if (v != want && !optional) wrong++, num_add(diff, sizeof(diff), k);
+      }
+    }
+    hh_log("account: %s (slot %d) fake signed in: %s%s, %d registry value(s) refused%s%s%s, read back: %s%s%s%s; the console needs a restart", uname, slot,
+           fbad ? "the two files couldn't be written" : "config.dat and np/auth.dat written in ", fbad ? "" : dir, rbad,
+           which[0] ? " (" : "", which, which[0] ? ")" : "",
+           fbad ? "-" : wrong ? "NOT all as written" : "correct", diff[0] ? " (" : "", diff, diff[0] ? ")" : "");
+    if (fbad || rbad) {
+      snprintf(h->err, sizeof(h->err), "The fake sign-in didn't go through completely, see the log. Use the original puts it back.");
+      return -1;
+    }
+    return 0;
+  }
+  if (!kept) return 0;
+  /* own values back */
+  FILE *o = fopen(orig, "r");
+  if (!o) {
+    snprintf(h->err, sizeof(h->err), "The user's own values couldn't be read back.");
+    return -1;
+  }
+  char line[300], which[300] = "";
+  int bad = 0, had_a = 1, had_c = 1, n = 0;
+  while (fgets(line, sizeof(line), o)) {
+    line[strcspn(line, "\r\n")] = '\0';
+    char *t1 = strchr(line, '\t'), *t2 = t1 ? strchr(t1 + 1, '\t') : NULL;
+    if (!t1) continue;
+    *t1++ = '\0';
+    if (t2) *t2++ = '\0';
+    int r = 0, k = t2 ? atoi(t1) : 0;
+    /* a refused write is fine when the value already holds what we want: a key the console won't let us set
+       was never changed at sign-in either, so it is already the user's own value. */
+    if (!strcmp(line, "s") && t2) {
+      n++;
+      if (plat_reg_set_str(k, t2, strlen(t2) + 1)) {
+        char v[80] = "";
+        plat_reg_get_str(k, v, sizeof(v));
+        r = strncmp(v, t2, sizeof(v) - 1) != 0;
+      }
+    } else if (!strcmp(line, "i") && t2) {
+      n++;
+      if (plat_reg_set_int(k, atoi(t2))) {
+        int v = 0;
+        plat_reg_get_int(k, &v);
+        r = v != atoi(t2);
+      }
+    } else if (!strcmp(line, "f") && t2) {
+      *(strcmp(t1, "auth") ? &had_c : &had_a) = atoi(t2);
+    }
+    if (r) bad++, num_add(which, sizeof(which), k);
+  }
+  fclose(o);
+  /* the files as they were: back, or gone when there were none */
+  if (had_a ? file_copy(ka, fa) != 0 : (unlink(fa) != 0 && errno != ENOENT)) bad++, strncat(which, which[0] ? ", auth.dat" : "auth.dat", sizeof(which) - strlen(which) - 1);
+  if (had_c ? file_copy(kc, fc) != 0 : (unlink(fc) != 0 && errno != ENOENT)) bad++, strncat(which, which[0] ? ", config.dat" : "config.dat", sizeof(which) - strlen(which) - 1);
+  hh_log("account: %s (slot %d) fake sign-in taken back: %d registry value(s) and the two files put back%s%s%s", uname, slot, n,
+         bad ? ", some couldn't be, the kept copies stay (" : "", which, bad ? ")" : "");
+  if (bad) {
+    snprintf(h->err, sizeof(h->err), "Some of the user's own values couldn't be put back, see the log.");
+    return -1;
+  }
+  unlink(orig), unlink(ka), unlink(kc);
+  return 0;
+}
+
+int sysredirect_accounts_off(hh_t *h) {
+  int n = 0, bad = 0;
+  for (int u = 0; u < h->nusers && u < HH_MAX_USERS; u++) { /* the fake sign-ins first: they sit on top of the activation */
+    char uname[64] = "", type[32] = "", f[400];
+    unsigned char id[8];
+    int slot = 0, flags = 0;
+    plat_user_name((unsigned)strtoul(h->users[u], NULL, 10), uname, sizeof(uname));
+    if (plat_account_get(uname, &slot, id, type, sizeof(type), &flags)) continue;
+    signin_file(slot, f, sizeof(f), "orig");
+    if (access(f, F_OK) != 0) continue;
+    if (sysredirect_signin(h, h->users[u], 0) == 0) n++;
+    else bad++;
+  }
+  for (int u = 0; u < h->nusers && u < HH_MAX_USERS; u++) {
+    char uname[64] = "", type[32] = "", f[400];
+    unsigned char id[8];
+    int slot = 0, flags = 0;
+    plat_user_name((unsigned)strtoul(h->users[u], NULL, 10), uname, sizeof(uname));
+    if (plat_account_get(uname, &slot, id, type, sizeof(type), &flags)) continue;
+    account_file(slot, f, sizeof(f));
+    if (access(f, F_OK) != 0) continue;
+    if (sysredirect_account(h, h->users[u], 0, NULL) == 0) n++;
+    else bad++;
+  }
+  return bad ? -1 : n;
+}
+
+/* a redirected tile that took the name of what it opens: its own name (for the Folders and Tiles list) */
+int sysredirect_own_name(const char *tid, char *out, size_t n) {
+  state_t st;
+  if (!sysredirect_is(tid) || state_load(tid, &st) != 0 || !st.name[0] || !st.orig_name[0]) return 0;
+  snprintf(out, n, "%s", st.orig_name);
+  return 1;
 }
 
 void sysredirect_presets_json(strbuf_t *sb) {
@@ -1405,8 +2188,21 @@ void sysredirect_json(hh_t *h, strbuf_t *sb) {
       }
       sb_printf(sb, ",\"app\":\"%s\"", hh_valid_tid(app) ? app : "");
     }
-    sb_printf(sb, ",\"pic\":%s,\"clean\":%s}", access(pic, F_OK) == 0 ? "true" : "false",
-              !strcmp(TILES[i].id, ATTR_TID) && sysredirect_clean_on() ? "true" : "false");
+    sb_printf(sb, ",\"pic\":%s,\"clean\":%s", access(pic, F_OK) == 0 ? "true" : "false", sysredirect_clean_on_tile(TILES[i].id) ? "true" : "false");
+    if (show_ok(TILES[i].id)) { /* per user: has a row, shown now, the user's own value */
+      sb_printf(sb, ",\"shownOurs\":%s,\"users\":[", sysredirect_show_ours(TILES[i].id) ? "true" : "false");
+      for (int u = 0; u < h->nusers && u < HH_MAX_USERS; u++) {
+        char uname[64] = "";
+        int now = visible_now(h, TILES[i].id, h->users[u]), want, orig;
+        if (!show_get(TILES[i].id, h->users[u], &want, &orig)) orig = now;
+        plat_user_name((unsigned)strtoul(h->users[u], NULL, 10), uname, sizeof(uname));
+        sb_printf(sb, "%s{\"id\":\"%s\",\"name\":", u ? "," : "", h->users[u]);
+        sb_json_str(sb, uname);
+        sb_printf(sb, ",\"row\":%s,\"shown\":%s,\"own\":%s}", now >= 0 ? "true" : "false", now > 0 ? "true" : "false", orig > 0 ? "true" : "false");
+      }
+      sb_puts(sb, "]");
+    }
+    sb_puts(sb, "}");
   }
   sb_puts(sb, "]");
 }

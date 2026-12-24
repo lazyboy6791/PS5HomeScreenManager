@@ -10,6 +10,7 @@
 #include <unistd.h>
 
 #include "hider.h"
+#include "notify_text.h"
 #include "json.h"
 #include "log.h"
 #include "platform.h"
@@ -207,7 +208,7 @@ static void *worker(void *arg) {
   if (gh) {
     set_phase("available", "Home Screen Manager v%s is available.", gv);
     if (j.notify)
-      plat_notify("Home Screen Manager v%s is available on GitHub and the ProsperoStore", gv);
+      plat_notify(nt("Home Screen Manager v%s is available on GitHub and the ProsperoStore"), gv);
   } else {
     set_phase("idle", "You have the latest version (v%s).", HH_VERSION);
   }

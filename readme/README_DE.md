@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="../assets/icon0.png" width="128" alt="Home Screen Manager Symbol">
+<img src="../assets/banner.png" alt="Home Screen Manager">
 
-# PS5 Home Screen Manager
+---
 
 🇩🇪 **Deutsch** · 🇬🇧 [English](https://github.com/lazyboy6791/PS5HomeScreenManager/blob/main/README.md) · 🇪🇸 [Español](https://github.com/lazyboy6791/PS5HomeScreenManager/blob/main/readme/README_ES.md) ·  🇫🇷 [Français](https://github.com/lazyboy6791/PS5HomeScreenManager/blob/main/readme/README_FR.md) · 🇮🇹 [Italiano](https://github.com/lazyboy6791/PS5HomeScreenManager/blob/main/readme/README_IT.md) · 🇧🇷 [Português](https://github.com/lazyboy6791/PS5HomeScreenManager/blob/main/readme/README_PT.md) · 🇹🇷 [Türkçe](https://github.com/lazyboy6791/PS5HomeScreenManager/blob/main/readme/README_TR.md)
 
@@ -13,7 +13,7 @@ Ordner erstellen; eigene Schriften, Themes, Musik, Profilbilder, Kachelsymbole,<
 
 ![Platform Playstation 5](https://img.shields.io/badge/Platform-PlayStation%205-003791?style=flat&amp;logo=playstation)
 ![Tested on FW 13.60](https://img.shields.io/badge/tested-FW%2013.60-2ea44f)
-![Version 2.4](https://img.shields.io/badge/version-2.4-7a4bf2)
+![Version 2.5](https://img.shields.io/badge/version-2.5-7a4bf2)
 ![License GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-555)
 
 </div>
@@ -68,15 +68,15 @@ Ordner erstellen; eigene Schriften, Themes, Musik, Profilbilder, Kachelsymbole,<
    - **Jede Kachel umbenennen**
    - **Jede Kachel ausblenden**
    - **[Kacheln und Ordner neu anordnen](#rearrange-tiles-and-folders)**
-   - **Kacheln und Ordner zwischen den Tabs verschieben**
+   - **Kacheln zwischen den Tabs verschieben**
    - **Eigene Symbole für jede Kachel und jeden Ordner**
    - **Jedes Spiel und jede App aus dem Menü starten, vom PC oder Handy aus**
+   - **[Eigene Kacheln für PS Store, PS+ und Willkommen-Hub](#ps-store-ps-and-welcome-hub-tiles)**
    - **[Eigene Hintergründe für jede Kachel und jeden Ordner](#wallpapers)**
    - **[Eigenes Profilbild (Avatar)](#profile-pictures)**
    - **[Eigene Startbildschirm-Musik](#home-screen-music)**
    - **[Eigene Systemschrift](#system-font)**
    - **[Spielnamen bereinigen](#clean-up-game-names)**
-   - **[Umleiten, was deine Systemkacheln öffnen](#ps-store-ps-and-welcome-hub-tiles)**
    - **[Stiller Autoload](#start-up-options)**
    - **[Alle deine Anpassungen exportieren und importieren](#export--import)**
    - **[PlayStation 5 App](#playstation-5-app)**
@@ -144,7 +144,7 @@ Es gibt 2 Wege, Home Screen Manager zu installieren. Am besten nutzt du beide, m
 9. **Startoptionen**
 10. **Update-Einstellungen**
 11. **Export & Import**
-12. **Fehlerbehebung & mehr**
+12. **Erweiterte Einstellungen**
 
 Die Liste **Sprache** oben, unter der Schaltfläche Heller Modus, zeigt das Menü, die Ordnerseiten und die Benachrichtigungen auf der Konsole auf Englisch, Deutsch, Französisch, Spanisch, Portugiesisch, Italienisch oder Türkisch. **Wie die Konsole** (die Vorgabe) folgt der Sprache, auf die die PS5 eingestellt ist; eine Sprache ohne Liste zeigt Englisch. Das Log bleibt auf Englisch.
 
@@ -156,10 +156,12 @@ Ein Ordner ist eine Kachel im Tab **Spiele** oder **Medien**. Wenn du ihn auswä
 - Spiele in einem Ordner werden auf dem Startbildschirm ausgeblendet. Ein Spiel kann in mehr als einem Ordner sein und bleibt ausgeblendet, solange es in einem davon ist. Nimmst du es aus seinem letzten Ordner, kommt es zurück, außer du hattest es vorher ausgeblendet.
 - Gib dem Ordner eine Farbe (**PS5-Stil** ist eine stehende Mischung der Farben des Markierungsrings der PS5) oder wähle das karierte Feld für **keine Farbe** (durchsichtig).
 - Verwende die Spiele als Ordnerbild (fünf Stile: Raster 2×2, Raster 3×3, Stapel, Hervorgehoben, Einzeln) oder wähle dein eigenes Bild und deinen eigenen Hintergrund. Jedes Bild, das du wählst, öffnet zuerst ein Fenster zum Zuschneiden und Zoomen.
+- **Zufällige Spiele auf dem Ordner-Cover zeigen**, **Zufällige Farbe** und **Zufälliges Layout** (im Ordner-Editor, für das automatische Bild; jedes einzeln ankreuzbar) ändern das Cover ab und zu: andere Spiele des Ordners, eine andere der zwölf einfachen Farben, ein anderes Layout (Raster 2×2, Raster 3×3, Stapel oder Hervorgehoben; nicht Einzeln). Sie wechseln, wenn der Ordner geöffnet wird und wenn ein Spiel startet, höchstens so oft, wie **Wechseln alle** es erlaubt (**Standard**: jedes Mal, oder 5 bis 120 Minuten). Jedes Spiel und jede Farbe kommt einmal dran, bevor eines wiederkommt, und die Farbe und das Layout, die du gewählt hast, bleiben gespeichert, wenn du die Häkchen wieder entfernst. Das neue Cover erscheint, wenn der Startbildschirm neu gezeichnet wird, zum Beispiel wenn du aus einem Spiel zurückkommst. Mit einem eigenen Bild sind alle drei abgewählt und ausgegraut. Ein Spiel, das nicht mehr installiert ist, verschwindet von selbst vom Cover (beim Start von Home Screen Manager und beim Öffnen des Ordners), egal ob zufällig oder nicht.
 - Web-Apps wie der Payload Manager können auch in Ordner. Wenn du eine auswählst, öffnet sich ihre Seite.
 - Läuft gerade ein anderes Spiel, fragt die Ordnerseite, bevor sie es schließt.
 - Das Steuerkreuz funktioniert auf der Ordnerseite. Beim Öffnen eines Ordners ist das erste Spiel markiert, das Steuerkreuz bewegt die Markierung und X startet das markierte Spiel. Wenn du den Zeiger bewegst, übernimmt wieder der Zeiger.
 - Die Ordnerseite zeigt oben das Bild und den Namen des Ordners, eine Zeile mit der Anzahl, der Schaltfläche **Sortieren nach** und dem Menü **Ansicht** (**Symbole** mit den Bildern, **Kompakt** mit Bild und Titel in einer Zeile oder **Liste** nur mit den Titeln) und daneben ein Menü für **Kacheln pro Reihe** (Symbole, 5 bis 10, Vorgabe 6) oder **Spalten** (Kompakt und Liste, 1 bis 3, Vorgabe 1); deine Auswahl wird gemerkt. Unter den Spielen steht der Link **Diesen Ordner in Home Screen Manager bearbeiten**. Jedes davon lässt sich in den **Ordneroptionen** ausschalten. **Markierungsfarbe** in der Zeile mit **Sortieren nach** auf der Ordnerseite legt die Farbe der Markierung um das ausgewählte Spiel fest: **PS5-Stil** (die Vorgabe, der umlaufende Ring, den die Spielebibliothek der PS5 selbst verwendet), Weiß, Gold, PlayStation-Blau oder eine der Ordnerfarben.
+- **Sortieren nach** ist ein Ausklappmenü: Name, Zuletzt verwendet oder Installationsdatum, jeweils ↑ oder ↓, oder **Eigene**, die Reihenfolge aus dem Ordner-Editor (der Editor zeigt die Spiele des Ordners zuerst, mit ▲▼ zum Verschieben). Sortieren nach, Ansicht, Kacheln pro Reihe / Spalten und Markierungsfarbe werden für jeden Ordner einzeln auf der Konsole gespeichert, sind also auf der PS5 und auf dem Handy gleich, und Sicherungen behalten sie. **Standard**, die erste Wahl in jedem Menü, kehrt zu den Standard-Ordnereinstellungen zurück. Verschiebst du im Editor Spiele mit ▲▼, steht der Ordner nach dem Speichern auf **Eigene**. **Diese Farbe auch als Hintergrundfarbe in diesem Ordner verwenden** (unter der Farbe im Ordner-Editor, nicht bei PS5-Stil oder ohne Farbe) gibt dem geöffneten Ordner einen Hintergrund in der Ordnerfarbe, im dunklen und im hellen Modus.
 - Ein Ordner bleibt in dem Tab, in dem er erstellt wurde. Der Tab wird beim Erstellen gewählt; die Bearbeitungsseite hat keine Tab-Auswahl. Für einen Ordner im anderen Tab erstelle dort einen neuen.
 - Eine Kachel hinzuzufügen läuft über das Installationsprogramm der Konsole. Das dauert meist etwa 10 Sekunden, auf neuerer Firmware aber bis zu etwa 100 Sekunden. Der Ordner-Editor weist über seinen Schaltflächen darauf hin, das Menü zeigt **Ordner wird erstellt…** und wartet, und Home Screen Manager antwortet währenddessen weiter. Während der Installation bringt die Konsole die in Ordnern ausgeblendeten Spiele zurück; Home Screen Manager blendet jedes sofort wieder aus. Der neue oder geänderte Ordner erscheint ohne Neustart des Startbildschirms. Einen Ordner ohne Änderung zu speichern tut nichts und meldet **Es wurde nichts geändert**.
 - Einen bestehenden Ordner zu bearbeiten (Name, Farbe, Spiele, Bild) wird, wann immer möglich, direkt in die Startbildschirm-Datenbank geschrieben, das dauert Sekunden. Einen Ordner zu erstellen, seinen Hintergrund zu ändern oder ein Ordner, dessen Kachel sich so nicht aktualisieren lässt, läuft über das Installationsprogramm.
@@ -177,21 +179,34 @@ Das Bild wird für jedes Dateiformat einmal umgewandelt und das Ergebnis zwische
 
 **Ordner.** Deine Ordner stehen als eigene Gruppe in der Liste und sind anfangs nicht angehakt (**Alle auswählen** schließt sie ein). Ein Bild kommt auf jeden angehakten Ordner, und alle Ordner werden auf einmal bei der Konsole angemeldet, daher geht es schnell. **Überschreiben** und **Original verwenden** funktionieren auch für Ordner.
 
-**Systemkacheln.** PlayStation Plus, PlayStation Store, TV & Video, Musik, Alle Apps, Entdecken, Spielebibliothek, Mediengalerie, App-Bibliothek, Share Play, Disc-Player, Nicht unterstützte Disc und Remote Play (13 Kacheln) können ebenfalls einen Hintergrund bekommen, einzeln (**Bearbeiten** neben der Kachel) oder zusammen mit den übrigen. Die Konsole speichert diese Hintergründe als Dateien in `/system_ex/vsh_asset`, daher schreibt HSM sein Bild dort in dieselbe Art Datei. Beim ersten Ändern einer Kachel wird ihre Originaldatei nach `/data/homescreenmanager/sysbg` kopiert, und **Original verwenden** setzt diese Kopie Byte für Byte zurück (**Original für alle verwenden** deckt diese auch ab). Der Startbildschirm zeigt einen neuen Hintergrund nach seinem Neustart, und auf mancher Firmware braucht eine Änderung dieser Dateien einen Neustart der Konsole.
+**Systemkacheln.** PlayStation Plus, PlayStation Store, TV & Video, Musik, Alle Apps, Willkommen-Hub, Spielebibliothek, Mediengalerie, App-Bibliothek, Share Play, Disc-Player, Nicht unterstützte Disc und Remote Play (13 Kacheln) können ebenfalls einen Hintergrund bekommen, einzeln (**Bearbeiten** neben der Kachel) oder zusammen mit den übrigen. Die Konsole speichert diese Hintergründe als Dateien in `/system_ex/vsh_asset`, daher schreibt HSM sein Bild dort in dieselbe Art Datei. Beim ersten Ändern einer Kachel wird ihre Originaldatei nach `/data/homescreenmanager/sysbg` kopiert, und **Original verwenden** setzt diese Kopie Byte für Byte zurück (**Original für alle verwenden** deckt diese auch ab). Der Startbildschirm zeigt einen neuen Hintergrund nach seinem Neustart, und auf mancher Firmware braucht eine Änderung dieser Dateien einen Neustart der Konsole.
 
 **Standardhintergrund.** Unter **Hintergründe überschreiben, die ich schon gesetzt habe** gibt es noch eine Option: **Standardhintergrund der PS5 ändern**. Das ist die Haupt-Hintergrunddatei der Konsole (`bg_hub_default.dds.zst`, neben denen der Systemkacheln), das Bild, das jedes Spiel und jede App ohne eigenen Hintergrund zeigt, auch die, deren Einträge HSM nicht füllen kann. Hake es an und drücke Anwenden, um dort dein Bild zu verwenden. Es funktioniert wie eine Systemkachel: Das Original wird aufbewahrt, **Original für die ausgewählten verwenden** (mit angehakter Option) oder **Original für alle verwenden** setzt es Byte für Byte zurück, und der Startbildschirm braucht eventuell einen Neustart, um es zu zeigen. Es erscheint nur, wenn die Konsole diese Datei hat.
 
-**Bilder der Systemkacheln.** Das Bild von PlayStation Store, PlayStation Plus, Spielebibliothek, App-Bibliothek, Mediengalerie, Entdecken, TV & Video, Musik und Alle Apps kann im Editor wie das eines Spiels geändert werden (**Bearbeiten** neben der Kachel, nur dort, nicht beim Sammeländern). Diese Bilder sind Dateien der Konsole (`icon0.png` im eigenen Ordner der Kachel unter `/system_ex/rnps/apps` oder unter `/mnt/rnps/apps` auf Firmware, die eine Live-Kopie hält, die dann zuerst verwendet wird). Beim ersten Ändern einer Kachel wird ihre eigene Datei nach `/data/homescreenmanager/sysicon` kopiert, und **Original für die ausgewählten verwenden** (mit angehakter Option) oder **Original für alle verwenden** setzt sie Byte für Byte zurück (**Original für alle verwenden** deckt diese auch ab). Der Startbildschirm zeigt ein neues Bild nach seinem Neustart.
+**Bilder der Systemkacheln.** Das Bild von PlayStation Store, PlayStation Plus, Spielebibliothek, App-Bibliothek, Mediengalerie, Willkommen-Hub, TV & Video, Musik und Alle Apps kann im Editor wie das eines Spiels geändert werden (**Bearbeiten** neben der Kachel, nur dort, nicht beim Sammeländern). Diese Bilder sind Dateien der Konsole (`icon0.png` im eigenen Ordner der Kachel unter `/system_ex/rnps/apps` oder unter `/mnt/rnps/apps` auf Firmware, die eine Live-Kopie hält, die dann zuerst verwendet wird). Beim ersten Ändern einer Kachel wird ihre eigene Datei nach `/data/homescreenmanager/sysicon` kopiert, und **Original für die ausgewählten verwenden** (mit angehakter Option) oder **Original für alle verwenden** setzt sie Byte für Byte zurück (**Original für alle verwenden** deckt diese auch ab). Der Startbildschirm zeigt ein neues Bild nach seinem Neustart.
 
 <a name="ps-store-ps-and-welcome-hub-tiles"></a>
 ## Kacheln für PS Store, PS+ und Willkommen-Hub
 
-Im Menübereich **Kacheln für PS Store, PS+ und Willkommen-Hub** kannst du die Kacheln PlayStation Store, PlayStation Plus und Willkommen-Hub etwas anderes öffnen lassen: eine Verknüpfung aus der Liste, eine, die du eintippst (eine Webseite oder eine Konsolen-Verknüpfung), oder **Eine beliebige auf deiner Konsole installierte App oder ein Spiel öffnen**, das auflistet, was installiert ist, damit die Kachel das öffnet, was du auswählst. Eine App, die nur eine Webseite öffnet (zum Beispiel PS4Mount oder ShadowMount+), wird unter ihrer eigenen Adresse geöffnet. Die Kachel bekommt den Namen dessen, was sie öffnet, und das Menü zeigt **Öffnet …** mit diesem Namen. Drücke **Diese Verknüpfung verwenden**, um sie anzuwenden; der Startbildschirm aktualisiert sich von selbst.
+Im Menübereich **Kacheln für PS Store, PS+ und Willkommen-Hub** kannst du die Kacheln PlayStation Store, PlayStation Plus und Willkommen-Hub etwas anderes öffnen lassen: eine Verknüpfung aus der Liste, eine, die du eintippst (eine Webseite oder eine Konsolen-Verknüpfung), oder **Eine beliebige auf deiner Konsole installierte App oder ein Spiel öffnen**, das auflistet, was installiert ist, damit die Kachel das öffnet, was du auswählst. Eine App, die nur eine Webseite öffnet (zum Beispiel PS4Mount oder ShadowMount+), wird unter ihrer eigenen Adresse geöffnet. Die Kachel bekommt den Namen dessen, was sie öffnet, und das Menü zeigt **Öffnet …** mit diesem Namen. Drücke **Anwenden**, um sie anzuwenden; der Startbildschirm aktualisiert sich von selbst. In Ordner und Kacheln lassen sich bei diesen drei Kacheln nur Bild und Hintergrund ändern: Der Name kommt aus diesem Bereich, und sie lassen sich nicht auf einen anderen Tab verschieben. Eine umgeleitete Kachel steht dort mit ihrem eigenen Namen und dem, was sie öffnet, zum Beispiel „PlayStation Plus (öffnet Trophies)“.
 
 - **Auch sein Bild verwenden** (neben der Liste der Apps und Spiele) setzt das Bild dieser App oder dieses Spiels ebenfalls auf die Kachel. Das Bild wird in die eigene Bilddatei der Kachel geschrieben, so wie du sie von Hand ersetzen würdest, daher kann die Konsole während einer Installation nicht ihr eigenes Bild zurücksetzen. Das eigene Bild der Kachel wird aufbewahrt und kommt zurück, wenn die Kachel etwas anderes öffnet oder ihre eigene Verknüpfung zurückbekommt.
-- **Hintergrund des PlayStation Store bereinigen** (nur Kachel PlayStation Store) entfernt die Meldung „Du bist nicht angemeldet“ und die Anmelden-Schaltfläche vom Bildschirm hinter der Kachel. Es funktioniert nur zusammen mit einer Verknüpfung: Wähle eine Verknüpfung, hake das Kästchen an und drücke **Diese Verknüpfung verwenden**. Nimm den Haken weg und drücke **Diese Verknüpfung verwenden**, um es auszuschalten.
+- **Den Hintergrund des PlayStation Store bereinigen**, **Den Hintergrund von PlayStation Plus bereinigen** und **Den Hintergrund des Willkommen-Hubs bereinigen**: Jede Kachel hat ihr eigenes Kästchen, das die Anmeldemeldung und die Anmelden-Schaltfläche vom Bildschirm hinter dieser Kachel entfernt. Es funktioniert nur zusammen mit einer Verknüpfung: Wähle eine Verknüpfung, hake das Kästchen an und drücke **Anwenden**. Nimm den Haken weg und drücke **Anwenden**, um es auszuschalten.
+- **Diese Kachel auf dem Startbildschirm anzeigen** (PlayStation Plus und Willkommen): Eine Konsole, die nie im PlayStation Network angemeldet war, hält diese beiden Kacheln versteckt. Die Kachel wird nur zusammen mit einer Verknüpfung angezeigt (Willkommen: oder mit den Widgets, siehe unten): Wählst du eine Verknüpfung, wird das Kästchen von selbst angehakt, und zurück auf keine Verknüpfung nimmt den Haken wieder weg. **Anwenden** zeigt die Kachel dann mit ihrer Verknüpfung für jeden Benutzer, für den die Konsole sie hat. Eine Kachel wird nie hinzugefügt. Hat jeder Benutzer die Kachel schon von der Konsole selbst, gibt es kein Kästchen und die Kachel funktioniert wie die Store-Kachel. Um eine angezeigte Kachel wieder wegzunehmen, drücke **Original verwenden**; das setzt alles zurück. Eine angezeigte Kachel steht wie die anderen in Ordner und Kacheln, im Editor und bei Hintergründe, ohne **Ausblenden**-Knopf. Hat die Konsole keinen Startlink für die Kachel, steht im Abschnitt nur **Diese Kachel kann auf deiner Konsole nicht angezeigt werden** (mit **Original verwenden**, wenn Home Screen Manager sie vorher angezeigt hat).
+- **Willkommen** kann auf eine von zwei Arten genutzt werden, nicht beides: das Feld **Kachel umleiten** (eine Verknüpfung und die Bereinigung, wie oben) oder das Feld **Willkommen-Hub-Widgets (ab FW 10.00)** mit **Willkommen-Hub-Widgets anzeigen**, das die Kachel mit dem eigenen Inhalt des Willkommen-Hubs zeigt. Eine gewählte Verknüpfung graut das Widgets-Feld aus, und die angehakten Widgets grauen das Umleitungsfeld aus. Die Widgets brauchen einen Benutzer, der aktiviert und angemeldet ist (echt oder mit Fake-Anmeldung, siehe Konto offline aktivieren); bis dahin ist das Feld ausgegraut. Ein **Anwenden** und ein **Original verwenden** gelten für beide Felder. Solange die Widgets an sind, werden auch die Werte geschrieben, die der [Welcome Hub Activator](https://github.com/ghost1372/WelcomeHubActivator) schreibt, und die eigenen Werte der Kachel kommen zurück, wenn sie aus sind. Ändert die Konsole etwas davon, schreibt Home Screen Manager es wieder und das Log sagt es.
 
 Beim ersten Ändern einer Kachel wird gespeichert, was sie hatte, und **Original verwenden** (oder Alles rückgängig machen) setzt Verknüpfung, Namen, Bild und Bereinigung zurück, selbst wenn die Kachel gar keine Verknüpfung hatte. Hat die Konsole ihre eigene Verknüpfung zurückgeschrieben, während Home Screen Manager nicht lief, setzt Home Screen Manager deine beim nächsten Start wieder ein. Das ändert die Datenbank der Konsole selbst: Wenn sich eine Kachel nicht mehr öffnen lässt, verwende das Original. Die Idee stammt aus [JailbreakStore]by maj0r (MIT-Lizenz).
+
+<a name="offline-account-activation"></a>
+## Konto offline aktivieren
+
+In den **Erweiterten Einstellungen** hat **Konto offline aktivieren** ein Feld pro Benutzer, mit dem Profilbild des Benutzers (oder dem ersten Buchstaben des Namens) und dem Namen:
+
+- **Konto aktivieren**: Angehakt zeigt es **Konto-ID:** mit der ID, die geschrieben wird: die eigene des Benutzers, wenn er eine hat, sonst eine aus dem Namen des Benutzers gebildete, so wie [ProsperoMgr](https://github.com/notmaj0r/ProsperoMgr) es macht. Sie lässt sich ändern (16 Zeichen, 0-9 und a-f). **Aktivieren** schreibt drei Werte in die Registry der Konsole (die Kontonummer, den Typ und die Flags). Manche Spiele und Apps behandeln den Benutzer dann als aktiviertes Profil. Ist es aktiv, zeigt das Feld **Konto aktiv** mit einem gelben Haken, die ID ist ausgegraut und der Knopf heißt **Deaktivieren**; der setzt die eigenen Werte des Benutzers zurück. Ein Benutzer, den die Konsole selbst aktiviert hat, wird als aktiv gezeigt und in Ruhe gelassen.
+- **Fake-Anmeldung** macht, was die Fake-Anmeldung von ProsperoMgr macht, aber nur in den eigenen Werten dieses Benutzers: die Anmeldewerte in der Registry und die beiden Dateien `config.dat` und `np/auth.dat` im Ordner des Benutzers. Sie braucht das aktivierte Konto, und danach muss die Konsole neu gestartet werden. Ist der Benutzer angemeldet, zeigt das Feld **Angemeldet** und der Knopf heißt **Fake-Anmeldung zurücknehmen**; der setzt alles zurück. Solange der Benutzer mit Fake-Anmeldung angemeldet ist, ist **Deaktivieren** ausgegraut. Sie funktioniert bei jedem aktiven Konto, auch bei einem, das außerhalb von Home Screen Manager aktiviert wurde.
+- Ein Fenster sagt, was gemacht wurde, und **Alles rückgängig machen, was ich geändert habe** nimmt auch jede Aktivierung und Fake-Anmeldung zurück.
+
+Das Aktivieren eines Benutzerkontos ändert die Konto-ID, und Spielstände, vor allem PS4-Spielstände, könnten mit der neuen ID unbrauchbar werden. Deaktivieren setzt die ursprüngliche ID zurück, oder ein Speicherstand-Tool kann die Spielstände auf die neue ID umschreiben.
 
 <a name="home-screen-music"></a>
 ## Startbildschirm-Musik
@@ -213,7 +228,7 @@ Nur `/system_ex/vsh_asset/bgm_home.at9` wird angefasst, keine andere Musik und k
 
 - **Mitgelieferte Schriften.** Zehn Schriften sind dabei: Copperplate Gothic Bold, Black Ops One, Batman Forever Alternate, Mortal Kombat 4, Angry Birds, Shojumaru, Firecat, Distant Galaxy, God of War und Homoarakhn. Sie sind von A bis Z sortiert, und jede wird in ihrer eigenen Schrift gezeigt.
 - **Schriften der Konsole.** Sony System Font Italic und Sony System Font Typewriter erscheinen in derselben Liste, wenn alle ihre Dateien auf der Konsole sind.
-- **Deine eigene Schrift.** Füge eine `.ttf`- oder `.otf`-Datei hinzu, indem du sie von einem USB-Laufwerk der PS5 wählst oder von diesem Gerät hochlädst (das Hochladen ist im Browser der PS5 ausgeblendet). *Eine Schriftsammlung herunterladen* holt `font_collection.zip` aus dem HSM-Repository auf GitHub. Deine eigenen Schriften bleiben in der Liste, bis du sie entfernst.
+- **Deine eigene Schrift.** Füge eine `.ttf`- oder `.otf`-Datei hinzu, indem du sie von einem USB-Laufwerk der PS5 wählst oder von diesem Gerät hochlädst (das Hochladen ist im Browser der PS5 ausgeblendet). *Eine Schriftsammlung herunterladen* holt [font_collection.zip](https://raw.githubusercontent.com/lazyboy6791/PS5HomeScreenManager/main/assets/font_collection.zip) aus dem HSM-Repository auf GitHub. Deine eigenen Schriften bleiben in der Liste, bis du sie entfernst.
 - **Eine Schrift verwenden.** Wähle eine Schrift und drücke *Diese Schrift verwenden*. Die verwendete Schrift ist golden markiert mit „Gerade in Verwendung“. Der Startbildschirm aktualisiert sich danach von selbst oder wartet, wenn „Mehrere Änderungen machen, bevor der Startbildschirm manuell aktualisiert wird“ an ist.
 - **Zurück.** *Originalschrift verwenden* setzt die eigenen Schriften der Konsole zurück. *Alles rückgängig machen, was ich geändert habe* tut das auch.
 - **Sicherheit.**
@@ -340,9 +355,9 @@ Home Screen Manager aktualisiert sich nicht selbst. **Update-Einstellungen** im 
 | Um rückgängig zu machen | Mach das |
 |---|---|
 | Eine Kachel | **Zeigen** oder **Bearbeiten > Original verwenden…** |
-| Alles, was du ausgeblendet hast | **Fehlerbehebung & mehr > Alles zeigen, was ich ausgeblendet habe** |
-| Alles, was Home Screen Manager geändert hat | **Fehlerbehebung & mehr > Alles rückgängig machen, was ich geändert habe**. Nimmt Ordner, verschobene Kacheln, Reihenfolge, ausgeblendete Kacheln, Bilder, Hintergründe und Namen zurück und lässt den Rest der Datenbank in Ruhe |
-| Die ganze Datenbank (letzter Ausweg) | **Fehlerbehebung & mehr > Ursprüngliche Sicherung wiederherstellen**, dann die PS5 neu starten. Seit der Sicherung gelöschte Spiele können als leere Kacheln zurückkommen, die nur Abgesicherter Modus > Datenbank neu aufbauen entfernt |
+| Alles, was du ausgeblendet hast | **Erweiterte Einstellungen > Alles zeigen, was ich ausgeblendet habe** |
+| Alles, was Home Screen Manager geändert hat | **Erweiterte Einstellungen > Alles rückgängig machen, was ich geändert habe**. Nimmt Ordner, verschobene Kacheln, Reihenfolge, ausgeblendete Kacheln, Bilder, Hintergründe und Namen zurück und lässt den Rest der Datenbank in Ruhe |
+| Die ganze Datenbank (letzter Ausweg) | **Erweiterte Einstellungen > Ursprüngliche Sicherung wiederherstellen**, dann die PS5 neu starten. Seit der Sicherung gelöschte Spiele können als leere Kacheln zurückkommen, die nur Abgesicherter Modus > Datenbank neu aufbauen entfernt |
 | Ohne Jailbreak | Abgesicherter Modus > **Datenbank neu aufbauen** |
 
 Die Sicherung der Startbildschirm-Datenbank vom ersten Start liegt in `/data/homescreenmanager/backup/app.db.original`.
@@ -361,7 +376,7 @@ Die Sicherung der Startbildschirm-Datenbank vom ersten Start liegt in `/data/hom
 | „Vom USB-Laufwerk der PS5 wählen“ findet nichts | Verwende exFAT oder FAT32, lege Bilder höchstens vier Ordner tief ab und drücke **Aktualisieren**. |
 | Ein Hintergrund „kann noch nicht geschrieben werden“ | Dieses Spiel verwendet ein ungewöhnliches Texturformat. |
 | „Port 9797 ist belegt“ | Starte die PS5 neu und starte Home Screen Manager erneut. |
-| Alles andere | **Fehlerbehebung & mehr > Diagnose** zeigt ein Log aller Schritte sowie Listen der Kacheln und Ordner, die keine Spiele sind, und **Log kopieren** kopiert es mit einem Tippen. Bitte füge es bei, wenn du ein Issue eröffnest. |
+| Alles andere | **Erweiterte Einstellungen > Diagnose** zeigt ein Log aller Schritte sowie Listen der Kacheln und Ordner, die keine Spiele sind, und **Log herunterladen** speichert es als Textdatei. Bitte füge es bei, wenn du ein Issue eröffnest. |
 
 </details>
 
@@ -396,7 +411,8 @@ Siehe [BUILDING.md](../BUILDING.md) (auf Englisch). Dort stehen der PS5-Build, d
 - Forschung zum Startbildschirm: [PS5-TabShifter](https://github.com/xvvulcanvx/PS5-TabShifter), [psgfx](https://github.com/elripalda/psgfx), [PS5 Art Swap](https://github.com/griches/PS5_ArtSwap) und das [PS5 Developer Wiki](https://www.psdevwiki.com/ps5/Title_ID)
 - [SQLite](https://sqlite.org) und [stb](https://github.com/nothings/stb) (gemeinfrei)
 - Startbildschirm-Musik: Der ATRAC9-Encoder ist eine C-Portierung des Encoders aus [Prospero Themes](https://github.com/Darkatek7/ProsperoThemes) von Darkatek7 (GPL-3.0-or-later), selbst eine Portierung des Encoders von [Blaze414](https://github.com/Blaze414/ps5-theme) (GPL-3.0-or-later), der auf [LibAtrac9](https://github.com/Thealexbarney/LibAtrac9) von Alex Barney (MIT) aufbaut. MP3-Dateien werden mit [minimp3](https://github.com/lieff/minimp3) von Lieff (CC0) gelesen
-- [JailbreakStore](https://github.com/notmaj0r/JailbreakStore) von notmaj0r (MIT)
+- [JailbreakStore](https://github.com/notmaj0r/JailbreakStore) (MIT) und [ProsperoMgr](https://github.com/notmaj0r/ProsperoMgr) (GPL-3.0) von notmaj0r
+- [Welcome Hub Activator](https://github.com/ghost1372/WelcomeHubActivator) von ghost1372 (MIT) für die Werte der Willkommen-Kachel
 - [PS5 Custom Tool Manager](https://github.com/NikoBellikJR31/PS5-Custom-Tool-Manager-) von NikoBellikJR31 dafür, dass er gezeigt hat, dass sich das Schrift-Laufwerk ändern lässt
 - [PS3 Ultimate Toolbox](https://github.com/DeViL303/PS3_Ultimate_Toolbox) von DeViL303 für die Schriftsammlung
 

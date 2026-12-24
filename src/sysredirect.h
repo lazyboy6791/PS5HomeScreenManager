@@ -25,8 +25,21 @@ int  sysredirect_appinfo_max_folder(void); /* highest HHFD number appinfo.db has
 /* "Clean up Playstation Store background": the sign-in message and button off the screen behind the Store tile */
 int  sysredirect_clean(hh_t *h, int on);
 int  sysredirect_clean_on(void);
+int  sysredirect_clean_tile(hh_t *h, const char *tid, int on); /* the same clean-up for PS+ and Welcome */
+int  sysredirect_clean_on_tile(const char *tid);
+int  sysredirect_clean_any(void);
+int  sysredirect_show(hh_t *h, const char *tid, const char *user, int on, int *changed); /* PS+ / Welcome per user: 1, 0, -1 own value */
+int  sysredirect_show_any(void);
+int  sysredirect_show_reset(hh_t *h, const char *tid, int *changed); /* Use the original: every user's own value back */
+int  sysredirect_show_ours(const char *tid);
+int  sysredirect_extras_off(hh_t *h); /* undo everything: shown tiles, Welcome values, clean-ups */
+void sysredirect_accounts_json(hh_t *h, strbuf_t *sb);
+int  sysredirect_account(hh_t *h, const char *user, int on, const char *id); /* id: an Account ID typed in the menu (16 hex), or NULL */ /* offline activation on (1) or the user's own values back (0) */
+int  sysredirect_accounts_off(hh_t *h);
+int  sysredirect_signin(hh_t *h, const char *user, int on); /* fake sign-in on (1) or the user's own values back (0) */
 int  sysredirect_is(const char *tid); /* 1 for a tile whose link can be changed */
 int  sysredirect_custom(const char *tid);
+int  sysredirect_own_name(const char *tid, char *out, size_t n); /* redirected with a name: the tile's own name */
 int  sysredirect_custom_ids(char (*ids)[16], int max);
 /* [{"id":..,"name":..,"available":..,"custom":..,"url":..,"original":..}, ...] */
 void sysredirect_json(hh_t *h, strbuf_t *sb);

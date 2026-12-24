@@ -20,7 +20,7 @@ static const struct {
   const char *id, *name;
 } kTiles[] = {
     {"NPXS40037", "PlayStation Plus"}, {"NPXS40047", "PlayStation Store"}, {"NPXS40053", "TV & Video"},
-    {"NPXS40054", "Music"},            {"NPXS40056", "All Apps"},          {"NPXS40063", "Explore"},
+    {"NPXS40054", "Music"},            {"NPXS40056", "All Apps"},          {"NPXS40063", "Welcome"},
     {"NPXS40071", "Game Library"},     {"NPXS40075", "Media Gallery"},     {"NPXS40139", "App Library"},
     {"NPXS40080", "Share Play"},       {"NPXS40110", "Disc Player"},       {"NPXS40144", "Unsupported Disc"},
     {"NPXS40154", "Remote Play"},

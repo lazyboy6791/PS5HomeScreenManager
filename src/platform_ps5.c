@@ -382,6 +382,141 @@ int plat_boot_id(char *out, size_t n) {
   return 0;
 }
 
+int plat_system_lang(int *out) {
+  int (*get)(int, int *) = sysfn("sceSystemServiceParamGetInt");
+  if (!get) return -1;
+  return get(1, out) == 0 ? 0 : -1; /* 1: the system language */
+}
+
+/* Read-only look at the account values the console keeps in its registry (what ProsperoMgr's offline activation
+ * writes): for each of the 16 user slots that has a name, the account number, the type and the flags. Nothing is
+ * written. The registry library is looked up by name; if it isn't loaded in this process it is loaded. The numbers
+ * are the ones ProsperoMgr uses (slot n adds (n-1) * 65536). */
+extern int sceKernelLoadStartModule(const char *, size_t, const void *, uint32_t, void *, int *) __attribute__((weak));
+
+int plat_registry_look(char *out, size_t n) {
+  out[0] = '\0';
+  uint32_t h = 0;
+  const char *how = "already loaded";
+  if (kernel_dynlib_handle(-1, "libSceRegMgr.sprx", &h) != 0) {
+    int mod = sceKernelLoadStartModule ? sceKernelLoadStartModule("/system/common/lib/libSceRegMgr.sprx", 0, NULL, 0, NULL, NULL) : -1;
+    if (kernel_dynlib_handle(-1, "libSceRegMgr.sprx", &h) != 0) {
+      snprintf(out, n, "the registry library isn't there (loading it gave 0x%x)", (unsigned)mod);
+      return -1;
+    }
+    how = "loaded now";
+  }
+  intptr_t ps = kernel_dynlib_dlsym(-1, h, "sceRegMgrGetStr"), pb = kernel_dynlib_dlsym(-1, h, "sceRegMgrGetBin"),
+           pi = kernel_dynlib_dlsym(-1, h, "sceRegMgrGetInt");
+  if (!ps || ps == -1 || !pb || pb == -1 || !pi || pi == -1) {
+    snprintf(out, n, "library %s, but the read calls aren't found", how);
+    return -1;
+  }
+  int (*get_str)(int, char *, size_t) = (int (*)(int, char *, size_t))ps;
+  int (*get_bin)(int, void *, size_t) = (int (*)(int, void *, size_t))pb;
+  int (*get_int)(int, int *) = (int (*)(int, int *))pi;
+  size_t l = (size_t)snprintf(out, n, "library %s;", how);
+  int shown = 0;
+  for (int slot = 1; slot <= 16 && l < n; slot++) {
+    int off = (slot - 1) * 65536;
+    char name[32] = "", type[17] = "";
+    unsigned char id[8] = {0};
+    int flags = 0;
+    int rn = get_str(125829632 + off, name, sizeof(name));
+    if (slot == 1 && rn != 0) { /* the console refused the very first read: say so and stop */
+      l += (size_t)snprintf(out + l, n - l, " the first read was refused (0x%x)", (unsigned)rn);
+      return -1;
+    }
+    if (!name[0]) continue;
+    int ri = get_bin(125830400 + off, id, sizeof(id));
+    int rt = get_str(125874183 + off, type, sizeof(type));
+    int rf = get_int(125831168 + off, &flags);
+    int signin = -1; /* the sign-in flag, for testing the fake sign-in */
+    get_int(125874185 + off, &signin);
+    l += (size_t)snprintf(out + l, n - l, " slot %d %s: account %02x%02x%02x%02x%02x%02x%02x%02x, type '%s', flags %d, signed in %d", slot, name,
+                          id[0], id[1], id[2], id[3], id[4], id[5], id[6], id[7], type, flags, signin);
+    if (ri || rt || rf) l += (size_t)snprintf(out + l, n - l, " (refused: 0x%x 0x%x 0x%x)", (unsigned)ri, (unsigned)rt, (unsigned)rf);
+    if (l < n) l += (size_t)snprintf(out + l, n - l, ";");
+    shown++;
+  }
+  if (!shown && l < n) snprintf(out + l, n - l, " no user slot has a name");
+  return 0;
+}
+
+/* The account values of one user slot, found by the user's name (as ProsperoMgr finds it). Reading and writing go
+ * through the same library calls; nothing else in the registry is touched. */
+static int reg_calls(intptr_t *f) {
+  static const char *names[6] = {"sceRegMgrGetStr", "sceRegMgrGetBin", "sceRegMgrGetInt", "sceRegMgrSetStr", "sceRegMgrSetBin", "sceRegMgrSetInt"};
+  uint32_t h = 0;
+  if (kernel_dynlib_handle(-1, "libSceRegMgr.sprx", &h) != 0) {
+    if (sceKernelLoadStartModule) sceKernelLoadStartModule("/system/common/lib/libSceRegMgr.sprx", 0, NULL, 0, NULL, NULL);
+    if (kernel_dynlib_handle(-1, "libSceRegMgr.sprx", &h) != 0) return -1;
+  }
+  for (int i = 0; i < 6; i++) {
+    f[i] = kernel_dynlib_dlsym(-1, h, names[i]);
+    if (!f[i] || f[i] == -1) return -1;
+  }
+  return 0;
+}
+
+/* single registry values, for the fake sign-in (the same library calls) */
+int plat_reg_get_str(int entity, char *buf, size_t n) {
+  intptr_t f[6];
+  if (n) buf[0] = '\0';
+  if (reg_calls(f)) return -1;
+  return ((int (*)(int, char *, size_t))f[0])(entity, buf, n) ? -1 : 0;
+}
+int plat_reg_set_str(int entity, const char *val, size_t size) {
+  intptr_t f[6];
+  if (reg_calls(f)) return -1;
+  return ((int (*)(int, const char *, size_t))f[3])(entity, val, size) ? -1 : 0;
+}
+int plat_reg_get_int(int entity, int *val) {
+  intptr_t f[6];
+  *val = 0;
+  if (reg_calls(f)) return -1;
+  return ((int (*)(int, int *))f[2])(entity, val) ? -1 : 0;
+}
+int plat_reg_set_int(int entity, int val) {
+  intptr_t f[6];
+  if (reg_calls(f)) return -1;
+  return ((int (*)(int, int))f[5])(entity, val) ? -1 : 0;
+}
+
+int plat_account_get(const char *uname, int *slot, unsigned char id[8], char *type, size_t tn, int *flags) {
+  intptr_t f[6];
+  if (!uname || !uname[0] || reg_calls(f)) return -1;
+  int (*get_str)(int, char *, size_t) = (int (*)(int, char *, size_t))f[0];
+  int (*get_bin)(int, void *, size_t) = (int (*)(int, void *, size_t))f[1];
+  int (*get_int)(int, int *) = (int (*)(int, int *))f[2];
+  for (int s = 1; s <= 16; s++) {
+    int off = (s - 1) * 65536;
+    char name[32] = "";
+    if (get_str(125829632 + off, name, sizeof(name)) != 0 || strcmp(name, uname)) continue;
+    char t[17] = "";
+    memset(id, 0, 8);
+    *flags = 0;
+    if (get_bin(125830400 + off, id, 8) || get_str(125874183 + off, t, sizeof(t)) || get_int(125831168 + off, flags)) return -1;
+    snprintf(type, tn, "%s", t);
+    *slot = s;
+    return 0;
+  }
+  return -1;
+}
+
+int plat_account_set(int slot, const unsigned char id[8], const char *type, int flags) {
+  intptr_t f[6];
+  if (slot < 1 || slot > 16 || reg_calls(f)) return -1;
+  int (*set_str)(int, const char *, size_t) = (int (*)(int, const char *, size_t))f[3];
+  int (*set_bin)(int, const void *, size_t) = (int (*)(int, const void *, size_t))f[4];
+  int (*set_int)(int, int) = (int (*)(int, int))f[5];
+  int off = (slot - 1) * 65536, bad = 0;
+  if (set_bin(125830400 + off, id, 8)) bad++;
+  if (set_str(125874183 + off, type, strlen(type) + 1)) bad++;
+  if (set_int(125831168 + off, flags)) bad++;
+  return bad ? -1 : 0;
+}
+
 int plat_get_ip(char *buf, size_t n) {
   struct ifaddrs *ifaddr, *ifa;
   if (getifaddrs(&ifaddr) == -1) return -1;

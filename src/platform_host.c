@@ -133,6 +133,139 @@ int plat_foreground_user_name(char *buf, size_t n) {
   return 0;
 }
 
+int plat_registry_look(char *out, size_t n) {
+  snprintf(out, n, "not on this computer");
+  return -1;
+}
+
+/* tests: the account values live in the file HH_TEST_ACCOUNTS, one line per slot: slot<TAB>name<TAB>16 hex<TAB>type<TAB>flags.
+ * HH_TEST_ACCOUNTS_REFUSE=1 makes every write fail, like a console that refuses it. */
+int plat_account_get(const char *uname, int *slot, unsigned char id[8], char *type, size_t tn, int *flags) {
+  const char *p = getenv("HH_TEST_ACCOUNTS");
+  FILE *f = p ? fopen(p, "r") : NULL;
+  if (!f || !uname || !uname[0]) { if (f) fclose(f); return -1; }
+  char line[256];
+  int rc = -1;
+  while (rc && fgets(line, sizeof(line), f)) {
+    char name[64] = "", hex[40] = "", t[32] = "";
+    int s = 0, fl = 0;
+    line[strcspn(line, "\r\n")] = '\0';
+    char *fld[5] = {0};
+    int k = 0;
+    for (char *q = line; k < 5 && q; k++) { fld[k] = q; q = strchr(q, '\t'); if (q) *q++ = '\0'; }
+    if (k < 5 || !fld[4]) continue;
+    s = atoi(fld[0]); snprintf(name, sizeof(name), "%s", fld[1]); snprintf(hex, sizeof(hex), "%s", fld[2]);
+    snprintf(t, sizeof(t), "%s", fld[3]); fl = atoi(fld[4]);
+    if (strcmp(name, uname) || strlen(hex) != 16) continue;
+    for (int i = 0; i < 8; i++) { unsigned v; sscanf(hex + 2 * i, "%2x", &v); id[i] = (unsigned char)v; }
+    snprintf(type, tn, "%s", t);
+    *flags = fl, *slot = s, rc = 0;
+  }
+  fclose(f);
+  return rc;
+}
+
+int plat_account_set(int slot, const unsigned char id[8], const char *type, int flags) {
+  const char *p = getenv("HH_TEST_ACCOUNTS"), *r = getenv("HH_TEST_ACCOUNTS_REFUSE");
+  if (!p || (r && r[0] == '1')) return -1;
+  FILE *f = fopen(p, "r");
+  if (!f) return -1;
+  char out[4096] = "", line[256];
+  size_t l = 0;
+  int found = 0;
+  while (fgets(line, sizeof(line), f)) {
+    char copy[256], *tab;
+    snprintf(copy, sizeof(copy), "%s", line);
+    tab = strchr(copy, '\t');
+    if (tab && atoi(copy) == slot) {
+      char *t2 = strchr(tab + 1, '\t');
+      if (t2) *t2 = '\0';
+      l += (size_t)snprintf(out + l, sizeof(out) - l, "%d\t%s\t%02x%02x%02x%02x%02x%02x%02x%02x\t%s\t%d\n", slot, tab + 1, id[0], id[1], id[2],
+                            id[3], id[4], id[5], id[6], id[7], type, flags);
+      found = 1;
+    } else l += (size_t)snprintf(out + l, sizeof(out) - l, "%s", line);
+    if (l >= sizeof(out)) { fclose(f); return -1; }
+  }
+  fclose(f);
+  if (!found) return -1;
+  f = fopen(p, "w");
+  if (!f) return -1;
+  fputs(out, f);
+  fclose(f);
+  return 0;
+}
+
+/* tests: single registry values live in the file HH_TEST_REGISTRY, one line each: entity<TAB>value (strings and numbers alike).
+ * HH_TEST_ACCOUNTS_REFUSE=1 makes every write fail here too. */
+static int reg_find(int entity, char *out, size_t n) {
+  const char *p = getenv("HH_TEST_REGISTRY");
+  FILE *f = p ? fopen(p, "r") : NULL;
+  if (n) out[0] = '\0';
+  if (!f) return -1;
+  char line[300];
+  int rc = -1;
+  while (rc && fgets(line, sizeof(line), f)) {
+    line[strcspn(line, "\r\n")] = '\0';
+    char *t = strchr(line, '\t');
+    if (t && atoi(line) == entity) snprintf(out, n, "%s", t + 1), rc = 0;
+  }
+  fclose(f);
+  return rc;
+}
+static int reg_put(int entity, const char *val) {
+  const char *p = getenv("HH_TEST_REGISTRY"), *r = getenv("HH_TEST_ACCOUNTS_REFUSE");
+  if (!p || (r && r[0] == '1')) return -1;
+  /* HH_TEST_REG_REFUSE: comma-separated entities the console won't let us write (the value is left as it is) */
+  const char *ref = getenv("HH_TEST_REG_REFUSE");
+  if (ref && ref[0]) {
+    char want[16];
+    snprintf(want, sizeof(want), "%d", entity);
+    for (const char *q = ref; (q = strstr(q, want)); q += strlen(want)) {
+      char before = q == ref ? ',' : q[-1], after = q[strlen(want)];
+      if ((before == ',' || before == '\0') && (after == ',' || after == '\0')) return -1;
+    }
+  }
+  char out[16384] = "", line[300];
+  size_t l = 0;
+  FILE *f = fopen(p, "r");
+  if (f) {
+    while (fgets(line, sizeof(line), f) && l < sizeof(out))
+      if (atoi(line) != entity) l += (size_t)snprintf(out + l, sizeof(out) - l, "%s", line);
+    fclose(f);
+  }
+  if (l + 100 >= sizeof(out)) return -1;
+  snprintf(out + l, sizeof(out) - l, "%d\t%s\n", entity, val);
+  if (!(f = fopen(p, "w"))) return -1;
+  fputs(out, f);
+  fclose(f);
+  return 0;
+}
+int plat_reg_get_str(int entity, char *buf, size_t n) { return reg_find(entity, buf, n); }
+int plat_reg_set_str(int entity, const char *val, size_t size) {
+  char v[300];
+  snprintf(v, sizeof(v), "%.*s", (int)(size && size < sizeof(v) ? size : sizeof(v) - 1), val);
+  return reg_put(entity, v);
+}
+int plat_reg_get_int(int entity, int *val) {
+  char v[64];
+  *val = 0;
+  if (reg_find(entity, v, sizeof(v))) return -1;
+  *val = atoi(v);
+  return 0;
+}
+int plat_reg_set_int(int entity, int val) {
+  char v[32];
+  snprintf(v, sizeof(v), "%d", val);
+  return reg_put(entity, v);
+}
+
+int plat_system_lang(int *out) {
+  const char *e = getenv("HH_SYSTEM_LANG");
+  if (!e || !e[0]) return -1;
+  *out = atoi(e);
+  return 0;
+}
+
 int plat_get_ip(char *buf, size_t n) {
   snprintf(buf, n, "127.0.0.1");
   return 0;

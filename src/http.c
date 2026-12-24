@@ -82,6 +82,7 @@ int http_read_request(int fd, http_req_t *req) {
     else if (strncasecmp(h, "origin:", 7) == 0) header_value(h + 7, req->origin, sizeof(req->origin));
     else if (strncasecmp(h, "referer:", 8) == 0) header_value(h + 8, req->referer, sizeof(req->referer));
     else if (strncasecmp(h, "user-agent:", 11) == 0) header_value(h + 11, req->agent, sizeof(req->agent));
+    else if (strncasecmp(h, "accept-language:", 16) == 0) header_value(h + 16, req->alang, sizeof(req->alang));
   }
 
   req->content_length = cl ? strtol(cl, NULL, 10) : -1;

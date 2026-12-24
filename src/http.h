@@ -11,6 +11,7 @@ typedef struct {
   char origin[160];  /* Origin header, if sent */
   char referer[256]; /* Referer header, if sent */
   char agent[256];   /* User-Agent header, if sent */
+  char alang[64];    /* Accept-Language header, if sent (the PS5 browser sends the console's language) */
   long content_length;        /* -1 if absent */
   size_t body_have;           /* body bytes already received with headers */
   unsigned char body_start[8192];

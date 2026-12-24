@@ -238,6 +238,8 @@ int backup_export(hh_t *h, const char *settings_path, strbuf_t *out) {
     sb_json_str(&sb, col(st, 2));
     sb_puts(&sb, ",\"color\":");
     sb_json_str(&sb, col(st, 3));
+    sb_puts(&sb, ",\"page\":"); /* the folder page's own settings */
+    folders_page_json(h, id, &sb);
     sb_printf(&sb, ",\"style\":%d,\"icon\":%s,\"bg\":%s,\"items\":[", sqlite3_column_int(st, 5), icon ? "true" : "false", bg ? "true" : "false");
     sqlite3_stmt *it = prep(h, "SELECT title_id, was_hidden FROM hh.folder_items WHERE folder=?1 ORDER BY pos");
     if (it) {
@@ -729,6 +731,19 @@ int backup_apply(hh_t *h, backup_t *b, backup_progress_t *p, int (*apply_setting
       }
       sb_free(&csv);
       p->folders_made++;
+      {
+        int pg = json_get(d.js, d.t, d.n, fo, "page"); /* the folder page's own settings (backups from 2.5 on) */
+        if (pg >= 0 && d.t[pg].type == JSON_OBJ) {
+          static const char *keys[] = {"sort", "view", "hl", NULL, NULL}, *nums[] = {"perrow", "cols_compact", "cols_list", "tint", "tint_rand"};
+          for (int k = 0; k < 5; k++) {
+            char v[24];
+            if (keys[k] && jstr(&d, pg, keys[k], v, sizeof(v)) == 0 && v[0] && folders_page_valid(keys[k], v)) folders_page_set(h, out_id, keys[k], v);
+            int n = jint(&d, pg, nums[k]);
+            snprintf(v, sizeof(v), "%d", n);
+            if (n && folders_page_valid(nums[k], v)) folders_page_set(h, out_id, nums[k], v);
+          }
+        }
+      }
       if (nmap < BK_MAX_FOLDERS) {
         snprintf(old_ids[nmap], 16, "%.15s", oldid);
         snprintf(new_ids[nmap], 16, "%.15s", out_id);

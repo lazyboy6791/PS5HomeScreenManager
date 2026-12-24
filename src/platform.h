@@ -28,6 +28,17 @@ void plat_remount_check(const char *path, char *out, size_t n);
 /* Read-only: every process that has a file under prefix open or mapped, one line each ("pid name: path (open|mapped)").
  * Returns the number of lines, or -1 when the system can't be asked (out holds the reason). */
 int  plat_files_in_use(const char *prefix, char *out, size_t n);
+/* The console's language setting as the system reports it (a number). 0 on success, -1 if it can't be asked. */
+int  plat_system_lang(int *out);
+int  plat_registry_look(char *out, size_t n); /* read only: the account values of the user slots, for the log */
+/* one user's account values (found by name): slot 1-16, account id (8 bytes as stored), type ("np" when activated), flags */
+int  plat_account_get(const char *uname, int *slot, unsigned char id[8], char *type, size_t tn, int *flags);
+int  plat_account_set(int slot, const unsigned char id[8], const char *type, int flags);
+/* single registry values (for the fake sign-in); 0 ok */
+int  plat_reg_get_str(int entity, char *buf, size_t n);
+int  plat_reg_set_str(int entity, const char *val, size_t size);
+int  plat_reg_get_int(int entity, int *val);
+int  plat_reg_set_int(int entity, int val);
 /* Writes the console's LAN IPv4 address. Returns 0 on success. */
 int  plat_get_ip(char *buf, size_t n);
 /* The console user's name for a user id (the number in a profile folder name, 0x1B82CFEC). 0 on success. */

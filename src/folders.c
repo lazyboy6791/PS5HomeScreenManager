@@ -378,6 +378,253 @@ static int write_param(hh_t *h, const char *tid, const char *name, const char *p
   return 0;
 }
 
+/* ---- the folder cover (the automatic picture) ----
+ * The games drawn on it are kept in hh.folder_cover.cover. With "Show random games on the folder cover" on (random=1),
+ * they are picked at random from the folder; hh.folder_cover.used holds the games already shown in this round, so every
+ * game of the folder is shown before any comes again. A game that is no longer installed (no tile row for any user) is
+ * never drawn, and a cover that shows one is drawn again. */
+#define COVER_MAX_ITEMS 512
+
+static int cover_read(hh_t *h, const char *tid, int *random, int *every, long long *last, char *cover, size_t cn, char *used, size_t un) {
+  *random = *every = 0;
+  *last = 0;
+  if (cover) cover[0] = '\0';
+  if (used) used[0] = '\0';
+  sqlite3_stmt *st = prep(h, "SELECT random, every, last, coalesce(cover,''), coalesce(used,'') FROM hh.folder_cover WHERE title_id=?1");
+  if (!st) return -1;
+  sqlite3_bind_text(st, 1, tid, -1, SQLITE_TRANSIENT);
+  int found = 0;
+  if (sqlite3_step(st) == SQLITE_ROW) {
+    found = 1;
+    *random = sqlite3_column_int(st, 0);
+    *every = sqlite3_column_int(st, 1);
+    *last = sqlite3_column_int64(st, 2);
+    if (cover) snprintf(cover, cn, "%s", (const char *)sqlite3_column_text(st, 3));
+    if (used) snprintf(used, un, "%s", (const char *)sqlite3_column_text(st, 4));
+  }
+  sqlite3_finalize(st);
+  return found;
+}
+
+static void cover_store(hh_t *h, const char *tid, const char *col, const char *val) {
+  char sql[200];
+  run1(h, "INSERT OR IGNORE INTO hh.folder_cover(title_id) VALUES(?1)", tid, NULL);
+  snprintf(sql, sizeof(sql), "UPDATE hh.folder_cover SET %s=?2 WHERE title_id=?1", col);
+  run1(h, sql, tid, val);
+}
+
+/* random colour and layout: whether each is on, and the colour/layout picked last (none yet: "" and -1) */
+static void cover_extra(hh_t *h, const char *tid, int *rcolor, int *rstyle, char *cur_color, size_t cn, int *cur_style) {
+  *rcolor = *rstyle = 0;
+  *cur_style = -1;
+  cur_color[0] = '\0';
+  sqlite3_stmt *st = prep(h, "SELECT rcolor, rstyle, coalesce(cur_color,''), coalesce(cur_style,-1) FROM hh.folder_cover WHERE title_id=?1");
+  if (!st) return;
+  sqlite3_bind_text(st, 1, tid, -1, SQLITE_TRANSIENT);
+  if (sqlite3_step(st) == SQLITE_ROW) {
+    *rcolor = sqlite3_column_int(st, 0);
+    *rstyle = sqlite3_column_int(st, 1);
+    snprintf(cur_color, cn, "%s", (const char *)sqlite3_column_text(st, 2));
+    *cur_style = sqlite3_column_int(st, 3);
+  }
+  sqlite3_finalize(st);
+}
+
+static int csv_has(const char *csv, const char *id) {
+  size_t l = strlen(id);
+  for (const char *p = csv; p && *p;) {
+    const char *c = strchr(p, ',');
+    size_t n = c ? (size_t)(c - p) : strlen(p);
+    if (n == l && !strncmp(p, id, l)) return 1;
+    p = c ? c + 1 : NULL;
+  }
+  return 0;
+}
+
+/* how many games a picture style draws (icon_collage): Grid 2x2 4, Stack 4, Feature 6, Single 1, Grid 3x3 9 */
+static int cover_slots(int style) {
+  switch (style) {
+  case 1: return 4;
+  case 2: return 6;
+  case 3: return 1;
+  case 4: return 9;
+  default: return 4;
+  }
+}
+
+/* installed: a tile row for some user, with the install finished where the table says so */
+static int game_installed(hh_t *h, const char *tid) {
+  char sql[220];
+  for (int i = 0; i < h->nusers; i++) {
+    char t[80];
+    snprintf(t, sizeof(t), "tbl_iconinfo_%s", h->users[i]);
+    if (col_exists(h, t, "installStatus"))
+      snprintf(sql, sizeof(sql), "SELECT count(*) FROM main.\"%s\" WHERE titleId=?1 AND installStatus=2", t);
+    else
+      snprintf(sql, sizeof(sql), "SELECT count(*) FROM main.\"%s\" WHERE titleId=?1", t);
+    if (count1(h, sql, tid) > 0) return 1;
+  }
+  return 0;
+}
+
+/* the folder's games that are still installed, in the folder's order */
+static int cover_members(hh_t *h, const char *tid, char (*ids)[16], int max) {
+  int n = 0;
+  sqlite3_stmt *st = prep(h, "SELECT title_id FROM hh.folder_items WHERE folder=?1 ORDER BY pos");
+  if (!st) return 0;
+  sqlite3_bind_text(st, 1, tid, -1, SQLITE_TRANSIENT);
+  char (*all)[16] = malloc(COVER_MAX_ITEMS * sizeof(*all));
+  int na = 0;
+  if (!all) {
+    sqlite3_finalize(st);
+    return 0;
+  }
+  while (sqlite3_step(st) == SQLITE_ROW && na < COVER_MAX_ITEMS) {
+    const char *it = (const char *)sqlite3_column_text(st, 0);
+    if (it) snprintf(all[na++], 16, "%s", it);
+  }
+  sqlite3_finalize(st);
+  for (int i = 0; i < na && n < max; i++)
+    if (game_installed(h, all[i])) snprintf(ids[n++], 16, "%s", all[i]);
+  free(all);
+  return n;
+}
+
+static unsigned cover_rnd(void) { /* the same kind of numbers the profile picture list uses */
+  static unsigned s;
+  if (!s) s = (unsigned)time(NULL) * 2654435761u ^ (unsigned)getpid();
+  s ^= s << 13;
+  s ^= s >> 17;
+  s ^= s << 5;
+  return s;
+}
+
+static void cover_shuffle(char (*a)[16], int n) {
+  for (int i = n - 1; i > 0; i--) {
+    int j = (int)(cover_rnd() % (unsigned)(i + 1));
+    char t[16];
+    memcpy(t, a[i], 16), memcpy(a[i], a[j], 16), memcpy(a[j], t, 16);
+  }
+}
+
+/* the plain colours a random colour is picked from (not see-through, not PS5 style) */
+static const char *const kCoverColors[] = {"white", "gold", "psblue", "blue", "purple", "red", "orange", "green", "teal", "gray", "darkgray", "black"};
+#define N_COVER_COLORS ((int)(sizeof(kCoverColors) / sizeof(kCoverColors[0])))
+
+/* another colour: every colour once before any comes again, never the one shown now */
+static void cover_new_color(hh_t *h, const char *tid) {
+  char used[256] = "", cur[16] = "";
+  int rc, rs, cs;
+  cover_extra(h, tid, &rc, &rs, cur, sizeof(cur), &cs);
+  sqlite3_stmt *st = prep(h, "SELECT coalesce(used_colors,'') FROM hh.folder_cover WHERE title_id=?1");
+  if (st) {
+    sqlite3_bind_text(st, 1, tid, -1, SQLITE_TRANSIENT);
+    if (sqlite3_step(st) == SQLITE_ROW) snprintf(used, sizeof(used), "%s", (const char *)sqlite3_column_text(st, 0));
+    sqlite3_finalize(st);
+  }
+  const char *cand[N_COVER_COLORS];
+  int n = 0;
+  for (int i = 0; i < N_COVER_COLORS; i++)
+    if (!csv_has(used, kCoverColors[i]) && strcmp(kCoverColors[i], cur)) cand[n++] = kCoverColors[i];
+  if (!n) { /* all shown: a new round */
+    used[0] = '\0';
+    for (int i = 0; i < N_COVER_COLORS; i++)
+      if (strcmp(kCoverColors[i], cur)) cand[n++] = kCoverColors[i];
+  }
+  const char *pick = cand[cover_rnd() % (unsigned)n];
+  size_t ul = strlen(used);
+  snprintf(used + ul, sizeof(used) - ul, "%s%s", ul ? "," : "", pick);
+  cover_store(h, tid, "used_colors", used);
+  cover_store(h, tid, "cur_color", pick);
+}
+
+/* another layout, never the one shown now; Single (3) is left out: one game is no collage */
+static void cover_new_style(hh_t *h, const char *tid) {
+  char cur[16];
+  int rc, rs, cs;
+  cover_extra(h, tid, &rc, &rs, cur, sizeof(cur), &cs);
+  static const int kStyles[] = {0, 1, 2, 4}; /* Grid 2x2, Stack, Feature, Grid 3x3 */
+  int cand[4], n = 0;
+  for (int i = 0; i < 4; i++)
+    if (kStyles[i] != cs) cand[n++] = kStyles[i];
+  char v[8];
+  snprintf(v, sizeof(v), "%d", cand[cover_rnd() % (unsigned)n]);
+  cover_store(h, tid, "cur_style", v);
+}
+
+/* a new random pick of up to k games (games not shown yet in this round first) into out; stores cover and used */
+static int cover_new_pick(hh_t *h, const char *tid, char (*mem)[16], int nm, char (*out)[16], int k) {
+  const size_t usz = COVER_MAX_ITEMS * 16 + 16;
+  char *used = malloc(usz);
+  char (*cand)[16] = malloc(COVER_MAX_ITEMS * sizeof(*cand));
+  if (!used || !cand) {
+    free(used), free(cand);
+    return 0;
+  }
+  int r, e;
+  long long l;
+  cover_read(h, tid, &r, &e, &l, NULL, 0, used, usz);
+  int nc = 0, n = 0;
+  for (int i = 0; i < nm; i++)
+    if (!csv_has(used, mem[i])) memcpy(cand[nc++], mem[i], 16);
+  cover_shuffle(cand, nc);
+  for (int i = 0; i < nc && n < k; i++) memcpy(out[n++], cand[i], 16);
+  if (n < k && n < nm) { /* everyone was shown: a new round, with the rest taken from the games not picked just now */
+    used[0] = '\0';
+    nc = 0;
+    for (int i = 0; i < nm; i++) {
+      int taken = 0;
+      for (int j = 0; j < n && !taken; j++) taken = !strcmp(out[j], mem[i]);
+      if (!taken) memcpy(cand[nc++], mem[i], 16);
+    }
+    cover_shuffle(cand, nc);
+    for (int i = 0; i < nc && n < k; i++) memcpy(out[n++], cand[i], 16);
+  }
+  /* the picked games join this round's list (the ones from a new round start it) */
+  for (int i = 0; i < n; i++)
+    if (!csv_has(used, out[i])) {
+      size_t ul = strlen(used);
+      snprintf(used + ul, usz - ul, "%s%s", ul ? "," : "", out[i]);
+    }
+  /* all games shown: the next pick starts a new round */
+  int all = 1;
+  for (int i = 0; i < nm && all; i++) all = csv_has(used, mem[i]);
+  if (all) used[0] = '\0';
+  cover_store(h, tid, "used", used);
+  free(used), free(cand);
+  return n;
+}
+
+/* the games to draw on the cover (up to max), and they are kept as the folder's cover */
+static int cover_games(hh_t *h, const char *tid, char (*out)[16], int max) {
+  char (*mem)[16] = malloc(COVER_MAX_ITEMS * sizeof(*mem));
+  if (!mem) return 0;
+  int nm = cover_members(h, tid, mem, COVER_MAX_ITEMS);
+  int random, every, n = 0;
+  long long last;
+  char cover[ICON_COLLAGE_MAX * 16 + 16];
+  cover_read(h, tid, &random, &every, &last, cover, sizeof(cover), NULL, 0);
+  int k = nm < max ? nm : max;
+  if (random) {
+    /* the games picked last time that are still in the folder and installed */
+    for (int i = 0; i < nm && n < k; i++)
+      if (csv_has(cover, mem[i])) memcpy(out[n++], mem[i], 16);
+    if (n < k) { /* a first pick, or a game on it is gone: pick again */
+      n = cover_new_pick(h, tid, mem, nm, out, k);
+    }
+  } else {
+    for (int i = 0; i < k; i++) memcpy(out[n++], mem[i], 16);
+  }
+  char drawn[ICON_COLLAGE_MAX * 16 + 16] = "";
+  for (int i = 0; i < n; i++) {
+    size_t dl = strlen(drawn);
+    snprintf(drawn + dl, sizeof(drawn) - dl, "%s%s", dl ? "," : "", out[i]);
+  }
+  cover_store(h, tid, "cover", drawn);
+  free(mem);
+  return n;
+}
+
 static int write_tile(hh_t *h, const char *tid) {
   char name[FOLDER_NAME_MAX * 2] = "", color[16] = "blue";
   int custom = 0, style = 0;
@@ -394,6 +641,15 @@ static int write_tile(hh_t *h, const char *tid) {
   if (!name[0]) {
     ferr(h, "Folder %s not found.", tid);
     return -1;
+  }
+  { /* random colour and layout on the cover, picked by cover_new_color/style; the folder's own ones stay saved */
+    int rc, rs, cs;
+    char cc[16];
+    cover_extra(h, tid, &rc, &rs, cc, sizeof(cc), &cs);
+    if (rc && !cc[0]) { cover_new_color(h, tid); cover_extra(h, tid, &rc, &rs, cc, sizeof(cc), &cs); }
+    if (rs && cs < 0) { cover_new_style(h, tid); cover_extra(h, tid, &rc, &rs, cc, sizeof(cc), &cs); }
+    if (rc && cc[0]) snprintf(color, sizeof(color), "%s", cc);
+    if (rs && cs >= 0) style = cs;
   }
 
   char dir[400], path[520];
@@ -418,17 +674,10 @@ static int write_tile(hh_t *h, const char *tid) {
   if (!png) {
     char paths[ICON_COLLAGE_MAX][512];
     const char *ptrs[ICON_COLLAGE_MAX] = {NULL};
-    int n = 0;
-    st = prep(h, "SELECT title_id FROM hh.folder_items WHERE folder=?1 ORDER BY pos LIMIT 9");
-    if (st) {
-      sqlite3_bind_text(st, 1, tid, -1, SQLITE_TRANSIENT);
-      while (sqlite3_step(st) == SQLITE_ROW && n < ICON_COLLAGE_MAX) {
-        const char *it = (const char *)sqlite3_column_text(st, 0);
-        if (it && hh_icon_path(h, it, paths[n], sizeof(paths[n])) == 0) ptrs[n] = paths[n];
-        n++;
-      }
-      sqlite3_finalize(st);
-    }
+    char games[ICON_COLLAGE_MAX][16];
+    int n = cover_games(h, tid, games, cover_slots(style)); /* installed games only; random ones if that is on */
+    for (int i = 0; i < n; i++)
+      if (hh_icon_path(h, games[i], paths[i], sizeof(paths[i])) == 0) ptrs[i] = paths[i];
     if (icon_collage(ptrs, n, color, style, &png, &png_len)) {
       ferr(h, "Couldn't draw the folder icon.%s", "");
       return -1;
@@ -961,9 +1210,212 @@ static int update_tile(hh_t *h, const char *tid, char *note, size_t notesz) {
   return install_tile(h, tid, note, notesz);
 }
 
+/* ---- the folder cover drawn again (random games, or a game on it is gone) ----
+ * Only for folders with the automatic picture and a tile in the home screen database: the picture is drawn again and
+ * put into the database directly, never through the installer. The console shows it when the home screen redraws. */
+static pthread_mutex_t g_cover_mx = PTHREAD_MUTEX_INITIALIZER;
+
+static int cover_redraw(hh_t *h, const char *tid, const char *why) {
+  if (count1(h, "SELECT custom_icon FROM hh.folders WHERE title_id=?1", tid) > 0) return 1; /* the user's own picture */
+  if (!tile_present(h, tid)) return 1; /* not installed yet: the install draws it */
+  long t0 = now_ms();
+  if (write_tile(h, tid) || refresh_in_place(h, tid)) {
+    hh_log("folder %s: the cover couldn't be drawn again (%s)", tid, h->err);
+    return -1;
+  }
+  int r, e;
+  long long l;
+  char cover[ICON_COLLAGE_MAX * 16 + 16];
+  cover_read(h, tid, &r, &e, &l, cover, sizeof(cover), NULL, 0);
+  hh_log("folder %s: cover drawn again (%s): %s (%ld ms)", tid, why, cover[0] ? cover : "no games", now_ms() - t0);
+  return 0;
+}
+
+int folders_cover_set(hh_t *h, const char *tid, int on, int rcolor, int rstyle, int every, int *changed) {
+  int random, ev, rc, rs, cs;
+  long long last;
+  char cc[16];
+  *changed = 0;
+  if (!tid || !tid[0]) return -1;
+  if (every < 0) every = 0;
+  cover_read(h, tid, &random, &ev, &last, NULL, 0, NULL, 0);
+  cover_extra(h, tid, &rc, &rs, cc, sizeof(cc), &cs);
+  on = on ? 1 : 0;
+  rcolor = rcolor ? 1 : 0;
+  rstyle = rstyle ? 1 : 0;
+  if (random == on && rc == rcolor && rs == rstyle && ev == every) return 0;
+  char v[24];
+  if (random != on || rc != rcolor || rs != rstyle) { /* the timer starts again from now */
+    snprintf(v, sizeof(v), "%lld", (long long)time(NULL));
+    cover_store(h, tid, "last", v);
+  }
+  if (random != on) cover_store(h, tid, "cover", ""); /* the next drawing picks again (or goes back to the folder's order) */
+  if (rc != rcolor) cover_store(h, tid, "cur_color", ""); /* picked at the next drawing; off: the folder's own colour */
+  if (rs != rstyle) run1(h, "UPDATE hh.folder_cover SET cur_style=NULL WHERE title_id=?1", tid, NULL);
+  snprintf(v, sizeof(v), "%d", on);
+  cover_store(h, tid, "random", v);
+  snprintf(v, sizeof(v), "%d", rcolor);
+  cover_store(h, tid, "rcolor", v);
+  snprintf(v, sizeof(v), "%d", rstyle);
+  cover_store(h, tid, "rstyle", v);
+  snprintf(v, sizeof(v), "%d", every);
+  cover_store(h, tid, "every", v);
+  *changed = 1;
+  char tm[32] = "";
+  if ((on || rcolor || rstyle) && every) snprintf(tm, sizeof(tm), ", at most every %d min", every);
+  hh_log("folder %s: random on the cover: games %s, colour %s, layout %s%s", tid, on ? "on" : "off", rcolor ? "on" : "off",
+         rstyle ? "on" : "off", tm);
+  return 0;
+}
+
+int folders_cover_redraw(hh_t *h, const char *tid) {
+  pthread_mutex_lock(&g_cover_mx);
+  int rc = cover_redraw(h, tid, "the setting changed");
+  pthread_mutex_unlock(&g_cover_mx);
+  return rc;
+}
+
+/* why: 0 HSM start (only: a game on a cover is gone), 1 this folder was opened, 2 a game started (every folder) */
+void folders_cover_event(hh_t *h, const char *tid, int why, int unit_s) {
+  if (g_busy > 0 || pthread_mutex_trylock(&g_cover_mx) != 0) return; /* a folder is being saved, or this runs already */
+  char (*ids)[16] = malloc(FOLDER_MAX * sizeof(*ids));
+  if (!ids) {
+    pthread_mutex_unlock(&g_cover_mx);
+    return;
+  }
+  int n = 0;
+  if (tid && tid[0]) snprintf(ids[n++], 16, "%s", tid);
+  else n = folders_ids(h, ids, FOLDER_MAX);
+  time_t now = time(NULL);
+  for (int i = 0; i < n; i++) {
+    if (count1(h, "SELECT count(*) FROM hh.folders WHERE title_id=?1 AND custom_icon=0", ids[i]) <= 0) continue;
+    int random, every, rc, rs, cs;
+    long long last;
+    char cover[ICON_COLLAGE_MAX * 16 + 16], cc[16];
+    cover_read(h, ids[i], &random, &every, &last, cover, sizeof(cover), NULL, 0);
+    cover_extra(h, ids[i], &rc, &rs, cc, sizeof(cc), &cs);
+    /* is a game on the cover gone? (a folder drawn before the cover was kept: its first games) */
+    int gone = 0;
+    if (cover[0]) {
+      for (char *p = cover; p && *p && !gone;) {
+        char *c = strchr(p, ',');
+        if (c) *c = '\0';
+        gone = !game_installed(h, p) || !is_member(h, p, ids[i]);
+        p = c ? c + 1 : NULL;
+      }
+    } else {
+      int slots = cover_slots(rs && cs >= 0 ? cs : (int)count1(h, "SELECT style FROM hh.folders WHERE title_id=?1", ids[i]));
+      sqlite3_stmt *st = prep(h, "SELECT title_id FROM hh.folder_items WHERE folder=?1 ORDER BY pos");
+      if (st) {
+        sqlite3_bind_text(st, 1, ids[i], -1, SQLITE_TRANSIENT);
+        for (int k = 0; !gone && k < slots && sqlite3_step(st) == SQLITE_ROW; k++) {
+          const char *it = (const char *)sqlite3_column_text(st, 0);
+          if (it && !game_installed(h, it)) gone = 1;
+        }
+        sqlite3_finalize(st);
+      }
+    }
+    int due = why != 0 && (random || rc || rs) && (every <= 0 || (long long)now - last >= (long long)every * (unit_s > 0 ? unit_s : 60));
+    /* one open of a folder sends two page requests (the browser and the console's own preview): draw it once */
+    static char open_id[16];
+    static long long open_t;
+    if (due && why == 1) {
+      if (!strcmp(open_id, ids[i]) && (long long)now - open_t >= 0 && (long long)now - open_t < 3) due = 0;
+      else { snprintf(open_id, sizeof(open_id), "%s", ids[i]); open_t = (long long)now; }
+    }
+    if (due) {
+      char v[24];
+      snprintf(v, sizeof(v), "%lld", (long long)now);
+      if (random) cover_store(h, ids[i], "cover", "");
+      if (rc) cover_new_color(h, ids[i]);
+      if (rs) cover_new_style(h, ids[i]);
+      cover_store(h, ids[i], "last", v);
+    }
+    if (gone || due)
+      cover_redraw(h, ids[i], due ? (why == 1 ? "random cover, the folder was opened" : "random cover, a game started")
+                                  : "a game on it is no longer installed");
+  }
+  free(ids);
+  pthread_mutex_unlock(&g_cover_mx);
+}
+
 /* ------------------------------------------------------------------------- */
 /* JSON                                                                      */
 /* ------------------------------------------------------------------------- */
+
+/* ---- The folder page's own settings, per folder (hh.folder_page): the sort, the view, the tiles per row and the
+ * columns of the compact and list views, the highlight colour. Empty / 0 = the default folder settings. */
+static const char *PAGE_SORTS[] = {"name_asc", "name_desc", "recent_desc", "recent_asc", "installed_desc", "installed_asc", "custom"};
+
+int folders_page_valid(const char *key, const char *val) {
+  if (!key || !val) return 0;
+  if (!val[0]) return !strcmp(key, "sort") || !strcmp(key, "view") || !strcmp(key, "perrow") || !strcmp(key, "cols_compact") ||
+                      !strcmp(key, "cols_list") || !strcmp(key, "hl") || !strcmp(key, "tint") || !strcmp(key, "tint_rand");
+  if (!strcmp(key, "sort")) {
+    for (size_t i = 0; i < sizeof(PAGE_SORTS) / sizeof(PAGE_SORTS[0]); i++)
+      if (!strcmp(val, PAGE_SORTS[i])) return 1;
+    return 0;
+  }
+  if (!strcmp(key, "view")) return !strcmp(val, "grid") || !strcmp(val, "compact") || !strcmp(val, "list");
+  int n = atoi(val);
+  if (!strcmp(key, "perrow")) return n >= 5 && n <= 10;
+  if (!strcmp(key, "cols_compact") || !strcmp(key, "cols_list")) return n >= 1 && n <= 3;
+  if (!strcmp(key, "hl")) return strlen(val) < 16; /* the colour names are checked by the caller */
+  if (!strcmp(key, "tint") || !strcmp(key, "tint_rand")) return !strcmp(val, "1"); /* the folder's (random) colour inside it */
+  return 0;
+}
+
+int folders_page_set(hh_t *h, const char *tid, const char *key, const char *val) {
+  if (!folders_is_folder(tid) || count1(h, "SELECT count(*) FROM hh.folders WHERE title_id=?1", tid) == 0) {
+    ferr(h, "%s", "No such folder.");
+    return -1;
+  }
+  if (!folders_page_valid(key, val)) {
+    ferr(h, "%s", "Unknown folder page setting.");
+    return -1;
+  }
+  char sql[200];
+  int num = !strcmp(key, "perrow") || !strcmp(key, "cols_compact") || !strcmp(key, "cols_list") || !strcmp(key, "tint") || !strcmp(key, "tint_rand");
+  run1(h, "INSERT OR IGNORE INTO hh.folder_page(title_id) VALUES(?1)", tid, NULL);
+  snprintf(sql, sizeof(sql), "UPDATE hh.folder_page SET %s=%s WHERE title_id=?1", key, num ? "CAST(?2 AS INTEGER)" : "?2");
+  return run1(h, sql, tid, num && !val[0] ? "0" : val);
+}
+
+void folders_page_json(hh_t *h, const char *tid, strbuf_t *sb) {
+  sqlite3_stmt *st = prep(h, "SELECT sort, view, perrow, cols_compact, cols_list, hl, tint, tint_rand FROM hh.folder_page WHERE title_id=?1");
+  int found = 0;
+  if (st) {
+    sqlite3_bind_text(st, 1, tid, -1, SQLITE_TRANSIENT);
+    if (sqlite3_step(st) == SQLITE_ROW) {
+      found = 1;
+      sb_puts(sb, "{\"sort\":");
+      sb_json_str(sb, (const char *)sqlite3_column_text(st, 0));
+      sb_puts(sb, ",\"view\":");
+      sb_json_str(sb, (const char *)sqlite3_column_text(st, 1));
+      sb_printf(sb, ",\"perrow\":%d,\"cols_compact\":%d,\"cols_list\":%d,\"hl\":", sqlite3_column_int(st, 2), sqlite3_column_int(st, 3),
+                sqlite3_column_int(st, 4));
+      sb_json_str(sb, (const char *)sqlite3_column_text(st, 5));
+      sb_printf(sb, ",\"tint\":%d,\"tint_rand\":%d}", sqlite3_column_int(st, 6), sqlite3_column_int(st, 7));
+    }
+    sqlite3_finalize(st);
+  }
+  if (!found) sb_puts(sb, "{\"sort\":\"\",\"view\":\"\",\"perrow\":0,\"cols_compact\":0,\"cols_list\":0,\"hl\":\"\",\"tint\":0,\"tint_rand\":0}");
+}
+
+/* When a game was installed (seconds since 1970, 0 when unknown): the creation time of its folder in the apps folder
+ * (the console keeps no install date in app.db that we know of), the modification time where there is none. As in
+ * xyzroe's pull request #18. */
+static long long install_time(const char *tid) {
+  if (!hh_valid_tid(tid)) return 0;
+  char p[400];
+  snprintf(p, sizeof(p), "%s/%s", F.app_dir, tid);
+  struct stat st;
+  if (stat(p, &st)) return 0;
+#if defined(__FreeBSD__) || defined(__APPLE__) /* the PS5 */
+  if (st.st_birthtime > 0) return (long long)st.st_birthtime;
+#endif
+  return (long long)st.st_mtime;
+}
 
 static void folder_json(hh_t *h, const char *tid, strbuf_t *sb) {
   sqlite3_stmt *st = prep(h, "SELECT name, tab, color, custom_icon, style FROM hh.folders WHERE title_id=?1");
@@ -981,12 +1433,25 @@ static void folder_json(hh_t *h, const char *tid, strbuf_t *sb) {
   sb_json_str(sb, (const char *)sqlite3_column_text(st, 2));
   sb_printf(sb, ",\"custom_icon\":%s,\"style\":%d", sqlite3_column_int(st, 3) ? "true" : "false", sqlite3_column_int(st, 4));
   sqlite3_finalize(st);
+  {
+    int crand, cev, crc, crs, ccs;
+    long long clast;
+    char ccc[16];
+    cover_read(h, tid, &crand, &cev, &clast, NULL, 0, NULL, 0);
+    cover_extra(h, tid, &crc, &crs, ccc, sizeof(ccc), &ccs);
+    sb_printf(sb, ",\"cover_random\":%s,\"cover_color\":%s,\"cover_style\":%s,\"cover_every\":%d", crand ? "true" : "false",
+              crc ? "true" : "false", crs ? "true" : "false", cev);
+    sb_puts(sb, ",\"cover_cur_color\":"); /* the colour the cover has now (Random colour) */
+    sb_json_str(sb, crc ? ccc : "");
+  }
   char bgp[400];
   sb_printf(sb, ",\"custom_bg\":%s", folders_bg_path(tid, bgp, sizeof(bgp)) == 0 ? "true" : "false");
   char fname[200];
   long long frecent = 0;
   title_info(h, tid, fname, sizeof(fname), &frecent); /* the folder tile's home-screen order */
   sb_printf(sb, ",\"recent\":%lld", frecent);
+  sb_puts(sb, ",\"page_own\":");
+  folders_page_json(h, tid, sb);
   sb_printf(sb, ",\"installed\":%s,\"items\":[", tile_present(h, tid) ? "true" : "false");
 
   st = prep(h, "SELECT title_id FROM hh.folder_items WHERE folder=?1 ORDER BY pos");
@@ -1000,7 +1465,7 @@ static void folder_json(hh_t *h, const char *tid, strbuf_t *sb) {
       title_info(h, it, name, sizeof(name), &recent);
       sb_printf(sb, "%s{\"id\":\"%s\",\"name\":", first ? "" : ",", it);
       sb_json_str(sb, name);
-      sb_printf(sb, ",\"recent\":%lld}", recent);
+      sb_printf(sb, ",\"recent\":%lld,\"installed_at\":%lld}", recent, install_time(it));
       first = 0;
     }
     sqlite3_finalize(st);
@@ -1506,6 +1971,8 @@ int folders_delete(hh_t *h, const char *tid) {
   }
   if (run1(h, "DELETE FROM hh.folder_items WHERE folder=?1", tid, NULL) ||
       run1(h, "DELETE FROM hh.folder_meta WHERE title_id=?1", tid, NULL) ||
+      run1(h, "DELETE FROM hh.folder_cover WHERE title_id=?1", tid, NULL) ||
+      run1(h, "DELETE FROM hh.folder_page WHERE title_id=?1", tid, NULL) ||
       run1(h, "DELETE FROM hh.folders WHERE title_id=?1", tid, NULL)) {
     free(show);
     return -1;

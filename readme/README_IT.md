@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="../assets/icon0.png" width="128" alt="Icona di Home Screen Manager">
+<img src="../assets/banner.png" alt="Home Screen Manager">
 
-# PS5 Home Screen Manager
+---
 
 🇩🇪 [Deutsch](https://github.com/lazyboy6791/PS5HomeScreenManager/blob/main/readme/README_DE.md) · 🇬🇧 [English](https://github.com/lazyboy6791/PS5HomeScreenManager/blob/main/README.md) · 🇪🇸 [Español](https://github.com/lazyboy6791/PS5HomeScreenManager/blob/main/readme/README_ES.md) ·  🇫🇷 [Français](https://github.com/lazyboy6791/PS5HomeScreenManager/blob/main/readme/README_FR.md) · 🇮🇹 **Italiano** · 🇧🇷 [Português](https://github.com/lazyboy6791/PS5HomeScreenManager/blob/main/readme/README_PT.md) · 🇹🇷 [Türkçe](https://github.com/lazyboy6791/PS5HomeScreenManager/blob/main/readme/README_TR.md)
 
@@ -13,7 +13,7 @@ Crea cartelle; caratteri, temi, musica, avatar e icone dei riquadri personalizza
 
 ![Platform Playstation 5](https://img.shields.io/badge/Platform-PlayStation%205-003791?style=flat&amp;logo=playstation)
 ![Tested on FW 13.60](https://img.shields.io/badge/tested-FW%2013.60-2ea44f)
-![Version 2.4](https://img.shields.io/badge/version-2.4-7a4bf2)
+![Version 2.5](https://img.shields.io/badge/version-2.5-7a4bf2)
 ![License GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-555)
 
 </div>
@@ -68,15 +68,15 @@ Crea cartelle; caratteri, temi, musica, avatar e icone dei riquadri personalizza
    - **Rinomina qualsiasi riquadro**
    - **Nascondi qualsiasi riquadro**
    - **[Riordina riquadri e cartelle](#rearrange-tiles-and-folders)**
-   - **Sposta riquadri e cartelle tra le schede**
+   - **Sposta riquadri tra le schede**
    - **Icone personalizzate su qualsiasi riquadro o cartella**
    - **Avvia qualsiasi gioco o app dal menu, da PC o telefono**
+   - **[Riquadri di PS Store, PS+ e Hub di benvenuto personalizzati](#ps-store-ps-and-welcome-hub-tiles)**
    - **[Sfondi personalizzati su qualsiasi riquadro o cartella](#wallpapers)**
    - **[Immagine del profilo personalizzata (avatar)](#profile-pictures)**
    - **[Musica della schermata Home personalizzata](#home-screen-music)**
    - **[Carattere di sistema personalizzato](#system-font)**
    - **[Pulisci i nomi dei giochi](#clean-up-game-names)**
-   - **[Riquadri di PS Store, PS+ e Hub di benvenuto](#ps-store-ps-and-welcome-hub-tiles)**
    - **[Autoload silenzioso](#start-up-options)**
    - **[Esporta e importa tutte le tue personalizzazioni](#export--import)**
    - **[App per PlayStation 5](#playstation-5-app)**
@@ -144,7 +144,7 @@ Ci sono 2 modi per installare Home Screen Manager. Per i risultati migliori usal
 9. **Opzioni di avvio**
 10. **Impostazioni di aggiornamento**
 11. **Esporta e importa**
-12. **Risoluzione dei problemi e altro**
+12. **Impostazioni avanzate**
 
 L'elenco **Lingua** in alto, sotto il pulsante Modalità chiara, mostra il menu, le pagine delle cartelle e le notifiche sulla console in inglese, tedesco, francese, spagnolo, portoghese, italiano o turco. **Come la console** (predefinito) segue la lingua impostata sulla PS5; una lingua senza elenco viene mostrata in inglese. Il registro resta in inglese.
 
@@ -156,10 +156,12 @@ Una cartella è un riquadro nella scheda **Giochi** o **Multimedia**. Selezionan
 - I giochi in una cartella vengono nascosti dalla schermata Home. Un gioco può stare in più cartelle e resta nascosto finché è in una di esse. Toglilo dalla sua ultima cartella e torna, a meno che non lo avessi nascosto prima.
 - Dai un colore alla cartella (**Stile PS5** è una miscela fissa dei colori dell'anello di evidenziazione della PS5), o scegli il riquadro a scacchi per **nessun colore** (trasparente).
 - Usa i giochi come immagine della cartella (cinque stili: Griglia 2×2, Griglia 3×3, Pila, In evidenza, Singola), o scegli una tua immagine e un tuo sfondo. Ogni immagine scelta apre prima una finestra di ritaglio e zoom.
+- **Mostra giochi a caso sulla copertina della cartella**, **Colore a caso** e **Disposizione a caso** (nell'editor della cartella, per l'immagine automatica; ognuna si può spuntare da sola) cambiano la copertina ogni tanto: altri giochi della cartella, un altro dei dodici colori pieni, un'altra disposizione (Griglia 2×2, Griglia 3×3, Pila o In evidenza; non Singola). Cambiano quando la cartella viene aperta e quando parte un gioco, al massimo con la frequenza consentita da **Cambia ogni** (**Predefinito**: ogni volta, oppure da 5 a 120 minuti). Ogni gioco e ogni colore viene mostrato prima che uno ritorni, e il colore e la disposizione che hai scelto restano salvati per quando togli la spunta. La nuova copertina si vede quando la schermata home viene ridisegnata, per esempio quando torni da un gioco. Con una tua immagine, tutte e tre sono senza spunta e in grigio. Un gioco non più installato viene tolto dalla copertina da solo (all'avvio di Home Screen Manager e all'apertura della cartella), a caso o no.
 - Anche le app web come Payload Manager possono stare nelle cartelle. Selezionandone una si apre la sua pagina.
 - Se è in esecuzione un altro gioco, la pagina della cartella chiede prima di chiuderlo.
 - La croce direzionale funziona nella pagina della cartella. All'apertura di una cartella il primo gioco è evidenziato, la croce sposta l'evidenziazione e X avvia il gioco evidenziato. Muovere il puntatore ridà il controllo al puntatore.
 - La pagina della cartella mostra in alto l'immagine e il nome della cartella, una riga con il conteggio, il pulsante **Ordina per** e il menu **Vista** (**Icone** con le immagini, **Compatta** con immagine e titolo in una riga, o **Elenco** solo con i titoli) e accanto un menu per **Riquadri per riga** (Icone, da 5 a 10, predefinito 6) o **Colonne** (Compatta ed Elenco, da 1 a 3, predefinito 1); le tue scelte vengono ricordate. Sotto i giochi c'è il link **Modifica questa cartella in Home Screen Manager**. Ognuno si può disattivare nelle **Opzioni della cartella**. **Colore di evidenziazione**, nella riga di **Ordina per** della pagina della cartella, imposta il colore dell'evidenziazione intorno al gioco selezionato: **Stile PS5** (predefinito, l'anello in movimento usato dalla Raccolta di giochi della PS5 stessa), bianco, oro, blu PlayStation o uno dei colori delle cartelle.
+- **Ordina per** è un menu a tendina: Nome, Usati di recente o Data di installazione, ciascuno ↑ o ↓, oppure **Personalizzato**, l'ordine impostato nell'editor della cartella (l'editor mostra prima i giochi della cartella, con ▲▼ per spostarli). Ordina per, Vista, Riquadri per riga / Colonne e Colore di evidenziazione sono salvati per ogni cartella separatamente, sulla console, quindi sono gli stessi sulla PS5 e sul telefono, e i backup li conservano. **Predefinito**, la prima scelta di ogni menu, torna alle impostazioni predefinite delle cartelle. Spostare i giochi con ▲▼ nell'editor mette la cartella su **Personalizzato** al salvataggio. **Usa questo colore anche come colore di sfondo all'interno di questa cartella** (sotto il colore nell'editor della cartella, non per Stile PS5 né senza colore) dà alla cartella aperta uno sfondo del colore della cartella, in modalità scura e chiara.
 - Una cartella resta nella scheda in cui è stata creata. La scheda si sceglie alla creazione; la pagina di modifica non ha la scelta della scheda. Per avere una cartella nell'altra scheda, creane una nuova lì.
 - Aggiungere un riquadro passa dal programma di installazione della console, che di solito impiega circa 10 secondi ma può arrivare a circa 100 secondi sui firmware più recenti. L'editor delle cartelle lo avvisa sopra i pulsanti, il menu mostra **Creazione cartella…** e attende, e Home Screen Manager continua a rispondere nel frattempo. Durante l'installazione la console riporta i giochi nascosti nelle cartelle; Home Screen Manager li nasconde di nuovo subito, uno per uno. La cartella nuova o modificata compare senza riavviare la schermata Home. Salvare una cartella senza cambiare nulla non fa niente e dice **Non è stato cambiato nulla**.
 - La modifica di una cartella esistente (nome, colore, giochi, immagine) viene scritta direttamente nel database della schermata Home ogni volta che è possibile, e richiede pochi secondi. Creare una cartella, cambiarne lo sfondo, o una cartella il cui riquadro non si può aggiornare così, passano dal programma di installazione.
@@ -177,21 +179,34 @@ L'immagine viene convertita una volta per ogni formato di file e il risultato vi
 
 **Cartelle.** Le tue cartelle sono elencate come un gruppo a parte, non spuntate all'inizio (**Seleziona tutto** le include). Un'immagine va su ogni cartella spuntata, e tutte le cartelle vengono registrate con la console in una volta, quindi è veloce. **Sovrascrivi** e **Usa l'originale** funzionano anche per le cartelle.
 
-**Riquadri di sistema.** PlayStation Plus, PlayStation Store, TV e video, Musica, Tutte le app, Esplora, Raccolta di giochi, Galleria multimediale, Raccolta app, Share Play, Lettore disco, Disco non supportato e Riproduzione remota (13 riquadri) possono avere anche loro uno sfondo, uno alla volta (**Modifica** accanto al riquadro) o insieme agli altri. La console tiene questi sfondi come file in `/system_ex/vsh_asset`, quindi HSM vi scrive la sua immagine nello stesso tipo di file. La prima volta che un riquadro viene modificato, il suo file originale viene copiato in `/data/homescreenmanager/sysbg`, e **Usa l'originale** rimette quella copia byte per byte (**Usa l'originale per tutti** copre anche questi). La schermata Home mostra un nuovo sfondo dopo il riavvio, e una modifica a questi file può richiedere un riavvio della console su alcuni firmware.
+**Riquadri di sistema.** PlayStation Plus, PlayStation Store, TV e video, Musica, Tutte le app, Hub di benvenuto, Raccolta di giochi, Galleria multimediale, Raccolta app, Share Play, Lettore disco, Disco non supportato e Riproduzione remota (13 riquadri) possono avere anche loro uno sfondo, uno alla volta (**Modifica** accanto al riquadro) o insieme agli altri. La console tiene questi sfondi come file in `/system_ex/vsh_asset`, quindi HSM vi scrive la sua immagine nello stesso tipo di file. La prima volta che un riquadro viene modificato, il suo file originale viene copiato in `/data/homescreenmanager/sysbg`, e **Usa l'originale** rimette quella copia byte per byte (**Usa l'originale per tutti** copre anche questi). La schermata Home mostra un nuovo sfondo dopo il riavvio, e una modifica a questi file può richiedere un riavvio della console su alcuni firmware.
 
 **Sfondo predefinito.** Sotto **Sovrascrivi gli sfondi che ho già impostato** c'è un'opzione in più, **Cambia lo sfondo predefinito della PS5**. È il file di sfondo principale della console (`bg_hub_default.dds.zst`, accanto a quelli dei riquadri di sistema), l'immagine che mostrano tutti i giochi e le app senza uno sfondo proprio, anche quelli le cui voci HSM non può riempire. Spuntala e premi Applica per usare lì la tua immagine. Funziona come un riquadro di sistema: l'originale viene conservato, **Usa l'originale per i selezionati** (con l'opzione spuntata) o **Usa l'originale per tutti** lo rimette byte per byte, e la schermata Home può aver bisogno di un riavvio per mostrarlo. Compare solo se la console ha quel file.
 
-**Immagini dei riquadri di sistema.** L'immagine di PlayStation Store, PlayStation Plus, Raccolta di giochi, Raccolta app, Galleria multimediale, Esplora, TV e video, Musica e Tutte le app si può cambiare nell'editor come quella di un gioco (**Modifica** accanto al riquadro, solo lì, non nella modifica in blocco). Queste immagini sono file della console (`icon0.png` nella cartella del riquadro sotto `/system_ex/rnps/apps`, o sotto `/mnt/rnps/apps` sui firmware che tengono una copia attiva, usata per prima). La prima volta che un riquadro viene modificato, il suo file viene copiato in `/data/homescreenmanager/sysicon`, e **Usa l'originale per i selezionati** (con l'opzione spuntata) o **Usa l'originale per tutti** lo rimette byte per byte (**Usa l'originale per tutti** copre anche questi). La schermata Home mostra una nuova immagine dopo il riavvio.
+**Immagini dei riquadri di sistema.** L'immagine di PlayStation Store, PlayStation Plus, Raccolta di giochi, Raccolta app, Galleria multimediale, Hub di benvenuto, TV e video, Musica e Tutte le app si può cambiare nell'editor come quella di un gioco (**Modifica** accanto al riquadro, solo lì, non nella modifica in blocco). Queste immagini sono file della console (`icon0.png` nella cartella del riquadro sotto `/system_ex/rnps/apps`, o sotto `/mnt/rnps/apps` sui firmware che tengono una copia attiva, usata per prima). La prima volta che un riquadro viene modificato, il suo file viene copiato in `/data/homescreenmanager/sysicon`, e **Usa l'originale per i selezionati** (con l'opzione spuntata) o **Usa l'originale per tutti** lo rimette byte per byte (**Usa l'originale per tutti** copre anche questi). La schermata Home mostra una nuova immagine dopo il riavvio.
 
 <a name="ps-store-ps-and-welcome-hub-tiles"></a>
 ## Riquadri di PS Store, PS+ e Hub di benvenuto
 
-Nella sezione **Riquadri di PS Store, PS+ e Hub di benvenuto**, i riquadri PlayStation Store, PlayStation Plus e Hub di benvenuto possono aprire qualcos'altro: un collegamento dall'elenco, uno che scrivi tu (una pagina web o un collegamento della console), o **Apri qualsiasi app o gioco installato sulla console**, che elenca ciò che è installato così il riquadro apre quello che scegli. Un'app che apre solo una pagina web (PS4Mount o ShadowMount+, per esempio) viene aperta al suo indirizzo. Il riquadro prende il nome di ciò che apre, e il menu mostra **Si apre come …** con quel nome. Premi **Usa questo collegamento** per applicarlo; la schermata Home si aggiorna da sola.
+Nella sezione **Riquadri di PS Store, PS+ e Hub di benvenuto**, i riquadri PlayStation Store, PlayStation Plus e Hub di benvenuto possono aprire qualcos'altro: un collegamento dall'elenco, uno che scrivi tu (una pagina web o un collegamento della console), o **Apri qualsiasi app o gioco installato sulla console**, che elenca ciò che è installato così il riquadro apre quello che scegli. Un'app che apre solo una pagina web (PS4Mount o ShadowMount+, per esempio) viene aperta al suo indirizzo. Il riquadro prende il nome di ciò che apre, e il menu mostra **Si apre come …** con quel nome. Premi **Applica** per applicarlo; la schermata Home si aggiorna da sola. In Cartelle e riquadri questi tre riquadri permettono di cambiare solo immagine e sfondo: il nome viene da questa sezione e non possono essere spostati in un'altra scheda. Un riquadro reindirizzato compare con il suo nome e ciò che apre, per esempio "PlayStation Plus (apre Trophies)".
 
 - **Usa anche la sua immagine** (accanto all'elenco di app e giochi) mette sul riquadro anche l'immagine di quell'app o gioco. L'immagine viene scritta nel file d'immagine del riquadro, come la sostituiresti a mano, quindi la console non può rimettere la sua immagine durante un'installazione. L'immagine propria del riquadro viene conservata e torna quando il riquadro apre qualcos'altro o riprende il suo collegamento.
-- **Pulisci lo sfondo del PlayStation Store** (solo riquadro PlayStation Store) toglie il messaggio "Non hai effettuato l'accesso" e il pulsante di accesso dalla schermata dietro il riquadro. Funziona solo insieme a un collegamento: scegli un collegamento, spunta la casella e premi **Usa questo collegamento**. Togli la spunta e premi **Usa questo collegamento** per disattivarlo.
+- **Pulisci lo sfondo del PlayStation Store**, **Pulisci lo sfondo di PlayStation Plus** e **Pulisci lo sfondo dell'Hub di benvenuto**: ogni riquadro ha la sua casella, che toglie il messaggio di accesso e il pulsante di accesso dalla schermata dietro quel riquadro. Funziona solo insieme a un collegamento: scegli un collegamento, spunta la casella e premi **Applica**. Togli la spunta e premi **Applica** per disattivarlo.
+- **Mostra questo riquadro nella schermata Home** (PlayStation Plus e Benvenuto): una console che non ha mai effettuato l'accesso a PlayStation Network tiene nascosti questi due riquadri. Il riquadro viene mostrato solo insieme a un collegamento (Benvenuto: o con i widget, vedi sotto): scegliere un collegamento spunta la casella da sola, e tornare a nessun collegamento la toglie. **Applica** mostra poi il riquadro con il suo collegamento per ogni utente per cui la console lo ha. Un riquadro non viene mai aggiunto. Quando ogni utente ha già il riquadro dalla console stessa, non c'è la casella e il riquadro funziona come quello dello Store. Per togliere un riquadro mostrato, premi **Usa l'originale**, che rimette tutto. Un riquadro mostrato è in Cartelle e riquadri, nell'editor e in Sfondi come gli altri, senza pulsante **Nascondi**. Quando la console non ha un collegamento di avvio per il riquadro, la sezione dice solo **Questo riquadro non può essere mostrato sulla tua console** (con **Usa l'originale** se Home Screen Manager lo aveva mostrato prima).
+- **Benvenuto** può essere usato in uno di due modi, non entrambi: il riquadro **Reindirizza il riquadro** (un collegamento e la pulizia, come sopra) o il riquadro **Widget dell'Hub di benvenuto (FW 10.00 e successivi)** con **Mostra i widget dell'Hub di benvenuto**, che mostra il riquadro con il contenuto dell'Hub di benvenuto. Scegliere un collegamento rende grigio il riquadro dei widget, e spuntare i widget rende grigio il riquadro del reindirizzamento. I widget richiedono un utente attivato e con l'accesso eseguito (vero o finto, vedi Attivazione dell'account offline); fino ad allora il riquadro è grigio. Un solo **Applica** e un solo **Usa l'originale** valgono per entrambi i riquadri. Finché i widget sono attivi, vengono scritti anche i valori che scrive il [Welcome Hub Activator](https://github.com/ghost1372/WelcomeHubActivator), e i valori propri del riquadro tornano quando sono disattivati. Se la console cambia qualcosa di tutto ciò, Home Screen Manager lo riscrive e il log lo dice.
 
 La prima volta che un riquadro viene modificato, ciò che conteneva viene salvato, e **Usa l'originale** (o Annulla tutto) rimette collegamento, nome, immagine e pulizia, anche se il riquadro non aveva alcun collegamento. Se la console ha riscritto il proprio collegamento mentre Home Screen Manager non era in esecuzione, Home Screen Manager rimette il tuo all'avvio successivo. Questo modifica il database della console stessa: se un riquadro non si apre più, usa l'originale. L'idea viene da [JailbreakStore]by maj0r (licenza MIT).
+
+<a name="offline-account-activation"></a>
+## Attivazione dell'account offline
+
+Nelle **Impostazioni avanzate**, **Attivazione dell'account offline** ha un riquadro per utente, con l'immagine del profilo dell'utente (o la prima lettera del nome) e il nome:
+
+- **Attiva l'account**: spuntata, mostra **ID account:** con l'ID che verrà scritto: quello dell'utente se ne ha uno, altrimenti uno ricavato dal nome dell'utente, come fa [ProsperoMgr](https://github.com/notmaj0r/ProsperoMgr). Si può cambiare (16 caratteri, 0-9 e a-f). **Attiva** scrive tre valori nel registro della console (il numero dell'account, il tipo e i flag). Alcuni giochi e app trattano poi l'utente come un profilo attivato. Una volta attivo, il riquadro mostra **Account attivo** con una spunta gialla, l'ID è grigio e il pulsante diventa **Disattiva**, che rimette i valori propri dell'utente. Un utente che la console ha attivato da sé è mostrato come attivo e lasciato com'è.
+- **Accesso finto** fa ciò che fa l'accesso finto di ProsperoMgr, ma solo nei valori propri di quell'utente: i valori di accesso nel registro e i due file `config.dat` e `np/auth.dat` nella cartella dell'utente. Richiede l'account attivato, e dopo la console va riavviata. Ad accesso eseguito, il riquadro mostra **Accesso eseguito** e il pulsante diventa **Annulla l'accesso finto**, che rimette tutto. Finché l'utente ha l'accesso finto, **Disattiva** è grigio. Funziona con qualsiasi account attivo, anche con uno attivato fuori da Home Screen Manager.
+- Una finestra dice cosa è stato fatto, e **Annulla tutto ciò che ho cambiato** toglie anche ogni attivazione e accesso finto.
+
+Attivare un account utente cambia l'ID account, e i salvataggi dei giochi, soprattutto quelli PS4, potrebbero diventare inutilizzabili con il nuovo ID. Disattivare rimette l'ID originale, oppure uno strumento per salvataggi può riscriverli con il nuovo ID.
 
 <a name="home-screen-music"></a>
 ## Musica della schermata Home
@@ -213,7 +228,7 @@ Cambia il carattere con cui l'intera console disegna i testi, dalla sezione *Car
 
 - **Caratteri inclusi.** Sono inclusi dieci caratteri: Copperplate Gothic Bold, Black Ops One, Batman Forever Alternate, Mortal Kombat 4, Angry Birds, Shojumaru, Firecat, Distant Galaxy, God of War e Homoarakhn. Sono in ordine dalla A alla Z, e ognuno è mostrato nel proprio carattere.
 - **Caratteri della console.** Sony System Font Italic e Sony System Font Typewriter compaiono nello stesso elenco quando tutti i loro file sono sulla console.
-- **Il tuo carattere.** Aggiungi un file `.ttf` o `.otf` scegliendolo da un'unità USB della PS5 o caricandolo da questo dispositivo (il caricamento è nascosto nel browser della PS5). *Scarica una raccolta di caratteri* prende `font_collection.zip` dal repository di HSM su GitHub. I tuoi caratteri restano nell'elenco finché non li rimuovi.
+- **Il tuo carattere.** Aggiungi un file `.ttf` o `.otf` scegliendolo da un'unità USB della PS5 o caricandolo da questo dispositivo (il caricamento è nascosto nel browser della PS5). *Scarica una raccolta di caratteri* prende [font_collection.zip](https://raw.githubusercontent.com/lazyboy6791/PS5HomeScreenManager/main/assets/font_collection.zip) dal repository di HSM su GitHub. I tuoi caratteri restano nell'elenco finché non li rimuovi.
 - **Usare un carattere.** Scegli un carattere e premi *Usa questo carattere*. Il carattere in uso è evidenziato in oro con "Attualmente in uso". La schermata Home si aggiorna da sola dopo, o aspetta se "Fai più modifiche prima di aggiornare manualmente la schermata Home" è attivo.
 - **Tornare indietro.** *Usa il carattere originale* rimette i caratteri della console. Anche *Annulla tutto ciò che ho cambiato* lo fa.
 - **Sicurezza.**
@@ -340,9 +355,9 @@ Home Screen Manager non si aggiorna da solo. **Impostazioni di aggiornamento** n
 | Per annullare | Fai così |
 |---|---|
 | Un riquadro | **Mostra**, o **Modifica > Usa l'originale…** |
-| Tutto ciò che hai nascosto | **Risoluzione dei problemi e altro > Mostra tutto ciò che ho nascosto** |
-| Tutto ciò che ha cambiato Home Screen Manager | **Risoluzione dei problemi e altro > Annulla tutto ciò che ho cambiato**. Annulla cartelle, riquadri spostati, ordine, riquadri nascosti, immagini, sfondi e nomi, e lascia stare il resto del database |
-| L'intero database (ultima risorsa) | **Risoluzione dei problemi e altro > Ripristina il backup originale**, poi riavvia la PS5. I giochi eliminati dopo il backup possono tornare come riquadri vuoti che solo Modalità provvisoria > Ricostruisci database rimuove |
+| Tutto ciò che hai nascosto | **Impostazioni avanzate > Mostra tutto ciò che ho nascosto** |
+| Tutto ciò che ha cambiato Home Screen Manager | **Impostazioni avanzate > Annulla tutto ciò che ho cambiato**. Annulla cartelle, riquadri spostati, ordine, riquadri nascosti, immagini, sfondi e nomi, e lascia stare il resto del database |
+| L'intero database (ultima risorsa) | **Impostazioni avanzate > Ripristina il backup originale**, poi riavvia la PS5. I giochi eliminati dopo il backup possono tornare come riquadri vuoti che solo Modalità provvisoria > Ricostruisci database rimuove |
 | Senza il jailbreak | Modalità provvisoria > **Ricostruisci database** |
 
 Il backup del database della schermata Home fatto al primo avvio è tenuto in `/data/homescreenmanager/backup/app.db.original`.
@@ -361,7 +376,7 @@ Il backup del database della schermata Home fatto al primo avvio è tenuto in `/
 | "Scegli dall'unità USB della PS5" non trova niente | Usa exFAT o FAT32, tieni le immagini entro quattro cartelle dalla principale e premi **Aggiorna**. |
 | Uno sfondo "non può ancora essere scritto" | Quel gioco usa un formato di texture insolito. |
 | "La porta 9797 è occupata" | Riavvia la PS5 e avvia di nuovo Home Screen Manager. |
-| Qualsiasi altra cosa | **Risoluzione dei problemi e altro > Diagnostica** mostra un registro di ogni passaggio ed elenchi dei riquadri e delle cartelle che non sono giochi, e **Copia registro** lo copia con un tocco. Includilo quando apri una segnalazione. |
+| Qualsiasi altra cosa | **Impostazioni avanzate > Diagnostica** mostra un registro di ogni passaggio ed elenchi dei riquadri e delle cartelle che non sono giochi, e **Scarica il registro** lo salva come file di testo. Includilo quando apri una segnalazione. |
 
 </details>
 
@@ -396,7 +411,8 @@ Vedi [BUILDING.md](../BUILDING.md) (in inglese). Spiega la compilazione per PS5,
 - Ricerche sulla schermata Home: [PS5-TabShifter](https://github.com/xvvulcanvx/PS5-TabShifter), [psgfx](https://github.com/elripalda/psgfx), [PS5 Art Swap](https://github.com/griches/PS5_ArtSwap) e la [PS5 Developer Wiki](https://www.psdevwiki.com/ps5/Title_ID)
 - [SQLite](https://sqlite.org) e [stb](https://github.com/nothings/stb) (pubblico dominio)
 - Musica della schermata Home: l'encoder ATRAC9 è un port in C di quello di [Prospero Themes](https://github.com/Darkatek7/ProsperoThemes) di Darkatek7 (GPL-3.0-or-later), a sua volta un port dell'encoder di [Blaze414](https://github.com/Blaze414/ps5-theme) (GPL-3.0-or-later), basato su [LibAtrac9](https://github.com/Thealexbarney/LibAtrac9) di Alex Barney (MIT). I file MP3 vengono letti con [minimp3](https://github.com/lieff/minimp3) di Lieff (CC0)
-- [JailbreakStore](https://github.com/notmaj0r/JailbreakStore) di notmaj0r (MIT)
+- [JailbreakStore](https://github.com/notmaj0r/JailbreakStore) (MIT) e [ProsperoMgr](https://github.com/notmaj0r/ProsperoMgr) (GPL-3.0) di notmaj0r
+- [Welcome Hub Activator](https://github.com/ghost1372/WelcomeHubActivator) di ghost1372 (MIT) per i valori del riquadro Benvenuto
 - [PS5 Custom Tool Manager](https://github.com/NikoBellikJR31/PS5-Custom-Tool-Manager-) di NikoBellikJR31 per aver mostrato che l'unità dei caratteri si può cambiare
 - [PS3 Ultimate Toolbox](https://github.com/DeViL303/PS3_Ultimate_Toolbox) di DeViL303 per la raccolta di caratteri
 

@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="../assets/icon0.png" width="128" alt="Ícone do Home Screen Manager">
+<img src="../assets/banner.png" alt="Home Screen Manager">
 
-# PS5 Home Screen Manager
+---
 
 🇩🇪 [Deutsch](https://github.com/lazyboy6791/PS5HomeScreenManager/blob/main/readme/README_DE.md) · 🇬🇧 [English](https://github.com/lazyboy6791/PS5HomeScreenManager/blob/main/README.md) · 🇪🇸 [Español](https://github.com/lazyboy6791/PS5HomeScreenManager/blob/main/readme/README_ES.md) ·  🇫🇷 [Français](https://github.com/lazyboy6791/PS5HomeScreenManager/blob/main/readme/README_FR.md) · 🇮🇹 [Italiano](https://github.com/lazyboy6791/PS5HomeScreenManager/blob/main/readme/README_IT.md) · 🇧🇷 **Português** · 🇹🇷 [Türkçe](https://github.com/lazyboy6791/PS5HomeScreenManager/blob/main/readme/README_TR.md)
 
@@ -13,7 +13,7 @@ Crie pastas; fontes, temas, música, avatares e ícones personalizados,<br>plano
 
 ![Platform Playstation 5](https://img.shields.io/badge/Platform-PlayStation%205-003791?style=flat&amp;logo=playstation)
 ![Tested on FW 13.60](https://img.shields.io/badge/tested-FW%2013.60-2ea44f)
-![Version 2.4](https://img.shields.io/badge/version-2.4-7a4bf2)
+![Version 2.5](https://img.shields.io/badge/version-2.5-7a4bf2)
 ![License GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-555)
 
 </div>
@@ -68,15 +68,15 @@ Crie pastas; fontes, temas, música, avatares e ícones personalizados,<br>plano
    - **Renomear qualquer ícone**
    - **Ocultar qualquer ícone**
    - **[Reorganizar ícones e pastas](#rearrange-tiles-and-folders)**
-   - **Mover ícones e pastas entre as abas**
+   - **Mover ícones entre as abas**
    - **Imagens personalizadas em qualquer ícone ou pasta**
    - **Iniciar qualquer jogo ou aplicativo pelo menu, no PC ou celular**
+   - **[Ícones da PS Store, PS+ e Hub de Boas-vindas personalizados](#ps-store-ps-and-welcome-hub-tiles)**
    - **[Planos de fundo personalizados em qualquer ícone ou pasta](#wallpapers)**
    - **[Foto de perfil personalizada (avatar)](#profile-pictures)**
    - **[Música da tela inicial personalizada](#home-screen-music)**
    - **[Fonte do sistema personalizada](#system-font)**
    - **[Limpar nomes de jogos](#clean-up-game-names)**
-   - **[Ícones da PS Store, PS+ e Hub de Boas-vindas](#ps-store-ps-and-welcome-hub-tiles)**
    - **[Autoload silencioso](#start-up-options)**
    - **[Exportar e importar todas as suas personalizações](#export--import)**
    - **[Aplicativo para PlayStation 5](#playstation-5-app)**
@@ -144,7 +144,7 @@ Há 2 formas de instalar o Home Screen Manager. Para o melhor resultado use as d
 9. **Opções de inicialização**
 10. **Configurações de atualização**
 11. **Exportar e importar**
-12. **Solução de problemas e mais**
+12. **Configurações avançadas**
 
 A lista **Idioma** no topo, embaixo do botão Modo claro, mostra o menu, as páginas das pastas e as notificações no console em inglês, alemão, francês, espanhol, português, italiano ou turco. **Igual ao console** (o padrão) segue o idioma em que o PS5 está configurado; um idioma sem lista aparece em inglês. O registro continua em inglês.
 
@@ -156,10 +156,12 @@ Uma pasta é um ícone na aba **Jogos** ou **Mídia**. Ao selecioná-la, abre um
 - Os jogos de uma pasta ficam ocultos na tela inicial. Um jogo pode estar em mais de uma pasta e continua oculto enquanto estiver em alguma delas. Tire-o da última pasta e ele volta, a não ser que você o tenha ocultado antes.
 - Dê uma cor à pasta (**Estilo PS5** é uma mistura fixa das cores do anel de destaque do PS5), ou escolha o quadriculado para **sem cor** (transparente).
 - Use os jogos como imagem da pasta (cinco estilos: Grade 2×2, Grade 3×3, Pilha, Destaque, Único), ou escolha sua própria imagem e plano de fundo. Toda imagem que você escolhe abre primeiro uma janela de recorte e zoom.
+- **Mostrar jogos aleatórios na capa da pasta**, **Cor aleatória** e **Layout aleatório** (no editor de pastas, para a imagem automática; cada uma pode ser marcada sozinha) mudam a capa de vez em quando: outros jogos da pasta, outra das doze cores lisas, outro layout (Grade 2×2, Grade 3×3, Pilha ou Destaque; não Único). Elas mudam quando a pasta é aberta e quando um jogo começa, no máximo com a frequência que **Trocar a cada** permite (**Padrão**: toda vez, ou de 5 a 120 minutos). Cada jogo e cada cor aparece antes que algum se repita, e a cor e o layout que você escolheu ficam salvos para quando você desmarcar. A nova capa aparece quando a tela inicial é redesenhada, por exemplo ao voltar de um jogo. Com sua própria imagem, as três ficam desmarcadas e acinzentadas. Um jogo que não está mais instalado sai da capa sozinho (quando o Home Screen Manager inicia e quando a pasta é aberta), aleatório ou não.
 - Aplicativos web como o Payload Manager também podem ficar em pastas. Selecionar um abre a página dele.
 - Se outro jogo estiver em execução, a página da pasta pergunta antes de fechá-lo.
 - O direcional funciona na página da pasta. O primeiro jogo fica destacado quando a pasta abre, o direcional move o destaque e o X inicia o jogo destacado. Mover o ponteiro devolve o controle a ele.
 - A página da pasta mostra no topo a imagem e o nome da pasta, uma linha com a quantidade, o botão **Ordenar por** e o menu **Exibição** (**Ícones** com as imagens, **Compacta** com imagem e título em uma linha, ou **Lista** só com os títulos) e ao lado um menu para **Ícones por linha** (Ícones, de 5 a 10, padrão 6) ou **Colunas** (Compacta e Lista, de 1 a 3, padrão 1); suas escolhas são lembradas. Embaixo dos jogos fica o link **Editar esta pasta no Home Screen Manager**. Cada um pode ser desligado nas **Opções de pasta**. **Cor de destaque**, na linha do **Ordenar por** da página da pasta, define a cor do destaque em volta do jogo selecionado: **Estilo PS5** (o padrão, o anel em movimento que a própria Biblioteca de jogos do PS5 usa), branco, dourado, azul PlayStation ou uma das cores de pasta.
+- **Ordenar por** é um menu suspenso: Nome, Usados recentemente ou Data de instalação, cada um ↑ ou ↓, ou **Personalizado**, a ordem definida no editor de pastas (o editor mostra primeiro os jogos da pasta, com ▲▼ para movê-los). Ordenar por, Visualização, Ícones por linha / Colunas e Cor de destaque ficam guardados para cada pasta separadamente, no console, então são os mesmos no PS5 e no celular, e os backups os mantêm. **Padrão**, a primeira opção de cada menu, volta às configurações padrão de pasta. Mover jogos com ▲▼ no editor coloca a pasta em **Personalizado** ao salvar. **Usar também esta cor como cor de fundo dentro desta pasta** (abaixo da cor no editor de pastas, não para Estilo PS5 nem sem cor) dá à pasta aberta um fundo na cor da pasta, no modo escuro e claro.
 - Uma pasta fica na aba em que foi criada. A aba é escolhida ao criar a pasta; a página de edição não tem escolha de aba. Para ter uma pasta na outra aba, crie uma nova lá.
 - Adicionar um ícone passa pelo instalador do console, o que normalmente leva cerca de 10 segundos, mas pode levar até cerca de 100 segundos em firmwares mais novos. O editor de pastas avisa isso acima dos botões, o menu mostra **Criando pasta…** e espera, e o Home Screen Manager continua respondendo enquanto isso. Durante a instalação, o console traz de volta os jogos ocultos em pastas; o Home Screen Manager oculta cada um de novo na hora. A pasta nova ou alterada aparece sem reiniciar a tela inicial. Salvar uma pasta sem alterar nada não faz nada e diz **Nada foi alterado**.
 - Editar uma pasta que já existe (nome, cor, jogos, imagem) é gravado direto no banco de dados da tela inicial sempre que possível, o que leva segundos. Criar uma pasta, trocar o plano de fundo dela, ou uma pasta cujo ícone não pode ser atualizado assim, passam pelo instalador.
@@ -177,21 +179,34 @@ A imagem é convertida uma vez para cada formato de arquivo e o resultado é com
 
 **Pastas.** Suas pastas aparecem como um grupo próprio, desmarcadas no início (**Selecionar tudo** as inclui). Uma imagem vai em cada pasta marcada, e todas as pastas são registradas no console de uma vez, então é rápido. **Substituir** e **Usar o original** também funcionam para pastas.
 
-**Ícones do sistema.** PlayStation Plus, PlayStation Store, TV e vídeo, Música, Todos os aplicativos, Explorar, Biblioteca de jogos, Galeria de mídia, Biblioteca de aplicativos, Share Play, Reprodutor de disco, Disco não suportado e Reprodução Remota (13 ícones) também podem ter plano de fundo, um por um (**Editar** ao lado do ícone) ou junto com o resto. O console guarda esses planos de fundo como arquivos em `/system_ex/vsh_asset`, então o HSM grava a imagem lá no mesmo tipo de arquivo. Na primeira vez que um ícone é alterado, o arquivo original é copiado para `/data/homescreenmanager/sysbg`, e **Usar o original** recoloca essa cópia byte a byte (**Usar o original em todos** também cobre esses). A tela inicial mostra o novo plano de fundo depois de reiniciar, e uma alteração nesses arquivos pode exigir reiniciar o console em alguns firmwares.
+**Ícones do sistema.** PlayStation Plus, PlayStation Store, TV e vídeo, Música, Todos os aplicativos, Hub de Boas-vindas, Biblioteca de jogos, Galeria de mídia, Biblioteca de aplicativos, Share Play, Reprodutor de disco, Disco não suportado e Reprodução Remota (13 ícones) também podem ter plano de fundo, um por um (**Editar** ao lado do ícone) ou junto com o resto. O console guarda esses planos de fundo como arquivos em `/system_ex/vsh_asset`, então o HSM grava a imagem lá no mesmo tipo de arquivo. Na primeira vez que um ícone é alterado, o arquivo original é copiado para `/data/homescreenmanager/sysbg`, e **Usar o original** recoloca essa cópia byte a byte (**Usar o original em todos** também cobre esses). A tela inicial mostra o novo plano de fundo depois de reiniciar, e uma alteração nesses arquivos pode exigir reiniciar o console em alguns firmwares.
 
 **Plano de fundo padrão.** Embaixo de **Substituir os planos de fundo que já defini** há mais uma opção, **Alterar o plano de fundo padrão do PS5**. É o arquivo de plano de fundo principal do console (`bg_hub_default.dds.zst`, junto aos dos ícones do sistema), a imagem que todo jogo e aplicativo sem plano de fundo próprio mostra, inclusive aqueles cujas entradas o HSM não consegue preencher. Marque-a e toque em Aplicar para usar sua imagem ali. Funciona como um ícone do sistema: o original é guardado, **Usar o original nos selecionados** (com a opção marcada) ou **Usar o original em todos** o recoloca byte a byte, e a tela inicial pode precisar reiniciar para mostrá-lo. Só aparece se o console tiver esse arquivo.
 
-**Imagens dos ícones do sistema.** A imagem da PlayStation Store, PlayStation Plus, Biblioteca de jogos, Biblioteca de aplicativos, Galeria de mídia, Explorar, TV e vídeo, Música e Todos os aplicativos pode ser trocada no editor como a de um jogo (**Editar** ao lado do ícone, só ali, não na alteração em lote). Essas imagens são arquivos do console (`icon0.png` dentro da pasta do próprio ícone em `/system_ex/rnps/apps`, ou em `/mnt/rnps/apps` em firmwares que mantêm uma cópia ativa, que é usada primeiro). Na primeira vez que um ícone é alterado, o arquivo dele é copiado para `/data/homescreenmanager/sysicon`, e **Usar o original nos selecionados** (com a opção marcada) ou **Usar o original em todos** o recoloca byte a byte (**Usar o original em todos** também cobre esses). A tela inicial mostra a nova imagem depois de reiniciar.
+**Imagens dos ícones do sistema.** A imagem da PlayStation Store, PlayStation Plus, Biblioteca de jogos, Biblioteca de aplicativos, Galeria de mídia, Hub de Boas-vindas, TV e vídeo, Música e Todos os aplicativos pode ser trocada no editor como a de um jogo (**Editar** ao lado do ícone, só ali, não na alteração em lote). Essas imagens são arquivos do console (`icon0.png` dentro da pasta do próprio ícone em `/system_ex/rnps/apps`, ou em `/mnt/rnps/apps` em firmwares que mantêm uma cópia ativa, que é usada primeiro). Na primeira vez que um ícone é alterado, o arquivo dele é copiado para `/data/homescreenmanager/sysicon`, e **Usar o original nos selecionados** (com a opção marcada) ou **Usar o original em todos** o recoloca byte a byte (**Usar o original em todos** também cobre esses). A tela inicial mostra a nova imagem depois de reiniciar.
 
 <a name="ps-store-ps-and-welcome-hub-tiles"></a>
 ## Ícones da PS Store, PS+ e Hub de Boas-vindas
 
-Na seção **Ícones da PS Store, PS+ e Hub de Boas-vindas**, os ícones da PlayStation Store, do PlayStation Plus e do Hub de Boas-vindas podem abrir outra coisa: um link da lista, um que você digita (uma página web ou um link do console), ou **Abrir qualquer aplicativo ou jogo instalado no console**, que lista o que está instalado para o ícone abrir o que você escolher. Um aplicativo que só abre uma página web (PS4Mount ou ShadowMount+, por exemplo) é aberto no próprio endereço. O ícone recebe o nome do que ele abre, e o menu mostra **Abre como …** com esse nome. Toque em **Usar este link** para aplicar; a tela inicial é atualizada sozinha.
+Na seção **Ícones da PS Store, PS+ e Hub de Boas-vindas**, os ícones da PlayStation Store, do PlayStation Plus e do Hub de Boas-vindas podem abrir outra coisa: um link da lista, um que você digita (uma página web ou um link do console), ou **Abrir qualquer aplicativo ou jogo instalado no console**, que lista o que está instalado para o ícone abrir o que você escolher. Um aplicativo que só abre uma página web (PS4Mount ou ShadowMount+, por exemplo) é aberto no próprio endereço. O ícone recebe o nome do que ele abre, e o menu mostra **Abre como …** com esse nome. Toque em **Aplicar**; a tela inicial é atualizada sozinha. Em Pastas e ícones, esses três ícones só permitem mudar a imagem e o plano de fundo: o nome vem desta seção e eles não podem ser movidos para outra aba. Um ícone redirecionado aparece com o próprio nome e o que ele abre, por exemplo "PlayStation Plus (abre Trophies)".
 
 - **Usar também a imagem dele** (ao lado da lista de aplicativos e jogos) coloca também a imagem desse aplicativo ou jogo no ícone. A imagem é gravada no próprio arquivo de imagem do ícone, do jeito que você trocaria à mão, então o console não consegue recolocar a própria imagem durante uma instalação. A imagem do próprio ícone é guardada e volta quando o ícone abre outra coisa ou recebe de volta o próprio link.
-- **Limpar o plano de fundo da PlayStation Store** (só no ícone da PlayStation Store) remove a mensagem "Você não está conectado" e o botão de entrar da tela atrás do ícone. Só funciona junto com um link: escolha um link, marque a caixa e toque em **Usar este link**. Desmarque e toque em **Usar este link** para desligar.
+- **Limpar o plano de fundo da PlayStation Store**, **Limpar o plano de fundo do PlayStation Plus** e **Limpar o plano de fundo do Hub de Boas-vindas**: cada ícone tem a sua própria caixa, que remove a mensagem de entrada e o botão de entrar da tela atrás desse ícone. Só funciona junto com um link: escolha um link, marque a caixa e toque em **Aplicar**. Desmarque e toque em **Aplicar** para desligar.
+- **Mostrar este ícone na tela inicial** (PlayStation Plus e Boas-vindas): um console que nunca entrou na PlayStation Network mantém esses dois ícones escondidos. O ícone só é mostrado junto com um link (Boas-vindas: ou com os widgets, veja abaixo): escolher um link marca a caixa sozinho, e voltar para nenhum link desmarca. **Aplicar** mostra então o ícone com o seu link para cada usuário para quem o console o tem. Um ícone nunca é adicionado. Quando cada usuário já tem o ícone do próprio console, não há caixa e o ícone funciona como o da Store. Para tirar um ícone mostrado, toque em **Usar o original**, que recoloca tudo. Um ícone mostrado fica em Pastas e ícones, no editor e em Planos de fundo como os outros, sem botão **Ocultar**. Quando o console não tem link de abertura para o ícone, a seção só diz **Este ícone não pode ser mostrado no seu console** (com **Usar o original** se o Home Screen Manager o mostrou antes).
+- **Boas-vindas** pode ser usado de uma de duas maneiras, não as duas: o quadro **Redirecionar o ícone** (um link e a limpeza, como acima) ou o quadro **Widgets do Hub de Boas-vindas (FW 10.00 ou superior)** com **Mostrar os widgets do Hub de Boas-vindas**, que mostra o ícone com o conteúdo do próprio Hub de Boas-vindas. Escolher um link deixa o quadro dos widgets acinzentado, e marcar os widgets deixa o quadro de redirecionamento acinzentado. Os widgets precisam de um usuário ativado e conectado (login real ou falso, veja Ativação da conta offline); até lá o quadro fica acinzentado. Um só **Aplicar** e um só **Usar o original** valem para os dois quadros. Enquanto os widgets estão ligados, os valores que o [Welcome Hub Activator](https://github.com/ghost1372/WelcomeHubActivator) grava também são gravados, e os valores próprios do ícone voltam quando estão desligados. Se o console mudar algo disso, o Home Screen Manager grava de novo e o log diz isso.
 
 Na primeira vez que um ícone é alterado, o que ele tinha é guardado, e **Usar o original** (ou Desfazer tudo) recoloca o link, o nome, a imagem e a limpeza, mesmo que o ícone não tivesse link nenhum. Se o console gravou o próprio link de volta enquanto o Home Screen Manager não estava rodando, o Home Screen Manager recoloca o seu na próxima inicialização. Isso altera o próprio banco de dados do console: se um ícone deixar de abrir, use o original. A ideia vem do [JailbreakStore]by maj0r (licença MIT).
+
+<a name="offline-account-activation"></a>
+## Ativação da conta offline
+
+Nas **Configurações avançadas**, **Ativação da conta offline** tem um quadro por usuário, com a foto de perfil do usuário (ou a primeira letra do nome) e o nome:
+
+- **Ativar a conta**: marcada, mostra **ID da conta:** com o ID que será gravado: o próprio do usuário se ele tiver um, senão um feito a partir do nome do usuário, como o [ProsperoMgr](https://github.com/notmaj0r/ProsperoMgr) faz. Ele pode ser alterado (16 caracteres, 0-9 e a-f). **Ativar** grava três valores no registro do console (o número da conta, o tipo e os sinalizadores). Alguns jogos e apps passam a tratar o usuário como um perfil ativado. Quando ativa, o quadro mostra **Conta ativa** com uma marca amarela, o ID fica acinzentado e o botão vira **Desativar**, que recoloca os valores próprios do usuário. Um usuário que o próprio console ativou aparece como ativo e é deixado como está.
+- **Login falso** faz o que o login falso do ProsperoMgr faz, mas só nos valores próprios desse usuário: os valores de login no registro e os dois arquivos `config.dat` e `np/auth.dat` na pasta do usuário. Ele precisa da conta ativada, e o console precisa ser reiniciado depois. Com o login feito, o quadro mostra **Conectado** e o botão vira **Desfazer o login falso**, que recoloca tudo. Enquanto o usuário está com login falso, **Desativar** fica acinzentado. Funciona com qualquer conta ativa, também com uma ativada fora do Home Screen Manager.
+- Uma janela diz o que foi feito, e **Desfazer tudo o que alterei** também desfaz cada ativação e login falso.
+
+Ativar uma conta de usuário muda o ID da conta, e os jogos salvos, principalmente os de PS4, podem ficar inutilizáveis com o novo ID. Desativar recoloca o ID original, ou uma ferramenta de saves pode regravar os jogos salvos com o novo ID.
 
 <a name="home-screen-music"></a>
 ## Música da tela inicial
@@ -213,7 +228,7 @@ Troque a fonte com que o console inteiro escreve os textos, na seção *Fonte do
 
 - **Fontes incluídas.** Dez fontes estão incluídas: Copperplate Gothic Bold, Black Ops One, Batman Forever Alternate, Mortal Kombat 4, Angry Birds, Shojumaru, Firecat, Distant Galaxy, God of War e Homoarakhn. Elas estão em ordem de A a Z, e cada uma aparece com o próprio tipo de letra.
 - **Fontes do console.** Sony System Font Italic e Sony System Font Typewriter aparecem na mesma lista quando todos os arquivos delas estão no console.
-- **Sua própria fonte.** Adicione um arquivo `.ttf` ou `.otf` escolhendo-o de um USB do PS5 ou enviando-o deste dispositivo (o envio fica oculto no navegador do PS5). *Baixar uma coleção de fontes* busca `font_collection.zip` no repositório do HSM no GitHub. Suas próprias fontes ficam na lista até você removê-las.
+- **Sua própria fonte.** Adicione um arquivo `.ttf` ou `.otf` escolhendo-o de um USB do PS5 ou enviando-o deste dispositivo (o envio fica oculto no navegador do PS5). *Baixar uma coleção de fontes* busca [font_collection.zip](https://raw.githubusercontent.com/lazyboy6791/PS5HomeScreenManager/main/assets/font_collection.zip) no repositório do HSM no GitHub. Suas próprias fontes ficam na lista até você removê-las.
 - **Usar uma fonte.** Escolha uma fonte e toque em *Usar esta fonte*. A fonte em uso fica destacada em dourado com "Em uso no momento". A tela inicial é atualizada sozinha depois, ou espera se "Fazer várias alterações antes de atualizar a tela inicial manualmente" estiver ligado.
 - **Voltar atrás.** *Usar a fonte original* recoloca as fontes do próprio console. *Desfazer tudo o que alterei* também faz isso.
 - **Segurança.**
@@ -340,9 +355,9 @@ O Home Screen Manager não se atualiza sozinho. As **Configurações de atualiza
 | Para desfazer | Faça isto |
 |---|---|
 | Um ícone | **Mostrar**, ou **Editar > Usar o original…** |
-| Tudo o que você ocultou | **Solução de problemas e mais > Mostrar tudo o que ocultei** |
-| Tudo o que o Home Screen Manager alterou | **Solução de problemas e mais > Desfazer tudo o que alterei**. Desfaz pastas, ícones movidos, ordem, ícones ocultos, imagens, planos de fundo e nomes, e não mexe no resto do banco de dados |
-| O banco de dados inteiro (último recurso) | **Solução de problemas e mais > Restaurar cópia de segurança original**, depois reinicie o PS5. Jogos excluídos desde a cópia podem voltar como ícones em branco que só o Modo de segurança > Reconstruir banco de dados remove |
+| Tudo o que você ocultou | **Configurações avançadas > Mostrar tudo o que ocultei** |
+| Tudo o que o Home Screen Manager alterou | **Configurações avançadas > Desfazer tudo o que alterei**. Desfaz pastas, ícones movidos, ordem, ícones ocultos, imagens, planos de fundo e nomes, e não mexe no resto do banco de dados |
+| O banco de dados inteiro (último recurso) | **Configurações avançadas > Restaurar cópia de segurança original**, depois reinicie o PS5. Jogos excluídos desde a cópia podem voltar como ícones em branco que só o Modo de segurança > Reconstruir banco de dados remove |
 | Sem o jailbreak | Modo de segurança > **Reconstruir banco de dados** |
 
 A cópia de segurança do banco de dados da tela inicial feita na primeira execução fica em `/data/homescreenmanager/backup/app.db.original`.
@@ -361,7 +376,7 @@ A cópia de segurança do banco de dados da tela inicial feita na primeira execu
 | "Escolher do USB do PS5" não encontra nada | Use exFAT ou FAT32, deixe as imagens a no máximo quatro pastas da raiz e toque em **Atualizar**. |
 | Um plano de fundo "ainda não pode ser gravado" | Esse jogo usa um formato de textura incomum. |
 | "A porta 9797 está ocupada" | Reinicie o PS5 e inicie o Home Screen Manager de novo. |
-| Qualquer outra coisa | **Solução de problemas e mais > Diagnóstico** mostra um registro de cada etapa e listas dos ícones e pastas que não são jogos, e **Copiar registro** o copia com um toque. Inclua-o quando abrir uma issue. |
+| Qualquer outra coisa | **Configurações avançadas > Diagnóstico** mostra um registro de cada etapa e listas dos ícones e pastas que não são jogos, e **Baixar o registro** o salva como arquivo de texto. Inclua-o quando abrir uma issue. |
 
 </details>
 
@@ -396,7 +411,8 @@ Veja [BUILDING.md](../BUILDING.md) (em inglês). Ele explica a compilação para
 - Pesquisa sobre a tela inicial: [PS5-TabShifter](https://github.com/xvvulcanvx/PS5-TabShifter), [psgfx](https://github.com/elripalda/psgfx), [PS5 Art Swap](https://github.com/griches/PS5_ArtSwap) e a [PS5 Developer Wiki](https://www.psdevwiki.com/ps5/Title_ID)
 - [SQLite](https://sqlite.org) e [stb](https://github.com/nothings/stb) (domínio público)
 - Música da tela inicial: o codificador ATRAC9 é uma versão em C do que está no [Prospero Themes](https://github.com/Darkatek7/ProsperoThemes) de Darkatek7 (GPL-3.0-or-later), que por sua vez é uma versão do codificador de [Blaze414](https://github.com/Blaze414/ps5-theme) (GPL-3.0-or-later), baseado na [LibAtrac9](https://github.com/Thealexbarney/LibAtrac9) de Alex Barney (MIT). Os arquivos MP3 são lidos com o [minimp3](https://github.com/lieff/minimp3) de Lieff (CC0)
-- [JailbreakStore](https://github.com/notmaj0r/JailbreakStore) de notmaj0r (MIT)
+- [JailbreakStore](https://github.com/notmaj0r/JailbreakStore) (MIT) e [ProsperoMgr](https://github.com/notmaj0r/ProsperoMgr) (GPL-3.0) de notmaj0r
+- [Welcome Hub Activator](https://github.com/ghost1372/WelcomeHubActivator) de ghost1372 (MIT) pelos valores do ícone de Boas-vindas
 - [PS5 Custom Tool Manager](https://github.com/NikoBellikJR31/PS5-Custom-Tool-Manager-) de NikoBellikJR31 por mostrar que a unidade das fontes pode ser alterada
 - [PS3 Ultimate Toolbox](https://github.com/DeViL303/PS3_Ultimate_Toolbox) de DeViL303 pela coleção de fontes
 

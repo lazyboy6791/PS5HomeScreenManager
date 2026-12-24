@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="../assets/icon0.png" width="128" alt="Icône de Home Screen Manager">
+<img src="../assets/banner.png" alt="Home Screen Manager">
 
-# PS5 Home Screen Manager
+---
 
 🇩🇪 [Deutsch](https://github.com/lazyboy6791/PS5HomeScreenManager/blob/main/readme/README_DE.md) · 🇬🇧 [English](https://github.com/lazyboy6791/PS5HomeScreenManager/blob/main/README.md) · 🇪🇸 [Español](https://github.com/lazyboy6791/PS5HomeScreenManager/blob/main/readme/README_ES.md) ·  🇫🇷 **Français** · 🇮🇹 [Italiano](https://github.com/lazyboy6791/PS5HomeScreenManager/blob/main/readme/README_IT.md) · 🇧🇷 [Português](https://github.com/lazyboy6791/PS5HomeScreenManager/blob/main/readme/README_PT.md) · 🇹🇷 [Türkçe](https://github.com/lazyboy6791/PS5HomeScreenManager/blob/main/readme/README_TR.md)
 
@@ -13,7 +13,7 @@ Créez des dossiers ; polices, thèmes, musique, avatars, icônes de vignettes,<
 
 ![Platform Playstation 5](https://img.shields.io/badge/Platform-PlayStation%205-003791?style=flat&amp;logo=playstation)
 ![Tested on FW 13.60](https://img.shields.io/badge/tested-FW%2013.60-2ea44f)
-![Version 2.4](https://img.shields.io/badge/version-2.4-7a4bf2)
+![Version 2.5](https://img.shields.io/badge/version-2.5-7a4bf2)
 ![License GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-555)
 
 </div>
@@ -68,15 +68,15 @@ Créez des dossiers ; polices, thèmes, musique, avatars, icônes de vignettes,<
    - **Renommer n'importe quelle vignette**
    - **Masquer n'importe quelle vignette**
    - **[Réorganiser les vignettes et les dossiers](#rearrange-tiles-and-folders)**
-   - **Déplacer les vignettes et les dossiers d'un onglet à l'autre**
+   - **Déplacer les vignettes d'un onglet à l'autre**
    - **Icônes personnalisées sur n'importe quelle vignette ou dossier**
    - **Lancer n'importe quel jeu ou application depuis le menu, sur PC ou téléphone**
+   - **[Vignettes PS Store, PS+ et Centre Bienvenue personnalisées](#ps-store-ps-and-welcome-hub-tiles)**
    - **[Fonds personnalisés sur n'importe quelle vignette ou dossier](#wallpapers)**
    - **[Photo de profil personnalisée (avatar)](#profile-pictures)**
    - **[Musique d'accueil personnalisée](#home-screen-music)**
    - **[Police du système personnalisée](#system-font)**
    - **[Nettoyer les noms de jeux](#clean-up-game-names)**
-   - **[Rediriger ce qu'ouvrent vos vignettes système](#ps-store-ps-and-welcome-hub-tiles)**
    - **[Autoload silencieux](#start-up-options)**
    - **[Exporter et importer toutes vos personnalisations](#export--import)**
    - **[Application PlayStation 5](#playstation-5-app)**
@@ -144,7 +144,7 @@ Il y a 2 façons d'installer Home Screen Manager. Pour un meilleur résultat, ut
 9. **Options de démarrage**
 10. **Réglages de mise à jour**
 11. **Exporter et importer**
-12. **Dépannage et plus**
+12. **Paramètres avancés**
 
 La liste **Langue** en haut, sous le bouton Mode clair, affiche le menu, les pages des dossiers et les notifications de la console en anglais, allemand, français, espagnol, portugais, italien ou turc. **Comme la console** (par défaut) suit la langue de la PS5 ; une langue sans liste s'affiche en anglais. Le journal reste en anglais.
 
@@ -156,10 +156,12 @@ Un dossier est une vignette de l'onglet **Jeux** ou **Multimédia**. Le sélecti
 - Les jeux d'un dossier sont masqués de l'écran d'accueil. Un jeu peut être dans plusieurs dossiers, et il reste masqué tant qu'il est dans l'un d'eux. Retirez-le de son dernier dossier et il revient, sauf si vous l'aviez masqué avant.
 - Donnez une couleur au dossier (**Style PS5** est un mélange fixe des couleurs de l'anneau de surbrillance de la PS5), ou choisissez la case à damier pour **aucune couleur** (transparent).
 - Utilisez les jeux comme image du dossier (cinq styles : Grille 2×2, Grille 3×3, Pile, Vedette, Unique), ou choisissez votre propre image et votre propre fond. Chaque image choisie ouvre d'abord une fenêtre de recadrage et de zoom.
+- **Afficher des jeux au hasard sur la couverture du dossier**, **Couleur au hasard** et **Disposition au hasard** (dans l'éditeur de dossier, pour l'image automatique ; chacune peut être cochée seule) changent la couverture de temps en temps : d'autres jeux du dossier, une autre des douze couleurs unies, une autre disposition (Grille 2×2, Grille 3×3, Pile ou Vedette ; pas Unique). Elles changent quand le dossier est ouvert et quand un jeu démarre, au plus aussi souvent que **Changer toutes les** le permet (**Par défaut** : à chaque fois, ou de 5 à 120 minutes). Chaque jeu et chaque couleur est montré avant qu'un autre ne revienne, et la couleur et la disposition que vous avez choisies restent enregistrées pour quand vous décochez. La nouvelle couverture apparaît quand l'écran d'accueil se redessine, par exemple quand vous revenez d'un jeu. Avec votre propre image, les trois sont décochées et grisées. Un jeu qui n'est plus installé est retiré de la couverture tout seul (au démarrage de Home Screen Manager et à l'ouverture du dossier), au hasard ou non.
 - Les applications web comme Payload Manager peuvent aussi aller dans les dossiers. En sélectionner une ouvre sa page.
 - Si un autre jeu tourne, la page du dossier demande avant de le fermer.
 - La croix directionnelle marche sur la page du dossier. Le premier jeu est en surbrillance à l'ouverture d'un dossier, la croix déplace la surbrillance et X lance le jeu en surbrillance. Bouger le pointeur reprend la main.
 - La page du dossier affiche en haut l'image et le nom du dossier, une ligne avec le nombre, le bouton **Trier par** et le menu **Affichage** (**Icônes** avec les images, **Compacte** avec l'image et le titre sur une ligne, ou **Liste** avec seulement les titres) et à côté un menu pour les **Vignettes par ligne** (Icônes, 5 à 10, 6 par défaut) ou les **Colonnes** (Compacte et Liste, 1 à 3, 1 par défaut) ; vos choix sont mémorisés. Sous les jeux se trouve le lien **Modifier ce dossier dans Home Screen Manager**. Chacun peut être désactivé dans les **Options des dossiers**. **Couleur de surbrillance**, dans la ligne de **Trier par** sur la page du dossier, règle la couleur de la surbrillance autour du jeu sélectionné : **Style PS5** (par défaut, l'anneau animé qu'utilise la Bibliothèque de jeux de la PS5), blanc, or, bleu PlayStation ou l'une des couleurs de dossier.
+- **Trier par** est un menu déroulant : Nom, Utilisés récemment ou Date d'installation, chacun ↑ ou ↓, ou **Personnalisé**, l'ordre défini dans l'éditeur de dossier (l'éditeur montre d'abord les jeux du dossier, avec ▲▼ pour les déplacer). Trier par, Affichage, Vignettes par rangée / Colonnes et Couleur de surbrillance sont gardés pour chaque dossier séparément, sur la console : ils sont les mêmes sur la PS5 et sur votre téléphone, et les sauvegardes les gardent. **Par défaut**, le premier choix de chaque menu, revient aux réglages de dossier par défaut. Déplacer des jeux avec ▲▼ dans l'éditeur met le dossier sur **Personnalisé** à l'enregistrement. **Utiliser aussi cette couleur comme couleur de fond à l'intérieur de ce dossier** (sous la couleur dans l'éditeur de dossier, pas pour Style PS5 ni sans couleur) donne au dossier ouvert un fond de la couleur du dossier, en mode sombre et clair.
 - Un dossier reste dans l'onglet où il a été créé. L'onglet se choisit à la création ; la page de modification n'a pas de choix d'onglet. Pour avoir un dossier dans l'autre onglet, créez-en un nouveau là-bas.
 - Ajouter une vignette passe par l'installateur de la console, ce qui prend en général environ 10 secondes, mais jusqu'à environ 100 secondes sur les firmwares récents. L'éditeur de dossier le signale au-dessus de ses boutons, le menu affiche **Création du dossier…** et attend, et Home Screen Manager continue de répondre pendant ce temps. Pendant l'installation, la console fait revenir les jeux masqués dans les dossiers ; Home Screen Manager masque chacun d'eux à nouveau tout de suite. Le dossier nouveau ou modifié apparaît sans redémarrage de l'écran d'accueil. Enregistrer un dossier sans rien changer ne fait rien et affiche **Rien n'a été modifié**.
 - Modifier un dossier existant (nom, couleur, jeux, image) est écrit directement dans la base de données de l'écran d'accueil chaque fois que c'est possible, ce qui prend quelques secondes. Créer un dossier, changer son fond, ou un dossier dont la vignette ne peut pas être mise à jour ainsi, passent par l'installateur.
@@ -177,21 +179,34 @@ L'image est convertie une fois par format de fichier et le résultat est partag�
 
 **Dossiers.** Vos dossiers sont listés comme un groupe à part, non cochés au départ (**Tout sélectionner** les inclut). Une image va sur chaque dossier coché, et tous les dossiers sont enregistrés auprès de la console en une fois, c'est donc rapide. **Remplacer** et **Utiliser l'original** marchent aussi pour les dossiers.
 
-**Vignettes système.** PlayStation Plus, PlayStation Store, TV et vidéo, Musique, Toutes les applications, Explorer, Bibliothèque de jeux, Galerie multimédia, Bibliothèque d'applications, Share Play, Lecteur de disque, Disque non pris en charge et Remote Play (13 vignettes) peuvent aussi avoir un fond, une par une (**Modifier** à côté de la vignette) ou avec les autres. La console garde ces fonds comme fichiers dans `/system_ex/vsh_asset`, donc HSM y écrit son image dans le même type de fichier. La première fois qu'une vignette est modifiée, son fichier d'origine est copié dans `/data/homescreenmanager/sysbg`, et **Utiliser l'original** remet cette copie octet par octet (**Utiliser l'original pour tout** les couvre aussi). L'écran d'accueil affiche un nouveau fond après son redémarrage, et une modification de ces fichiers peut demander un redémarrage de la console sur certains firmwares.
+**Vignettes système.** PlayStation Plus, PlayStation Store, TV et vidéo, Musique, Toutes les applications, Centre Bienvenue, Bibliothèque de jeux, Galerie multimédia, Bibliothèque d'applications, Share Play, Lecteur de disque, Disque non pris en charge et Remote Play (13 vignettes) peuvent aussi avoir un fond, une par une (**Modifier** à côté de la vignette) ou avec les autres. La console garde ces fonds comme fichiers dans `/system_ex/vsh_asset`, donc HSM y écrit son image dans le même type de fichier. La première fois qu'une vignette est modifiée, son fichier d'origine est copié dans `/data/homescreenmanager/sysbg`, et **Utiliser l'original** remet cette copie octet par octet (**Utiliser l'original pour tout** les couvre aussi). L'écran d'accueil affiche un nouveau fond après son redémarrage, et une modification de ces fichiers peut demander un redémarrage de la console sur certains firmwares.
 
 **Fond par défaut.** Sous **Remplacer les fonds que j'ai déjà définis**, il y a une option de plus, **Changer le fond par défaut de la PS5**. C'est le fichier de fond principal de la console (`bg_hub_default.dds.zst`, à côté de ceux des vignettes système), l'image qu'affichent tous les jeux et applications sans fond propre, y compris ceux dont HSM ne peut pas remplir les entrées. Cochez-la et appuyez sur Appliquer pour y mettre votre image. Elle marche comme une vignette système : l'original est conservé, **Utiliser l'original pour la sélection** (option cochée) ou **Utiliser l'original pour tout** le remet octet par octet, et l'écran d'accueil peut avoir besoin d'un redémarrage pour l'afficher. Elle n'apparaît que si la console a ce fichier.
 
-**Images des vignettes système.** L'image de PlayStation Store, PlayStation Plus, Bibliothèque de jeux, Bibliothèque d'applications, Galerie multimédia, Explorer, TV et vidéo, Musique et Toutes les applications peut être changée dans l'éditeur comme celle d'un jeu (**Modifier** à côté de la vignette, seulement là, pas dans la modification groupée). Ces images sont des fichiers de la console (`icon0.png` dans le dossier propre de la vignette sous `/system_ex/rnps/apps`, ou sous `/mnt/rnps/apps` sur les firmwares qui gardent une copie active, utilisée en premier). La première fois qu'une vignette est modifiée, son fichier est copié dans `/data/homescreenmanager/sysicon`, et **Utiliser l'original pour la sélection** (option cochée) ou **Utiliser l'original pour tout** le remet octet par octet (**Utiliser l'original pour tout** les couvre aussi). L'écran d'accueil affiche une nouvelle image après son redémarrage.
+**Images des vignettes système.** L'image de PlayStation Store, PlayStation Plus, Bibliothèque de jeux, Bibliothèque d'applications, Galerie multimédia, Centre Bienvenue, TV et vidéo, Musique et Toutes les applications peut être changée dans l'éditeur comme celle d'un jeu (**Modifier** à côté de la vignette, seulement là, pas dans la modification groupée). Ces images sont des fichiers de la console (`icon0.png` dans le dossier propre de la vignette sous `/system_ex/rnps/apps`, ou sous `/mnt/rnps/apps` sur les firmwares qui gardent une copie active, utilisée en premier). La première fois qu'une vignette est modifiée, son fichier est copié dans `/data/homescreenmanager/sysicon`, et **Utiliser l'original pour la sélection** (option cochée) ou **Utiliser l'original pour tout** le remet octet par octet (**Utiliser l'original pour tout** les couvre aussi). L'écran d'accueil affiche une nouvelle image après son redémarrage.
 
 <a name="ps-store-ps-and-welcome-hub-tiles"></a>
 ## Vignettes PS Store, PS+ et Centre Bienvenue
 
-Dans la section **Vignettes PS Store, PS+ et Centre Bienvenue**, les vignettes PlayStation Store, PlayStation Plus et Centre Bienvenue peuvent ouvrir autre chose : un lien de la liste, un lien que vous tapez (une page web ou un lien de console), ou **Ouvrir n'importe quelle application ou jeu installé sur votre console**, qui liste ce qui est installé pour que la vignette ouvre celui que vous choisissez. Une application qui n'ouvre qu'une page web (PS4Mount ou ShadowMount+, par exemple) est ouverte à sa propre adresse. La vignette prend le nom de ce qu'elle ouvre, et le menu affiche **S'ouvre comme …** avec ce nom. Appuyez sur **Utiliser ce lien** pour l'appliquer ; l'écran d'accueil s'actualise tout seul.
+Dans la section **Vignettes PS Store, PS+ et Centre Bienvenue**, les vignettes PlayStation Store, PlayStation Plus et Centre Bienvenue peuvent ouvrir autre chose : un lien de la liste, un lien que vous tapez (une page web ou un lien de console), ou **Ouvrir n'importe quelle application ou jeu installé sur votre console**, qui liste ce qui est installé pour que la vignette ouvre celui que vous choisissez. Une application qui n'ouvre qu'une page web (PS4Mount ou ShadowMount+, par exemple) est ouverte à sa propre adresse. La vignette prend le nom de ce qu'elle ouvre, et le menu affiche **S'ouvre comme …** avec ce nom. Appuyez sur **Appliquer** pour l'appliquer ; l'écran d'accueil s'actualise tout seul. Dans Dossiers et vignettes, ces trois vignettes ne gardent que leur image et leur fond : le nom vient de cette section, et elles ne peuvent pas être déplacées vers un autre onglet. Une vignette redirigée y apparaît avec son propre nom et ce qu'elle ouvre, par exemple « PlayStation Plus (ouvre Trophies) ».
 
 - **Utiliser aussi son image** (à côté de la liste des applications et jeux) met aussi l'image de cette application ou de ce jeu sur la vignette. L'image est écrite dans le fichier d'image propre de la vignette, comme vous le remplaceriez à la main, donc la console ne peut pas remettre sa propre image pendant une installation. L'image propre de la vignette est conservée et revient quand la vignette ouvre autre chose ou récupère son propre lien.
-- **Nettoyer le fond du PlayStation Store** (vignette PlayStation Store uniquement) retire le message « Vous n'êtes pas connecté » et le bouton de connexion de l'écran derrière la vignette. Cela ne marche qu'avec un lien : choisissez un lien, cochez la case et appuyez sur **Utiliser ce lien**. Décochez-la et appuyez sur **Utiliser ce lien** pour le désactiver.
+- **Nettoyer le fond du PlayStation Store**, **Nettoyer le fond de PlayStation Plus** et **Nettoyer le fond du Centre Bienvenue** : chaque vignette a sa propre case, qui retire le message de connexion et le bouton de connexion de l'écran derrière cette vignette. Cela ne marche qu'avec un lien : choisissez un lien, cochez la case et appuyez sur **Appliquer**. Décochez-la et appuyez sur **Appliquer** pour le désactiver.
+- **Afficher cette vignette sur l'écran d'accueil** (PlayStation Plus et Bienvenue) : une console qui ne s'est jamais connectée au PlayStation Network garde ces deux vignettes cachées. La vignette n'est affichée qu'avec un lien (Bienvenue : ou avec les widgets, voir plus bas) : choisir un lien coche la case tout seul, et revenir à aucun lien la décoche. **Appliquer** affiche alors la vignette avec son lien pour chaque utilisateur pour qui la console l'a. Une vignette n'est jamais ajoutée. Quand chaque utilisateur a déjà la vignette de la console elle-même, il n'y a pas de case et la vignette fonctionne comme celle du Store. Pour retirer une vignette affichée, appuyez sur **Utiliser l'original**, qui remet tout. Une vignette affichée est dans Dossiers et vignettes, l'éditeur et Fonds comme les autres, sans bouton **Masquer**. Quand la console n'a pas de lien de lancement pour la vignette, la section indique seulement **Cette vignette ne peut pas être affichée sur votre console** (avec **Utiliser l'original** si Home Screen Manager l'a affichée avant).
+- **Bienvenue** peut être utilisée d'une de deux façons, pas les deux : le cadre **Rediriger la vignette** (un lien et le nettoyage, comme plus haut) ou le cadre **Widgets du Centre Bienvenue (FW 10.00 et plus)** avec **Afficher les widgets du Centre Bienvenue**, qui affiche la vignette avec le contenu du Centre Bienvenue. Choisir un lien grise le cadre des widgets, et cocher les widgets grise le cadre de redirection. Les widgets demandent un utilisateur activé et connecté (vraie ou fausse connexion, voir Activation du compte hors ligne) ; jusque-là le cadre est grisé. Un seul **Appliquer** et un seul **Utiliser l'original** valent pour les deux cadres. Tant que les widgets sont activés, les valeurs qu'écrit le [Welcome Hub Activator](https://github.com/ghost1372/WelcomeHubActivator) sont écrites aussi, et les valeurs propres de la vignette reviennent quand ils sont désactivés. Si la console change quelque chose, Home Screen Manager le réécrit et le journal l'indique.
 
 La première fois qu'une vignette est modifiée, ce qu'elle contenait est enregistré, et **Utiliser l'original** (ou Tout annuler) remet le lien, le nom, l'image et le nettoyage, même si la vignette n'avait aucun lien. Si la console a réécrit son propre lien pendant que Home Screen Manager ne tournait pas, Home Screen Manager remet le vôtre au démarrage suivant. Cela modifie la propre base de données de la console : si une vignette ne s'ouvre plus, utilisez l'original. L'idée vient de [JailbreakStore]by maj0r (licence MIT).
+
+<a name="offline-account-activation"></a>
+## Activation du compte hors ligne
+
+Dans les **Paramètres avancés**, **Activation du compte hors ligne** a un cadre par utilisateur, avec la photo de profil de l'utilisateur (ou la première lettre du nom) et son nom :
+
+- **Activer le compte** : cochée, elle affiche **ID du compte :** avec l'ID qui sera écrit : celui de l'utilisateur s'il en a un, sinon un ID fait à partir du nom de l'utilisateur, comme le fait [ProsperoMgr](https://github.com/notmaj0r/ProsperoMgr). Il peut être modifié (16 caractères, 0-9 et a-f). **Activer** écrit trois valeurs dans le registre de la console (le numéro de compte, le type et les indicateurs). Certains jeux et applications traitent alors l'utilisateur comme un profil activé. Une fois actif, le cadre affiche **Compte actif** avec une coche jaune, l'ID est grisé et le bouton devient **Désactiver**, qui remet les valeurs propres de l'utilisateur. Un utilisateur que la console a activé elle-même est montré comme actif et laissé tel quel.
+- **Fausse connexion** fait ce que fait la fausse connexion de ProsperoMgr, mais seulement dans les valeurs de cet utilisateur : les valeurs de connexion dans le registre et les deux fichiers `config.dat` et `np/auth.dat` dans le dossier de l'utilisateur. Elle demande le compte activé, et la console doit redémarrer ensuite. Une fois connecté, le cadre affiche **Connecté** et le bouton devient **Annuler la fausse connexion**, qui remet tout. Tant que l'utilisateur a une fausse connexion, **Désactiver** est grisé. Elle fonctionne pour tout compte actif, même activé en dehors de Home Screen Manager.
+- Une fenêtre indique ce qui a été fait, et **Annuler tout ce que j'ai modifié** reprend aussi chaque activation et fausse connexion.
+
+Activer un compte utilisateur change l'ID du compte, et les sauvegardes de jeux, surtout celles de la PS4, pourraient devenir inutilisables avec le nouvel ID. Désactiver remet l'ID d'origine, ou un outil de sauvegarde peut réécrire les sauvegardes avec le nouvel ID.
 
 <a name="home-screen-music"></a>
 ## Musique de l'écran d'accueil
@@ -213,7 +228,7 @@ Changez la police avec laquelle toute la console affiche ses textes, dans la sec
 
 - **Polices fournies.** Dix polices sont incluses : Copperplate Gothic Bold, Black Ops One, Batman Forever Alternate, Mortal Kombat 4, Angry Birds, Shojumaru, Firecat, Distant Galaxy, God of War et Homoarakhn. Elles sont classées de A à Z, et chacune est affichée dans sa propre police.
 - **Polices de la console.** Sony System Font Italic et Sony System Font Typewriter apparaissent dans la même liste quand tous leurs fichiers sont sur la console.
-- **Votre propre police.** Ajoutez un fichier `.ttf` ou `.otf` en le choisissant sur une clé USB de la PS5 ou en l'envoyant depuis cet appareil (l'envoi est masqué dans le navigateur de la PS5). *Télécharger une collection de polices* récupère `font_collection.zip` dans le dépôt HSM sur GitHub. Vos propres polices restent dans la liste jusqu'à ce que vous les retiriez.
+- **Votre propre police.** Ajoutez un fichier `.ttf` ou `.otf` en le choisissant sur une clé USB de la PS5 ou en l'envoyant depuis cet appareil (l'envoi est masqué dans le navigateur de la PS5). *Télécharger une collection de polices* récupère [font_collection.zip](https://raw.githubusercontent.com/lazyboy6791/PS5HomeScreenManager/main/assets/font_collection.zip) dans le dépôt HSM sur GitHub. Vos propres polices restent dans la liste jusqu'à ce que vous les retiriez.
 - **Utiliser une police.** Choisissez une police et appuyez sur *Utiliser cette police*. La police utilisée est surlignée en or avec « Actuellement utilisé ». L'écran d'accueil s'actualise tout seul ensuite, ou attend si « Faire plusieurs modifications avant d'actualiser manuellement l'écran d'accueil » est activé.
 - **Revenir en arrière.** *Utiliser la police d'origine* remet les polices de la console. *Annuler tout ce que j'ai modifié* le fait aussi.
 - **Sécurité.**
@@ -340,9 +355,9 @@ Home Screen Manager ne se met pas à jour tout seul. Les **Réglages de mise à 
 | Pour annuler | Faites ceci |
 |---|---|
 | Une vignette | **Afficher**, ou **Modifier > Utiliser l'original…** |
-| Tout ce que vous avez masqué | **Dépannage et plus > Afficher tout ce que j'ai masqué** |
-| Tout ce que Home Screen Manager a modifié | **Dépannage et plus > Annuler tout ce que j'ai modifié**. Annule les dossiers, vignettes déplacées, l'ordre, les vignettes masquées, images, fonds et noms, et laisse le reste de la base de données tranquille |
-| Toute la base de données (dernier recours) | **Dépannage et plus > Restaurer la sauvegarde d'origine**, puis redémarrez la PS5. Les jeux supprimés depuis la sauvegarde peuvent revenir sous forme de vignettes vides que seul Mode sans échec > Reconstruire la base de données retire |
+| Tout ce que vous avez masqué | **Paramètres avancés > Afficher tout ce que j'ai masqué** |
+| Tout ce que Home Screen Manager a modifié | **Paramètres avancés > Annuler tout ce que j'ai modifié**. Annule les dossiers, vignettes déplacées, l'ordre, les vignettes masquées, images, fonds et noms, et laisse le reste de la base de données tranquille |
+| Toute la base de données (dernier recours) | **Paramètres avancés > Restaurer la sauvegarde d'origine**, puis redémarrez la PS5. Les jeux supprimés depuis la sauvegarde peuvent revenir sous forme de vignettes vides que seul Mode sans échec > Reconstruire la base de données retire |
 | Sans le jailbreak | Mode sans échec > **Reconstruire la base de données** |
 
 La sauvegarde de la base de données de l'écran d'accueil faite au premier lancement est gardée dans `/data/homescreenmanager/backup/app.db.original`.
@@ -361,7 +376,7 @@ La sauvegarde de la base de données de l'écran d'accueil faite au premier lanc
 | « Choisir sur la clé USB de la PS5 » ne trouve rien | Utilisez exFAT ou FAT32, gardez les images à quatre dossiers maximum de la racine, et appuyez sur **Actualiser**. |
 | Un fond « ne peut pas encore être écrit » | Ce jeu utilise un format de texture inhabituel. |
 | « Le port 9797 est occupé » | Redémarrez la PS5 et relancez Home Screen Manager. |
-| Autre chose | **Dépannage et plus > Diagnostic** affiche un journal de chaque étape et les listes des vignettes et dossiers qui ne sont pas des jeux, et **Copier le journal** le copie d'un appui. Joignez-le quand vous ouvrez un ticket. |
+| Autre chose | **Paramètres avancés > Diagnostic** affiche un journal de chaque étape et les listes des vignettes et dossiers qui ne sont pas des jeux, et **Télécharger le journal** l'enregistre dans un fichier texte. Joignez-le quand vous ouvrez un ticket. |
 
 </details>
 
@@ -396,7 +411,8 @@ Voir [BUILDING.md](../BUILDING.md) (en anglais). Il couvre la compilation PS5, l
 - Recherches sur l'écran d'accueil : [PS5-TabShifter](https://github.com/xvvulcanvx/PS5-TabShifter), [psgfx](https://github.com/elripalda/psgfx), [PS5 Art Swap](https://github.com/griches/PS5_ArtSwap) et le [PS5 Developer Wiki](https://www.psdevwiki.com/ps5/Title_ID)
 - [SQLite](https://sqlite.org) et [stb](https://github.com/nothings/stb) (domaine public)
 - Musique de l'écran d'accueil : l'encodeur ATRAC9 est un portage en C de celui de [Prospero Themes](https://github.com/Darkatek7/ProsperoThemes) par Darkatek7 (GPL-3.0-or-later), lui-même portage de l'encodeur de [Blaze414](https://github.com/Blaze414/ps5-theme) (GPL-3.0-or-later), qui s'appuie sur [LibAtrac9](https://github.com/Thealexbarney/LibAtrac9) par Alex Barney (MIT). Les fichiers MP3 sont lus avec [minimp3](https://github.com/lieff/minimp3) par Lieff (CC0)
-- [JailbreakStore](https://github.com/notmaj0r/JailbreakStore) par notmaj0r (MIT)
+- [JailbreakStore](https://github.com/notmaj0r/JailbreakStore) (MIT) et [ProsperoMgr](https://github.com/notmaj0r/ProsperoMgr) (GPL-3.0) par notmaj0r
+- [Welcome Hub Activator](https://github.com/ghost1372/WelcomeHubActivator) par ghost1372 (MIT) pour les valeurs de la vignette Bienvenue
 - [PS5 Custom Tool Manager](https://github.com/NikoBellikJR31/PS5-Custom-Tool-Manager-) par NikoBellikJR31 pour avoir montré que le disque des polices peut être modifié
 - [PS3 Ultimate Toolbox](https://github.com/DeViL303/PS3_Ultimate_Toolbox) par DeViL303 pour la collection de polices
 

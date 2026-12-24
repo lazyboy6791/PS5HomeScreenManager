@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="../assets/icon0.png" width="128" alt="Icono de Home Screen Manager">
+<img src="../assets/banner.png" alt="Home Screen Manager">
 
-# PS5 Home Screen Manager
+---
 
 🇩🇪 [Deutsch](https://github.com/lazyboy6791/PS5HomeScreenManager/blob/main/readme/README_DE.md) · 🇬🇧 [English](https://github.com/lazyboy6791/PS5HomeScreenManager/blob/main/README.md) · 🇪🇸 **Español** ·  🇫🇷 [Français](https://github.com/lazyboy6791/PS5HomeScreenManager/blob/main/readme/README_FR.md) · 🇮🇹 [Italiano](https://github.com/lazyboy6791/PS5HomeScreenManager/blob/main/readme/README_IT.md) · 🇧🇷 [Português](https://github.com/lazyboy6791/PS5HomeScreenManager/blob/main/readme/README_PT.md) · 🇹🇷 [Türkçe](https://github.com/lazyboy6791/PS5HomeScreenManager/blob/main/readme/README_TR.md)
 
@@ -13,7 +13,7 @@ Crea carpetas; fuentes, temas, música, avatares e iconos personalizados,<br>fon
 
 ![Platform Playstation 5](https://img.shields.io/badge/Platform-PlayStation%205-003791?style=flat&amp;logo=playstation)
 ![Tested on FW 13.60](https://img.shields.io/badge/tested-FW%2013.60-2ea44f)
-![Version 2.4](https://img.shields.io/badge/version-2.4-7a4bf2)
+![Version 2.5](https://img.shields.io/badge/version-2.5-7a4bf2)
 ![License GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-555)
 
 </div>
@@ -68,15 +68,15 @@ Crea carpetas; fuentes, temas, música, avatares e iconos personalizados,<br>fon
    - **Cambiar el nombre de cualquier icono**
    - **Ocultar cualquier icono**
    - **[Reorganizar iconos y carpetas](#rearrange-tiles-and-folders)**
-   - **Mover iconos y carpetas entre pestañas**
+   - **Mover iconos entre pestañas**
    - **Imágenes personalizadas en cualquier icono o carpeta**
    - **Iniciar cualquier juego o aplicación desde el menú, en PC o móvil**
+   - **[Iconos de PS Store, PS+ y Centro de bienvenida personalizados](#ps-store-ps-and-welcome-hub-tiles)**
    - **[Fondos personalizados en cualquier icono o carpeta](#wallpapers)**
    - **[Foto de perfil personalizada (avatar)](#profile-pictures)**
    - **[Música de inicio personalizada](#home-screen-music)**
    - **[Fuente del sistema personalizada](#system-font)**
    - **[Limpiar nombres de juegos](#clean-up-game-names)**
-   - **[Redirigir dónde se abren tus iconos del sistema](#ps-store-ps-and-welcome-hub-tiles)**
    - **[Autoload silencioso](#start-up-options)**
    - **[Exportar e importar todas tus personalizaciones](#export--import)**
    - **[Aplicación de PlayStation 5](#playstation-5-app)**
@@ -144,7 +144,7 @@ Hay 2 formas de instalar Home Screen Manager. Para mejores resultados usa las do
 9. **Opciones de inicio**
 10. **Ajustes de actualización**
 11. **Exportar e importar**
-12. **Solución de problemas y más**
+12. **Ajustes avanzados**
 
 La lista **Idioma** de arriba, debajo del botón Modo claro, muestra el menú, las páginas de las carpetas y las notificaciones de la consola en inglés, alemán, francés, español, portugués, italiano o turco. **Igual que la consola** (predeterminado) sigue el idioma de la PS5; un idioma sin lista se muestra en inglés. El registro se queda en inglés.
 
@@ -156,10 +156,12 @@ Una carpeta es un icono en la pestaña **Juegos** o **Multimedia**. Al seleccion
 - Los juegos de una carpeta se ocultan de la pantalla de inicio. Un juego puede estar en más de una carpeta y sigue oculto mientras esté en alguna de ellas. Sácalo de su última carpeta y vuelve, salvo que lo hubieras ocultado antes.
 - Dale un color a la carpeta (**Estilo PS5** es una mezcla fija de los colores del anillo de resaltado de la PS5), o elige la muestra de cuadros para **sin color** (transparente).
 - Usa los juegos como imagen de la carpeta (cinco estilos: Cuadrícula 2×2, Cuadrícula 3×3, Pila, Destacado, Única), o elige tu propia imagen y fondo. Cada imagen que eliges abre primero una ventana de recorte y zoom.
+- **Mostrar juegos al azar en la portada de la carpeta**, **Color al azar** y **Diseño al azar** (en el editor de carpetas, para la imagen automática; cada una se puede marcar sola) cambian la portada de vez en cuando: otros juegos de la carpeta, otro de los doce colores lisos, otro diseño (Cuadrícula 2×2, Cuadrícula 3×3, Pila o Destacado; no Única). Cambian cuando se abre la carpeta y cuando empieza un juego, como mucho con la frecuencia que permite **Cambiar cada** (**Predeterminado**: cada vez, o de 5 a 120 minutos). Cada juego y cada color aparece antes de que se repita alguno, y el color y el diseño que elegiste se guardan para cuando las desmarques. La nueva portada se ve cuando la pantalla de inicio se vuelve a dibujar, por ejemplo al volver de un juego. Con tu propia imagen, las tres se desmarcan y quedan en gris. Un juego que ya no está instalado se quita de la portada solo (al iniciar Home Screen Manager y al abrir la carpeta), al azar o no.
 - Las aplicaciones web como Payload Manager también pueden ir en carpetas. Al seleccionar una se abre su página.
 - Si hay otro juego en marcha, la página de la carpeta pregunta antes de cerrarlo.
 - La cruceta funciona en la página de la carpeta. Al abrir una carpeta se resalta el primer juego, la cruceta mueve el resaltado y X inicia el juego resaltado. Al mover el puntero, este vuelve a tomar el control.
 - La página de la carpeta muestra arriba la imagen y el nombre de la carpeta, una fila con el número, el botón **Ordenar por** y el menú **Vista** (**Iconos** con las imágenes, **Compacta** con la imagen y el título en una fila, o **Lista** solo con los títulos) y a su lado un menú para **Iconos por fila** (Iconos, de 5 a 10, 6 por defecto) o **Columnas** (Compacta y Lista, de 1 a 3, 1 por defecto); tus elecciones se recuerdan. Debajo de los juegos está el enlace **Editar esta carpeta en Home Screen Manager**. Cada uno se puede desactivar en las **Opciones de carpeta**. **Color de resaltado**, en la fila de **Ordenar por** de la página de la carpeta, fija el color del resaltado alrededor del juego seleccionado: **Estilo PS5** (predeterminado, el anillo en movimiento que usa la propia Biblioteca de juegos de la PS5), blanco, dorado, azul PlayStation o uno de los colores de carpeta.
+- **Ordenar por** es un menú desplegable: Nombre, Usados recientemente o Fecha de instalación, cada uno ↑ o ↓, o **Personalizado**, el orden del editor de carpetas (el editor muestra primero los juegos de la carpeta, con ▲▼ para moverlos). Ordenar por, Vista, Iconos por fila / Columnas y Color de resaltado se guardan para cada carpeta por separado, en la consola, así que son iguales en la PS5 y en tu móvil, y las copias de seguridad los conservan. **Predeterminado**, la primera opción de cada menú, vuelve a los ajustes de carpeta predeterminados. Mover juegos con ▲▼ en el editor pone la carpeta en **Personalizado** al guardar. **Usar también este color como color de fondo dentro de esta carpeta** (bajo el color en el editor de carpetas, no para Estilo PS5 ni sin color) da a la carpeta abierta un fondo del color de la carpeta, en modo oscuro y claro.
 - Una carpeta se queda en la pestaña en la que se creó. La pestaña se elige al crearla; la página de edición no tiene elección de pestaña. Para tener una carpeta en la otra pestaña, crea una nueva allí.
 - Añadir un icono pasa por el instalador de la consola, que suele tardar unos 10 segundos pero puede tardar hasta unos 100 segundos en firmwares más nuevos. El editor de carpetas lo avisa encima de sus botones, el menú muestra **Creando carpeta…** y espera, y Home Screen Manager sigue respondiendo mientras tanto. Durante la instalación, la consola vuelve a mostrar los juegos ocultos en carpetas; Home Screen Manager vuelve a ocultar cada uno enseguida. La carpeta nueva o cambiada aparece sin reiniciar la pantalla de inicio. Guardar una carpeta sin cambiar nada no hace nada y dice **No se ha cambiado nada**.
 - Editar una carpeta que ya existe (nombre, color, juegos, imagen) se escribe directamente en la base de datos de la pantalla de inicio siempre que es posible, lo que tarda segundos. Crear una carpeta, cambiar su fondo, o una carpeta cuyo icono no se puede actualizar así, pasan por el instalador.
@@ -177,21 +179,34 @@ La imagen se convierte una vez por cada formato de archivo y el resultado se com
 
 **Carpetas.** Tus carpetas aparecen como un grupo aparte, sin marcar al principio (**Seleccionar todo** las incluye). Una imagen va en cada carpeta que marques, y todas las carpetas se registran en la consola de una vez, así que es rápido. **Sobrescribir** y **Usar el original** también funcionan con carpetas.
 
-**Iconos del sistema.** PlayStation Plus, PlayStation Store, TV y vídeo, Música, Todas las aplicaciones, Explorar, Biblioteca de juegos, Galería de contenido multimedia, Biblioteca de aplicaciones, Share Play, Reproductor de discos, Disco no compatible y Uso a distancia (13 iconos) también pueden tener un fondo, uno a uno (**Editar** junto al icono) o junto con el resto. La consola guarda estos fondos como archivos en `/system_ex/vsh_asset`, así que HSM escribe su imagen allí en el mismo tipo de archivo. La primera vez que se cambia un icono, su archivo original se copia a `/data/homescreenmanager/sysbg`, y **Usar el original** devuelve esa copia byte a byte (**Usar el original en todos** también los cubre). La pantalla de inicio muestra un fondo nuevo después de reiniciarse, y un cambio en estos archivos puede necesitar un reinicio de la consola en algunos firmwares.
+**Iconos del sistema.** PlayStation Plus, PlayStation Store, TV y vídeo, Música, Todas las aplicaciones, Centro de bienvenida, Biblioteca de juegos, Galería de contenido multimedia, Biblioteca de aplicaciones, Share Play, Reproductor de discos, Disco no compatible y Uso a distancia (13 iconos) también pueden tener un fondo, uno a uno (**Editar** junto al icono) o junto con el resto. La consola guarda estos fondos como archivos en `/system_ex/vsh_asset`, así que HSM escribe su imagen allí en el mismo tipo de archivo. La primera vez que se cambia un icono, su archivo original se copia a `/data/homescreenmanager/sysbg`, y **Usar el original** devuelve esa copia byte a byte (**Usar el original en todos** también los cubre). La pantalla de inicio muestra un fondo nuevo después de reiniciarse, y un cambio en estos archivos puede necesitar un reinicio de la consola en algunos firmwares.
 
 **Fondo predeterminado.** Debajo de **Sobrescribir los fondos que ya he puesto** hay una opción más, **Cambiar el fondo predeterminado de la PS5**. Es el archivo de fondo principal de la consola (`bg_hub_default.dds.zst`, junto a los de los iconos del sistema), la imagen que muestran todos los juegos y aplicaciones sin fondo propio, incluidos aquellos cuyas entradas HSM no puede rellenar. Márcala y pulsa Aplicar para usar tu imagen ahí. Funciona como un icono del sistema: el original se guarda, **Usar el original en los seleccionados** (con la opción marcada) o **Usar el original en todos** lo devuelve byte a byte, y la pantalla de inicio puede necesitar un reinicio para mostrarlo. Solo aparece si la consola tiene ese archivo.
 
-**Imágenes de los iconos del sistema.** La imagen de PlayStation Store, PlayStation Plus, Biblioteca de juegos, Biblioteca de aplicaciones, Galería de contenido multimedia, Explorar, TV y vídeo, Música y Todas las aplicaciones se puede cambiar en el editor como la de un juego (**Editar** junto al icono, solo ahí, no en el cambio en bloque). Estas imágenes son archivos de la consola (`icon0.png` dentro de la carpeta propia del icono en `/system_ex/rnps/apps`, o en `/mnt/rnps/apps` en firmwares que guardan una copia activa, que se usa primero). La primera vez que se cambia un icono, su archivo se copia a `/data/homescreenmanager/sysicon`, y **Usar el original en los seleccionados** (con la opción marcada) o **Usar el original en todos** lo devuelve byte a byte (**Usar el original en todos** también los cubre). La pantalla de inicio muestra una imagen nueva después de reiniciarse.
+**Imágenes de los iconos del sistema.** La imagen de PlayStation Store, PlayStation Plus, Biblioteca de juegos, Biblioteca de aplicaciones, Galería de contenido multimedia, Centro de bienvenida, TV y vídeo, Música y Todas las aplicaciones se puede cambiar en el editor como la de un juego (**Editar** junto al icono, solo ahí, no en el cambio en bloque). Estas imágenes son archivos de la consola (`icon0.png` dentro de la carpeta propia del icono en `/system_ex/rnps/apps`, o en `/mnt/rnps/apps` en firmwares que guardan una copia activa, que se usa primero). La primera vez que se cambia un icono, su archivo se copia a `/data/homescreenmanager/sysicon`, y **Usar el original en los seleccionados** (con la opción marcada) o **Usar el original en todos** lo devuelve byte a byte (**Usar el original en todos** también los cubre). La pantalla de inicio muestra una imagen nueva después de reiniciarse.
 
 <a name="ps-store-ps-and-welcome-hub-tiles"></a>
 ## Iconos de PS Store, PS+ y Centro de bienvenida
 
-En la sección **Iconos de PS Store, PS+ y Centro de bienvenida**, los iconos de PlayStation Store, PlayStation Plus y Centro de bienvenida pueden abrir otra cosa: un enlace de la lista, uno que escribas (una página web o un enlace de consola), o **Abrir cualquier aplicación o juego instalado en tu consola**, que lista lo instalado para que el icono abra el que elijas. Una aplicación que solo abre una página web (PS4Mount o ShadowMount+, por ejemplo) se abre en su propia dirección. El icono toma el nombre de lo que abre, y el menú muestra **Se abre como …** con ese nombre. Pulsa **Usar este enlace** para aplicarlo; la pantalla de inicio se actualiza sola.
+En la sección **Iconos de PS Store, PS+ y Centro de bienvenida**, los iconos de PlayStation Store, PlayStation Plus y Centro de bienvenida pueden abrir otra cosa: un enlace de la lista, uno que escribas (una página web o un enlace de consola), o **Abrir cualquier aplicación o juego instalado en tu consola**, que lista lo instalado para que el icono abra el que elijas. Una aplicación que solo abre una página web (PS4Mount o ShadowMount+, por ejemplo) se abre en su propia dirección. El icono toma el nombre de lo que abre, y el menú muestra **Se abre como …** con ese nombre. Pulsa **Aplicar** para aplicarlo; la pantalla de inicio se actualiza sola. En Carpetas e iconos, estos tres iconos solo permiten cambiar su imagen y su fondo: el nombre viene de esta sección y no se pueden mover a otra pestaña. Un icono redirigido aparece con su propio nombre y lo que abre, por ejemplo "PlayStation Plus (abre Trophies)".
 
 - **Usar también su imagen** (junto a la lista de aplicaciones y juegos) pone también la imagen de esa aplicación o juego en el icono. La imagen se escribe en el archivo de imagen propio del icono, como lo reemplazarías a mano, así que la consola no puede volver a poner su propia imagen durante una instalación. La imagen propia del icono se guarda y vuelve cuando el icono abre otra cosa o recupera su propio enlace.
-- **Limpiar el fondo de PlayStation Store** (solo icono de PlayStation Store) quita el mensaje "No has iniciado sesión" y el botón de iniciar sesión de la pantalla detrás del icono. Solo funciona junto con un enlace: elige un enlace, marca la casilla y pulsa **Usar este enlace**. Desmárcala y pulsa **Usar este enlace** para desactivarlo.
+- **Limpiar el fondo de PlayStation Store**, **Limpiar el fondo de PlayStation Plus** y **Limpiar el fondo del Centro de bienvenida**: cada icono tiene su propia casilla, que quita el mensaje de inicio de sesión y el botón de iniciar sesión de la pantalla detrás de ese icono. Solo funciona junto con un enlace: elige un enlace, marca la casilla y pulsa **Aplicar**. Desmárcala y pulsa **Aplicar** para desactivarlo.
+- **Mostrar este icono en la pantalla de inicio** (PlayStation Plus y Bienvenida): una consola que nunca inició sesión en PlayStation Network mantiene ocultos estos dos iconos. El icono solo se muestra junto con un enlace (Bienvenida: o con los widgets, ver abajo): elegir un enlace marca la casilla sola, y volver a ningún enlace la desmarca. **Aplicar** muestra entonces el icono con su enlace para cada usuario para el que la consola lo tiene. Nunca se añade un icono. Cuando cada usuario ya tiene el icono de la propia consola, no hay casilla y el icono funciona como el de la Store. Para quitar un icono mostrado, pulsa **Usar el original**, que lo devuelve todo. Un icono mostrado está en Carpetas e iconos, el editor y Fondos como los demás, sin botón **Ocultar**. Cuando la consola no tiene enlace de inicio para el icono, la sección solo dice **Este icono no se puede mostrar en tu consola** (con **Usar el original** si Home Screen Manager lo mostró antes).
+- **Bienvenida** se puede usar de una de dos maneras, no las dos: el cuadro **Redirigir el icono** (un enlace y la limpieza, como arriba) o el cuadro **Widgets del Centro de bienvenida (FW 10.00 o superior)** con **Mostrar los widgets del Centro de bienvenida**, que muestra el icono con el contenido propio del Centro de bienvenida. Elegir un enlace atenúa el cuadro de los widgets, y marcar los widgets atenúa el cuadro de redirección. Los widgets necesitan un usuario activado y con la sesión iniciada (real o falsa, ver Activación de la cuenta sin conexión); hasta entonces el cuadro está atenuado. Un solo **Aplicar** y un solo **Usar el original** sirven para los dos cuadros. Mientras los widgets están activados, también se escriben los valores que escribe el [Welcome Hub Activator](https://github.com/ghost1372/WelcomeHubActivator), y los valores propios del icono vuelven cuando están desactivados. Si la consola cambia algo de esto, Home Screen Manager lo vuelve a escribir y el registro lo dice.
 
 La primera vez que se cambia un icono, se guarda lo que tenía, y **Usar el original** (o Deshacer todo) devuelve el enlace, el nombre, la imagen y la limpieza, aunque el icono no tuviera ningún enlace. Si la consola volvió a escribir su propio enlace mientras Home Screen Manager no estaba en marcha, Home Screen Manager vuelve a poner el tuyo en el siguiente inicio. Esto cambia la propia base de datos de la consola: si un icono deja de abrirse, usa el original. La idea viene de [JailbreakStore]by maj0r (licencia MIT).
+
+<a name="offline-account-activation"></a>
+## Activación de la cuenta sin conexión
+
+En los **Ajustes avanzados**, **Activación de la cuenta sin conexión** tiene un cuadro por usuario, con la foto de perfil del usuario (o la primera letra del nombre) y el nombre:
+
+- **Activar la cuenta**: al marcarla aparece **ID de cuenta:** con el ID que se escribirá: el propio del usuario si tiene uno, o si no uno hecho a partir del nombre del usuario, como lo hace [ProsperoMgr](https://github.com/notmaj0r/ProsperoMgr). Se puede cambiar (16 caracteres, 0-9 y a-f). **Activar** escribe tres valores en el registro de la consola (el número de cuenta, el tipo y los indicadores). Algunos juegos y aplicaciones tratan entonces al usuario como un perfil activado. Una vez activa, el cuadro muestra **Cuenta activa** con una marca amarilla, el ID se atenúa y el botón pasa a ser **Desactivar**, que devuelve los valores propios del usuario. Un usuario que activó la propia consola se muestra como activo y no se toca.
+- **Inicio de sesión falso** hace lo que hace el inicio de sesión falso de ProsperoMgr, pero solo en los valores propios de ese usuario: los valores de inicio de sesión en el registro y los dos archivos `config.dat` y `np/auth.dat` en la carpeta del usuario. Necesita la cuenta activada, y después hay que reiniciar la consola. Con la sesión iniciada, el cuadro muestra **Sesión iniciada** y el botón pasa a ser **Deshacer el inicio de sesión falso**, que lo devuelve todo. Mientras el usuario tiene un inicio de sesión falso, **Desactivar** está atenuado. Funciona con cualquier cuenta activa, también con una activada fuera de Home Screen Manager.
+- Una ventana dice lo que se hizo, y **Deshacer todo lo que he cambiado** también retira cada activación e inicio de sesión falso.
+
+Activar una cuenta de usuario cambia el ID de cuenta, y las partidas guardadas, sobre todo las de PS4, podrían quedar inservibles con el nuevo ID. Desactivar vuelve a poner el ID original, o una herramienta de partidas guardadas puede reescribirlas con el nuevo ID.
 
 <a name="home-screen-music"></a>
 ## Música de la pantalla de inicio
@@ -213,7 +228,7 @@ Cambia la fuente con la que toda la consola dibuja sus textos, desde la sección
 
 - **Fuentes incluidas.** Se incluyen diez fuentes: Copperplate Gothic Bold, Black Ops One, Batman Forever Alternate, Mortal Kombat 4, Angry Birds, Shojumaru, Firecat, Distant Galaxy, God of War y Homoarakhn. Están ordenadas de la A a la Z, y cada una se muestra con su propio tipo de letra.
 - **Fuentes de la consola.** Sony System Font Italic y Sony System Font Typewriter aparecen en la misma lista cuando todos sus archivos están en la consola.
-- **Tu propia fuente.** Añade un archivo `.ttf` u `.otf` eligiéndolo de una unidad USB de la PS5 o subiéndolo desde este dispositivo (la subida está oculta en el navegador de la PS5). *Descargar una colección de fuentes* obtiene `font_collection.zip` del repositorio de HSM en GitHub. Tus propias fuentes se quedan en la lista hasta que las quites.
+- **Tu propia fuente.** Añade un archivo `.ttf` u `.otf` eligiéndolo de una unidad USB de la PS5 o subiéndolo desde este dispositivo (la subida está oculta en el navegador de la PS5). *Descargar una colección de fuentes* obtiene [font_collection.zip](https://raw.githubusercontent.com/lazyboy6791/PS5HomeScreenManager/main/assets/font_collection.zip) del repositorio de HSM en GitHub. Tus propias fuentes se quedan en la lista hasta que las quites.
 - **Usar una fuente.** Elige una fuente y pulsa *Usar esta fuente*. La fuente en uso se resalta en dorado con "En uso ahora". La pantalla de inicio se actualiza sola después, o espera si "Hacer varios cambios antes de actualizar manualmente la pantalla de inicio" está activado.
 - **Volver atrás.** *Usar la fuente original* devuelve las fuentes propias de la consola. *Deshacer todo lo que he cambiado* también lo hace.
 - **Seguridad.**
@@ -340,9 +355,9 @@ Home Screen Manager no se actualiza solo. **Ajustes de actualización** en el me
 | Para deshacer | Haz esto |
 |---|---|
 | Un icono | **Mostrar**, o **Editar > Usar el original…** |
-| Todo lo que ocultaste | **Solución de problemas y más > Mostrar todo lo que oculté** |
-| Todo lo que cambió Home Screen Manager | **Solución de problemas y más > Deshacer todo lo que he cambiado**. Deshace carpetas, iconos movidos, orden, iconos ocultos, imágenes, fondos y nombres, y deja el resto de la base de datos como está |
-| Toda la base de datos (último recurso) | **Solución de problemas y más > Restaurar la copia de seguridad original**, y luego reinicia la PS5. Los juegos borrados desde la copia pueden volver como iconos en blanco que solo quita Modo seguro > Reconstruir base de datos |
+| Todo lo que ocultaste | **Ajustes avanzados > Mostrar todo lo que oculté** |
+| Todo lo que cambió Home Screen Manager | **Ajustes avanzados > Deshacer todo lo que he cambiado**. Deshace carpetas, iconos movidos, orden, iconos ocultos, imágenes, fondos y nombres, y deja el resto de la base de datos como está |
+| Toda la base de datos (último recurso) | **Ajustes avanzados > Restaurar la copia de seguridad original**, y luego reinicia la PS5. Los juegos borrados desde la copia pueden volver como iconos en blanco que solo quita Modo seguro > Reconstruir base de datos |
 | Sin el jailbreak | Modo seguro > **Reconstruir base de datos** |
 
 La copia de la base de datos de la pantalla de inicio de la primera ejecución se guarda en `/data/homescreenmanager/backup/app.db.original`.
@@ -361,7 +376,7 @@ La copia de la base de datos de la pantalla de inicio de la primera ejecución s
 | "Elegir de la unidad USB de la PS5" no encuentra nada | Usa exFAT o FAT32, deja las imágenes a un máximo de cuatro carpetas de la raíz y pulsa **Actualizar**. |
 | Un fondo "todavía no se puede escribir" | Ese juego usa un formato de textura poco habitual. |
 | "El puerto 9797 está ocupado" | Reinicia la PS5 y vuelve a iniciar Home Screen Manager. |
-| Cualquier otra cosa | **Solución de problemas y más > Diagnóstico** muestra un registro de cada paso y listas de los iconos y carpetas que no son juegos, y **Copiar registro** lo copia con un toque. Inclúyelo cuando abras una incidencia. |
+| Cualquier otra cosa | **Ajustes avanzados > Diagnóstico** muestra un registro de cada paso y listas de los iconos y carpetas que no son juegos, y **Descargar el registro** lo guarda como archivo de texto. Inclúyelo cuando abras una incidencia. |
 
 </details>
 
@@ -396,7 +411,8 @@ Consulta [BUILDING.md](../BUILDING.md) (en inglés). Explica la compilación par
 - Investigación de la pantalla de inicio: [PS5-TabShifter](https://github.com/xvvulcanvx/PS5-TabShifter), [psgfx](https://github.com/elripalda/psgfx), [PS5 Art Swap](https://github.com/griches/PS5_ArtSwap) y la [PS5 Developer Wiki](https://www.psdevwiki.com/ps5/Title_ID)
 - [SQLite](https://sqlite.org) y [stb](https://github.com/nothings/stb) (dominio público)
 - Música de la pantalla de inicio: el codificador ATRAC9 es una versión en C del de [Prospero Themes](https://github.com/Darkatek7/ProsperoThemes) de Darkatek7 (GPL-3.0-or-later), que a su vez es una versión del codificador de [Blaze414](https://github.com/Blaze414/ps5-theme) (GPL-3.0-or-later), que se basa en [LibAtrac9](https://github.com/Thealexbarney/LibAtrac9) de Alex Barney (MIT). Los archivos MP3 se leen con [minimp3](https://github.com/lieff/minimp3) de Lieff (CC0)
-- [JailbreakStore](https://github.com/notmaj0r/JailbreakStore) de notmaj0r (MIT)
+- [JailbreakStore](https://github.com/notmaj0r/JailbreakStore) (MIT) y [ProsperoMgr](https://github.com/notmaj0r/ProsperoMgr) (GPL-3.0) de notmaj0r
+- [Welcome Hub Activator](https://github.com/ghost1372/WelcomeHubActivator) de ghost1372 (MIT) por los valores del icono de Bienvenida
 - [PS5 Custom Tool Manager](https://github.com/NikoBellikJR31/PS5-Custom-Tool-Manager-) de NikoBellikJR31 por mostrar que la unidad de las fuentes se puede cambiar
 - [PS3 Ultimate Toolbox](https://github.com/DeViL303/PS3_Ultimate_Toolbox) de DeViL303 por la colección de fuentes
 

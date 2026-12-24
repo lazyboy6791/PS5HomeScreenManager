@@ -11,6 +11,7 @@
 #include <poll.h>
 #include <pthread.h>
 #include <signal.h>
+#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -42,6 +43,8 @@
 #include "platform.h"
 #include "strbuf.h"
 #include "folder_html.h"
+#include "lang_data.h"
+#include "notify_text.h"
 #include "folders.h"
 #include "log.h"
 #include "updater.h"
@@ -84,6 +87,9 @@ typedef struct {
   int  avatar_every;  /* minutes between two profile picture swaps for users with a list (0 = off) */
   int  music_random;  /* test: at start-up another kept song is written (no restart; the home screen plays it when it loads the file) */
   int  folder_names;  /* folder page, icon view: the game's name under the picture when it is selected */
+  char folder_hl[16]; /* folder page: the highlight colour (ps5 = the PS5's own moving gradient, or a colour name) */
+  char lang[8];       /* the menu's language: auto (the console's) or a language code */
+  char console_lang[8]; /* the console's language: its system setting, or as its browser last said it (Accept-Language) */
 } settings_t;
 
 /* only the menu's choices are accepted: off, 5, 10, 15, 30, 60, 90 or 120 minutes */
@@ -193,8 +199,43 @@ static const char *g_default_repo = HH_DEFAULT_REPO;
 #define HH_DEFAULT_START_MSG "\xF0\x9F\x95\xB9\xEF\xB8\x8F All of Your Payloads are Loaded. Time to Start Playing! \xF0\x9F\x8E\xAE"
 
 static long bk_now_ms(void);
-static settings_t g_cfg = {1, 1, 1, 0, 1, 1, 1, 1, 0, 0, 0, 0, HH_DEFAULT_REPO, 0, HH_DEFAULT_START_MSG, 0, 0, 0, 1};
+/* the highlight colours the folder page knows (the page has the same list) */
+static const char *const kHl[] = {"ps5", "white", "gold", "psblue", "blue", "purple", "red", "orange", "green", "teal", "gray"};
+static int hl_valid(const char *v) {
+  for (size_t i = 0; i < sizeof(kHl) / sizeof(kHl[0]); i++)
+    if (!strcmp(v, kHl[i])) return 1;
+  return 0;
+}
+
+/* the languages the menu, the folder page and the notifications can be in (lists in web/lang/<code>.json) */
+static const char *const kLangs[] = {"en", "de", "fr", "es", "pt", "it", "tr"};
+static int lang_valid(const char *v) {
+  for (size_t i = 0; i < sizeof(kLangs) / sizeof(kLangs[0]); i++)
+    if (!strcmp(v, kLangs[i])) return 1;
+  return 0;
+}
+/* the first language of an Accept-Language header that we have ("de-DE,de;q=0.9,en;q=0.8" -> de; pt-BR and pt-PT -> pt) */
+static void lang_of_header(const char *h, char *out, size_t n) {
+  out[0] = '\0';
+  while (h && *h) {
+    while (*h == ' ' || *h == ',') h++;
+    char c[3] = {0};
+    if (isalpha((unsigned char)h[0]) && isalpha((unsigned char)h[1])) {
+      c[0] = (char)tolower((unsigned char)h[0]);
+      c[1] = (char)tolower((unsigned char)h[1]);
+      if (lang_valid(c)) {
+        snprintf(out, n, "%s", c);
+        return;
+      }
+    }
+    h = strchr(h, ',');
+  }
+}
+
+static settings_t g_cfg = {1, 1, 1, 0, 1, 1, 1, 1, 0, 0, 0, 0, HH_DEFAULT_REPO, 0, HH_DEFAULT_START_MSG, 0, 0, 0, 1, "ps5", "auto", ""};
 static volatile int g_folder_opened; /* set when a folder page is opened (the profile picture timer) */
+static pthread_mutex_t g_cover_open_mx = PTHREAD_MUTEX_INITIALIZER;
+static char g_cover_open[16]; /* the folder whose page was just opened (its cover, if random games are on) */
 static char g_usb_fmt[256];
 static char g_github_api[128];
 static char g_app_dir[256];
@@ -292,9 +333,44 @@ static void setup_paths(void) {
   mkdir(g_backup_dir, 0777);
 }
 
+/* The console's language from its system setting (Sony's numbers; checked on a console: 2 French, 4 German, 18 English
+ * UK). Every variant uses its language's list; a language without one is English. Returns the number, or -1 when the
+ * setting can't be read (then the browser's language is used). Asked at most once a second. */
+static int sys_lang(char *out, size_t n) {
+  static time_t last;
+  static int num = -1;
+  time_t now = time(NULL);
+  if (now != last) {
+    last = now;
+    int v;
+    num = plat_system_lang(&v) == 0 ? v : -1;
+  }
+  const char *c = "en";
+  switch (num) {
+  case -1: return -1;
+  case 2: case 22: c = "fr"; break;   /* France, Canada */
+  case 3: case 20: c = "es"; break;   /* Spain, Latin America */
+  case 4: c = "de"; break;
+  case 5: c = "it"; break;
+  case 7: case 17: c = "pt"; break;   /* Portugal, Brazil */
+  case 19: c = "tr"; break;
+  default: break;                     /* English (1 US, 18 UK) and the languages without a list */
+  }
+  snprintf(out, n, "%s", c);
+  return num;
+}
+
+/* the notifications on the console use the menu's language: the one chosen, else the console's */
+static void nt_update(void) {
+  char sl[8];
+  if (strcmp(g_cfg.lang, "auto")) nt_set_lang(g_cfg.lang);
+  else if (sys_lang(sl, sizeof(sl)) >= 0) nt_set_lang(sl);
+  else nt_set_lang(g_cfg.console_lang[0] ? g_cfg.console_lang : "en");
+}
+
 static void load_settings(void) {
   FILE *f = fopen(g_settings, "r");
-  if (!f) return;
+  if (!f) { nt_update(); return; }
   char line[256];
   while (fgets(line, sizeof(line), f)) {
     int v;
@@ -307,6 +383,15 @@ static void load_settings(void) {
     if (sscanf(line, "folder_header=%d", &v) == 1) g_cfg.folder_header = v ? 1 : 0;
     if (sscanf(line, "folder_bar=%d", &v) == 1) g_cfg.folder_bar = v ? 1 : 0;
     if (sscanf(line, "folder_edit=%d", &v) == 1) g_cfg.folder_edit = v ? 1 : 0;
+    {
+      char hl[16];
+      if (sscanf(line, "folder_hl=%15s", hl) == 1 && hl_valid(hl)) snprintf(g_cfg.folder_hl, sizeof(g_cfg.folder_hl), "%s", hl);
+    }
+    {
+      char lg[8];
+      if (sscanf(line, "lang=%7s", lg) == 1 && (lang_valid(lg) || !strcmp(lg, "auto"))) snprintf(g_cfg.lang, sizeof(g_cfg.lang), "%s", lg);
+      if (sscanf(line, "console_lang=%7s", lg) == 1 && lang_valid(lg)) snprintf(g_cfg.console_lang, sizeof(g_cfg.console_lang), "%s", lg);
+    }
     if (sscanf(line, "theme=%d", &v) == 1) g_cfg.theme = v ? 1 : 0;
     if (sscanf(line, "quiet_start=%d", &v) == 1) g_cfg.quiet_start = v ? 1 : 0;
     if (sscanf(line, "start_delay=%d", &v) == 1) g_cfg.start_delay = v < 0 ? 0 : v > 10 ? 10 : v;
@@ -324,9 +409,11 @@ static void load_settings(void) {
       memcpy(g_cfg.repo, line + 5, strlen(line + 5) + 1);
   }
   fclose(f);
+  nt_update();
 }
 
 static int save_settings(void) {
+  nt_update(); /* the language may just have changed */
   char tmp[320];
   snprintf(tmp, sizeof(tmp), "%s.tmp", g_settings);
   FILE *f = fopen(tmp, "w");
@@ -337,6 +424,8 @@ static int save_settings(void) {
           g_cfg.show_running, g_cfg.folder_header, g_cfg.folder_bar, g_cfg.folder_edit, g_cfg.theme, g_cfg.quiet_start, g_cfg.hold_refresh, g_hold_pending ? 1 : 0, g_cfg.bulk_raw, g_cfg.repo);
   fprintf(f, "start_delay=%d\nstart_msg_on=%d\nstart_msg=%s\navatar_every=%d\nmusic_random=%d\n", g_cfg.start_delay, g_cfg.start_msg_on, g_cfg.start_msg, g_cfg.avatar_every, g_cfg.music_random);
   fprintf(f, "folder_names=%d\n", g_cfg.folder_names);
+  fprintf(f, "folder_hl=%s\n", g_cfg.folder_hl);
+  fprintf(f, "lang=%s\nconsole_lang=%s\n", g_cfg.lang, g_cfg.console_lang);
   fclose(f);
   return rename(tmp, g_settings);
 }
@@ -403,7 +492,8 @@ static void handle_status(int fd) {
             g_hold_pending ? "true" : "false", g_cfg.bulk_raw ? "true" : "false", g_cfg.theme ? "light" : "dark");
   sb_json_str(&sb, g_cfg.repo);
   sb_printf(&sb, ",\"avatar_every\":%d,\"music_random\":%s", g_cfg.avatar_every, g_cfg.music_random ? "true" : "false");
-  sb_printf(&sb, ",\"folder_names\":%s", g_cfg.folder_names ? "true" : "false");
+  sb_printf(&sb, ",\"folder_names\":%s,\"folder_hl\":\"%s\",\"lang\":\"%s\",\"console_lang\":\"%s\"", g_cfg.folder_names ? "true" : "false",
+            g_cfg.folder_hl, g_cfg.lang, g_cfg.console_lang);
   sb_printf(&sb, ",\"start_delay\":%d,\"start_msg_on\":%s,\"start_msg\":", g_cfg.start_delay, g_cfg.start_msg_on ? "true" : "false");
   sb_json_str(&sb, g_cfg.start_msg);
   sb_puts(&sb, ",\"default_repo\":");
@@ -654,6 +744,30 @@ static void handle_tab_move(int fd, const char *query) {
   if (rc) send_error(fd, 409, h.err);
   else send_ok(fd, reset ? "Moved back to its original tab. The home screen shows it after you open and close any game, or restart."
                          : "Moved. The home screen shows it after you open and close any game, or restart.");
+  hh_close(&h);
+}
+
+/* One of the folder page's own settings for this folder: key = sort, view, perrow, cols_compact, cols_list or hl;
+ * value "" = the default folder settings again. Only the folder's record changes, the tile stays as it is. */
+static void handle_folder_page(int fd, const char *query) {
+  char tid[32] = "", key[16] = "", val[24] = "";
+  if (http_query_get(query, "id", tid, sizeof(tid)) || !folders_is_folder(tid)) {
+    send_error(fd, 400, "Invalid folder id.");
+    return;
+  }
+  http_query_get(query, "key", key, sizeof(key));
+  http_query_get(query, "value", val, sizeof(val));
+  if (!folders_page_valid(key, val) || (!strcmp(key, "hl") && val[0] && !hl_valid(val))) {
+    send_error(fd, 400, "Unknown folder page setting.");
+    return;
+  }
+  hh_t h;
+  if (hh_open(&h, g_app_db, g_state_db)) {
+    send_error(fd, 500, h.err);
+    return;
+  }
+  if (folders_page_set(&h, tid, key, val)) send_error(fd, 409, h.err);
+  else send_ok(fd, "Saved.");
   hh_close(&h);
 }
 
@@ -914,7 +1028,7 @@ static int bump_folder_access(hh_t *h, const char *tid) {
 }
 
 static void handle_settings(int fd, const char *query) {
-  char v[8], repo[160];
+  char v[16], repo[160];
   if (!http_query_get(query, "repo", repo, sizeof(repo))) {
     /* accept a pasted GitHub URL too */
     char *r = repo;
@@ -993,17 +1107,34 @@ static void handle_settings(int fd, const char *query) {
       }
     }
   }
+  if (!http_query_get(query, "lang", v, sizeof(v))) {
+    if (!lang_valid(v) && strcmp(v, "auto")) {
+      send_error(fd, 400, "Unknown language.");
+      return;
+    }
+    memcpy(g_cfg.lang, v, strlen(v) + 1); /* a known code or "auto": always short */
+  }
+  if (!http_query_get(query, "folder_hl", v, sizeof(v))) {
+    if (!hl_valid(v)) {
+      send_error(fd, 400, "Unknown highlight colour.");
+      return;
+    }
+    snprintf(g_cfg.folder_hl, sizeof(g_cfg.folder_hl), "%s", v);
+  }
   if (save_settings()) send_error(fd, 500, "Could not save settings.");
   else send_ok(fd, "saved");
 }
 
 /* The log by itself, as plain text (the same lines that end the diagnostics). */
-static void handle_log(int fd) {
+static void handle_log(int fd, const char *query) {
   strbuf_t sb;
   sb_init(&sb);
   hh_log_tail(&sb, 600000);
+  int dl = query && strstr(query, "download"); /* the menu's "Download the log" button: save it as a text file */
   if (sb.oom) http_send_text(fd, 500, "text/plain", "out of memory");
-  else http_send(fd, 200, "text/plain; charset=utf-8", sb.data, sb.len, "Cache-Control: no-store\r\n");
+  else http_send(fd, 200, "text/plain; charset=utf-8", sb.data, sb.len,
+                 dl ? "Cache-Control: no-store\r\nContent-Disposition: attachment; filename=\"HomeScreenManager_log.txt\"\r\n"
+                    : "Cache-Control: no-store\r\n");
   sb_free(&sb);
 }
 
@@ -1199,9 +1330,9 @@ static void handle_folder(int fd, const char *query) {
   if (folders_get_json(&h, id, &sb)) send_error(fd, 404, h.err);
   else {
     /* how the folder page is laid out (the page is one fixed file) */
-    sb_printf(&sb, ",\"page\":{\"header\":%s,\"bar\":%s,\"edit\":%s,\"names\":%s}}", g_cfg.folder_header ? "true" : "false",
+    sb_printf(&sb, ",\"page\":{\"header\":%s,\"bar\":%s,\"edit\":%s,\"names\":%s,\"hl\":\"%s\"}}", g_cfg.folder_header ? "true" : "false",
               g_cfg.folder_bar ? "true" : "false", g_cfg.folder_edit ? "true" : "false",
-              g_cfg.folder_names ? "true" : "false");
+              g_cfg.folder_names ? "true" : "false", g_cfg.folder_hl);
     send_json(fd, 200, &sb);
   }
   sb_free(&sb);
@@ -1233,6 +1364,7 @@ typedef struct {
   int  style;
   char *items;
   int  later;    /* only write the files: a following request (picture, background) installs the tile */
+  int  cover_on, cover_color, cover_style, cover_every; /* random games / colour / layout on the cover (-1: not sent, keep) and the timer */
   int  refresh;  /* restart the home screen when this is done (if anything changed) */
 } fjob_args_t;
 
@@ -1244,6 +1376,22 @@ static struct {
   char *result;  /* the JSON answer of the latest job */
 } FJ = {PTHREAD_MUTEX_INITIALIZER, 0, 0, 0, NULL};
 
+/* The folder cover settings sent with a save. An existing folder gets them before the save, so its drawing already
+ * uses them; a new one after (its id is known then). If only they changed, the cover is drawn again here and the save
+ * counts as a change (without a home screen restart: the picture is put into the database directly). */
+static int cover_before(hh_t *h, const char *id, int on, int rcolor, int rstyle, int every) {
+  int c = 0;
+  if (on >= 0 && id[0]) folders_cover_set(h, id, on, rcolor > 0, rstyle > 0, every, &c);
+  return c;
+}
+static void cover_after(hh_t *h, const char *id_sent, const char *out_id, int on, int rcolor, int rstyle, int every, int before, int *changed) {
+  int c = before;
+  if (on >= 0 && !id_sent[0]) folders_cover_set(h, out_id, on, rcolor > 0, rstyle > 0, every, &c);
+  if (c && (!*changed || !id_sent[0])) {
+    if (folders_cover_redraw(h, out_id) == 0 || !*changed) *changed = 1;
+  }
+}
+
 static void *folder_job_worker(void *arg) {
   fjob_args_t *a = arg;
   strbuf_t sb;
@@ -1254,6 +1402,7 @@ static void *folder_job_worker(void *arg) {
   } else {
     char out_id[16] = "", note[200] = "";
     int changed = 1;
+    int cb = cover_before(&h, a->id, a->cover_on, a->cover_color, a->cover_style, a->cover_every);
     if (a->later) folders_defer_install(1);
     int save_bad = folders_save(&h, a->id, a->name, a->tab, a->color, a->style, a->items, out_id, note, sizeof(note), &changed);
     if (a->later) folders_forget_pending();
@@ -1261,9 +1410,11 @@ static void *folder_job_worker(void *arg) {
       hh_log("folder job: not saved: %s", h.err);
       sb_error_json(&sb, h.err);
     } else {
+      int saved_changed = changed; /* the home screen restart only for the folder itself, never for the cover alone */
+      cover_after(&h, a->id, out_id, a->cover_on, a->cover_color, a->cover_style, a->cover_every, cb, &changed);
       sb_saved_json(&sb, &h, out_id, note, changed);
       int soft_ok = folders_take_soft_ok();
-      if (a->refresh && changed && !soft_ok) request_home_refresh();
+      if (a->refresh && saved_changed && !soft_ok) request_home_refresh();
     }
     hh_close(&h);
   }
@@ -1290,7 +1441,7 @@ static void *folder_job_worker(void *arg) {
 
 /* job number, -1 if another folder change is still running, -2 if out of memory */
 static int folder_job_start(const char *id, const char *name, const char *tab, const char *color, int style,
-                            const char *items, int refresh, int later) {
+                            const char *items, int refresh, int later, int cover_on, int cover_color, int cover_style, int cover_every) {
   pthread_mutex_lock(&FJ.mx);
   if (FJ.running) {
     pthread_mutex_unlock(&FJ.mx);
@@ -1311,6 +1462,10 @@ static int folder_job_start(const char *id, const char *name, const char *tab, c
   a->style = style;
   a->refresh = refresh;
   a->later = later;
+  a->cover_on = cover_on;
+  a->cover_color = cover_color;
+  a->cover_style = cover_style;
+  a->cover_every = cover_every;
   pthread_t t;
   if (pthread_create(&t, NULL, folder_job_worker, a) != 0) {
     free(a->items);
@@ -1389,6 +1544,11 @@ static void handle_folder_save(int fd, http_req_t *r) {
   char sv[8] = "";
   int style = !http_query_get(form, "style", sv, sizeof(sv)) ? atoi(sv) : -1; /* none sent: keep the present one */
   http_query_get(form, "items", items, len + 1);
+  char cov[8] = "", cev[8] = "", ccl[8] = "", cst[8] = "";
+  int cover_on = !http_query_get(form, "cover_on", cov, sizeof(cov)) ? atoi(cov) != 0 : -1; /* not sent: keep */
+  int cover_color = !http_query_get(form, "cover_color", ccl, sizeof(ccl)) ? atoi(ccl) != 0 : 0;
+  int cover_style = !http_query_get(form, "cover_style", cst, sizeof(cst)) ? atoi(cst) != 0 : 0;
+  int cover_every = !http_query_get(form, "cover_every", cev, sizeof(cev)) ? atoi(cev) : 0;
   free(form);
 
   char av[8] = "", rv[8] = "";
@@ -1396,7 +1556,7 @@ static void handle_folder_save(int fd, http_req_t *r) {
   char lv[8] = "";
   int later = !http_query_get(r->query, "later", lv, sizeof(lv)) && atoi(lv);
   if (!http_query_get(r->query, "async", av, sizeof(av)) && atoi(av)) {
-    int job = folder_job_start(id, name, tab, color, style, items, refresh, later);
+    int job = folder_job_start(id, name, tab, color, style, items, refresh, later, cover_on, cover_color, cover_style, cover_every);
     free(items);
     if (job == -1) {
       send_error(fd, 409, "Another folder change is still being made. Please wait until it has finished.");
@@ -1422,19 +1582,22 @@ static void handle_folder_save(int fd, http_req_t *r) {
   }
   char out_id[16] = "", note[200] = "";
   int changed = 1;
+  int cb = cover_before(&h, id, cover_on, cover_color, cover_style, cover_every);
   if (later) folders_defer_install(1);
   int save_bad = folders_save(&h, id, name, tab, color, style, items, out_id, note, sizeof(note), &changed);
   if (later) folders_forget_pending();
   if (save_bad) {
     send_error(fd, 409, h.err);
   } else {
+    int saved_changed = changed;
+    cover_after(&h, id, out_id, cover_on, cover_color, cover_style, cover_every, cb, &changed);
     strbuf_t sb;
     sb_init(&sb);
     sb_saved_json(&sb, &h, out_id, note, changed);
     send_json(fd, 200, &sb);
     sb_free(&sb);
     int soft_ok = folders_take_soft_ok();
-    if (refresh && changed && !soft_ok) request_home_refresh();
+    if (refresh && saved_changed && !soft_ok) request_home_refresh();
   }
   free(items);
   hh_close(&h);
@@ -2112,6 +2275,32 @@ static void handle_import_job(int fd, const char *query) {
 /* bulk changes: a background for many games, and tidy names                 */
 /* ------------------------------------------------------------------------- */
 
+/* The language in use: the one chosen in the menu, or with "Same as the console" the console's own (as its browser last
+ * said it), or before the console's browser has ever asked, the language of the device asking. English when we have no
+ * list for it. */
+static const char *lang_now(const char *alang) {
+  static char from_dev[8];
+  if (strcmp(g_cfg.lang, "auto")) return g_cfg.lang;
+  if (g_cfg.console_lang[0]) return g_cfg.console_lang;
+  lang_of_header(alang, from_dev, sizeof(from_dev));
+  return from_dev[0] ? from_dev : "en";
+}
+
+/* /api/lang: the list of the language in use, for /i18n.js ({"English": "translation", ...}) */
+static void handle_lang(int fd, const http_req_t *r) {
+  const char *code = lang_now(r->alang);
+  strbuf_t sb;
+  sb_init(&sb);
+  sb_printf(&sb, "{\"ok\":true,\"code\":\"%s\",\"setting\":\"%s\",\"console\":\"%s\",\"texts\":", code, g_cfg.lang, g_cfg.console_lang);
+  const char *js = "{}";
+  for (size_t i = 0; i < LANG_LISTS_N; i++)
+    if (!strcmp(LANG_LISTS[i].code, code)) js = LANG_LISTS[i].json;
+  sb_puts(&sb, js);
+  sb_puts(&sb, "}");
+  send_json(fd, 200, &sb);
+  sb_free(&sb);
+}
+
 /* The page, with the saved theme built in: <html lang="en"> becomes <html lang="en" data-theme="light">.
  * The server decides, so every device (the PC, the phone, the TV) shows the same theme at once. */
 static void send_page(int fd, const char *html, size_t len) {
@@ -2146,119 +2335,233 @@ static void send_page(int fd, const char *html, size_t len) {
 
 /* Free space on the drive the backgrounds go to. (The tests can fake it with a file holding a number.) */
 
-/* Read-only look at what the console keeps about a few tiles, to find out which values make a tile show "Open" instead of
- * "Start" (the Media Gallery is on the Games tab and has an Open button): every row that belongs to the tile in every table of
- * app.db and appinfo.db, and the tile's param.json where it can be found. Written to <data>/tile_probe.txt. Nothing is changed. */
-static void tprobe_rows(FILE *out, sqlite3 *db, const char *label, const char *tid) {
-  sqlite3_stmt *tabs = NULL;
-  fprintf(out, "\n######## %s: rows of %s\n", label, tid);
-  if (sqlite3_prepare_v2(db, "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'", -1, &tabs, NULL) != SQLITE_OK) {
-    fprintf(out, "cannot read the table list (%s)\n", sqlite3_errmsg(db));
+
+/* Read-only look for the "unknown" titles of saves of games in folders: which save databases the console has, and
+ * every row in them that mentions a game in a folder (plus one game that isn't in a folder, for comparison), next to
+ * those games' home screen values. Written to <data>/save_probe.txt at start-up. Nothing is changed: every database
+ * is opened read-only, and app.db/appinfo.db are only listed (their values of the games come from HSM's own look). */
+#define SPROBE_MAX_IDS 160
+#define SPROBE_MAX_DBS 40
+static int sprobe_lines;
+
+static void sprobe_walk(FILE *out, const char *dir, int depth, char dbs[][400], int *ndb) {
+  DIR *d = opendir(dir);
+  if (!d) return;
+  struct dirent *e;
+  while ((e = readdir(d)) && sprobe_lines < 600) {
+    if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
+    char p[400];
+    snprintf(p, sizeof(p), "%s/%s", dir, e->d_name);
+    struct stat st;
+    if (lstat(p, &st) != 0) continue;
+    if (S_ISDIR(st.st_mode)) {
+      if (strcasestr(e->d_name, "save")) { fprintf(out, "  folder %s\n", p); sprobe_lines++; }
+      if (depth > 0) sprobe_walk(out, p, depth - 1, dbs, ndb);
+    } else if (S_ISREG(st.st_mode)) {
+      size_t l = strlen(e->d_name);
+      if (l > 3 && !strcmp(e->d_name + l - 3, ".db")) {
+        fprintf(out, "  database %s (%lld bytes)\n", p, (long long)st.st_size);
+        sprobe_lines++;
+        if (*ndb < SPROBE_MAX_DBS && st.st_size < 64LL * 1024 * 1024 && !strstr(p, "/mms/app.db") && !strstr(p, "/mms/appinfo.db"))
+          snprintf(dbs[(*ndb)++], 400, "%s", p);
+      }
+    }
+  }
+  closedir(d);
+}
+
+/* every table: its columns, then each row (up to 20000 per table) that has one of the ids somewhere in a text value */
+static void sprobe_db(FILE *out, const char *path, char ids[][16], int nid) {
+  sqlite3 *db = NULL;
+  fprintf(out, "\n######## %s\n", path);
+  if (sqlite3_open_v2(path, &db, SQLITE_OPEN_READONLY, NULL) != SQLITE_OK) {
+    fprintf(out, "can't be opened (%s)\n", db ? sqlite3_errmsg(db) : "no memory");
+    if (db) sqlite3_close(db);
     return;
   }
-  char cid[64];
-  snprintf(cid, sizeof(cid), "cid:local:%s", tid);
+  sqlite3_busy_timeout(db, 2000);
+  sqlite3_stmt *tabs = NULL;
+  if (sqlite3_prepare_v2(db, "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'", -1, &tabs, NULL) != SQLITE_OK) {
+    fprintf(out, "the table list can't be read (%s)\n", sqlite3_errmsg(db));
+    sqlite3_close(db);
+    return;
+  }
   while (sqlite3_step(tabs) == SQLITE_ROW) {
-    char tname[200], sql[600];
+    char tname[200], sql[300];
     snprintf(tname, sizeof(tname), "%s", (const char *)sqlite3_column_text(tabs, 0));
-    sqlite3_stmt *cols = NULL;
-    snprintf(sql, sizeof(sql), "PRAGMA table_info(\"%s\")", tname);
-    if (sqlite3_prepare_v2(db, sql, -1, &cols, NULL) != SQLITE_OK) continue;
-    char names[80][100];
-    int nc = 0;
-    while (sqlite3_step(cols) == SQLITE_ROW && nc < 80) snprintf(names[nc++], sizeof(names[0]), "%s", (const char *)sqlite3_column_text(cols, 1));
-    sqlite3_finalize(cols);
-    for (int c = 0; c < nc; c++) {
-      if (strcasecmp(names[c], "titleId") && strcasecmp(names[c], "title_id") && strcasecmp(names[c], "localConceptId") &&
-          strcasecmp(names[c], "conceptId") && strcasecmp(names[c], "appId"))
-        continue;
-      sqlite3_stmt *q = NULL;
-      snprintf(sql, sizeof(sql), "SELECT * FROM \"%s\" WHERE CAST(\"%s\" AS TEXT)=?1 OR CAST(\"%s\" AS TEXT)=?2 LIMIT 6", tname, names[c], names[c]);
-      if (sqlite3_prepare_v2(db, sql, -1, &q, NULL) != SQLITE_OK) continue;
-      sqlite3_bind_text(q, 1, tid, -1, SQLITE_STATIC);
-      sqlite3_bind_text(q, 2, cid, -1, SQLITE_STATIC);
-      while (sqlite3_step(q) == SQLITE_ROW) {
-        fprintf(out, "[%s, found by %s]\n", tname, names[c]);
-        int n = sqlite3_column_count(q);
-        for (int i = 0; i < n; i++) {
-          const char *cn = sqlite3_column_name(q, i);
-          int ty = sqlite3_column_type(q, i);
-          if (ty == SQLITE_NULL) fprintf(out, "    %s = NULL\n", cn);
-          else if (ty == SQLITE_BLOB) fprintf(out, "    %s = (blob, %d bytes)\n", cn, sqlite3_column_bytes(q, i));
-          else {
-            const char *v = (const char *)sqlite3_column_text(q, i);
-            fprintf(out, "    %s = %.200s%s\n", cn, v ? v : "", v && strlen(v) > 200 ? "..." : "");
-          }
+    snprintf(sql, sizeof(sql), "SELECT * FROM \"%s\" LIMIT 20000", tname);
+    sqlite3_stmt *q = NULL;
+    if (sqlite3_prepare_v2(db, sql, -1, &q, NULL) != SQLITE_OK) continue;
+    int nc = sqlite3_column_count(q), shown = 0;
+    fprintf(out, "[table %s] columns:", tname);
+    for (int i = 0; i < nc; i++) fprintf(out, " %s", sqlite3_column_name(q, i));
+    fprintf(out, "\n");
+    while (sqlite3_step(q) == SQLITE_ROW && shown < 60) {
+      const char *hit = NULL;
+      for (int i = 0; i < nc && !hit; i++) {
+        if (sqlite3_column_type(q, i) != SQLITE_TEXT) continue;
+        const char *v = (const char *)sqlite3_column_text(q, i);
+        for (int k = 0; v && k < nid && !hit; k++)
+          if (strstr(v, ids[k])) hit = ids[k];
+      }
+      if (!hit) continue;
+      shown++;
+      fprintf(out, "  row with %s:", hit);
+      for (int i = 0; i < nc; i++) {
+        int ty = sqlite3_column_type(q, i);
+        if (ty == SQLITE_NULL) fprintf(out, " %s=NULL", sqlite3_column_name(q, i));
+        else if (ty == SQLITE_BLOB) fprintf(out, " %s=(blob %d bytes)", sqlite3_column_name(q, i), sqlite3_column_bytes(q, i));
+        else {
+          const char *v = (const char *)sqlite3_column_text(q, i);
+          fprintf(out, " %s='%.150s'", sqlite3_column_name(q, i), v ? v : "");
         }
       }
-      sqlite3_finalize(q);
-      break; /* one key column per table is enough */
+      fprintf(out, "\n");
     }
+    if (shown >= 60) fprintf(out, "  (more rows not shown)\n");
+    sqlite3_finalize(q);
   }
   sqlite3_finalize(tabs);
+  sqlite3_close(db);
 }
 
-static void tprobe_param(FILE *out, const char *tid) {
-  static const char *const dirs[] = {"/system_ex/rnps/apps", "/mnt/rnps/apps", "/system_ex/app", "/system/vsh/app", "/system/vsh/app_sys",
-                                     "/user/app", "/system_ex/vsh/app", "/mnt/sandbox/pfsmnt"};
-  static const char *const subs[] = {"sce_sys/param.json", "param.json", "appdb/default/param.json", "sce_sys/param.sfo"};
-  fprintf(out, "\n######## param files of %s\n", tid);
-  int found = 0;
-  for (unsigned d = 0; d < sizeof(dirs) / sizeof(dirs[0]); d++)
-    for (unsigned u = 0; u < sizeof(subs) / sizeof(subs[0]); u++) {
-      char path[400];
-      snprintf(path, sizeof(path), "%s/%s/%s", dirs[d], tid, subs[u]);
-      FILE *f = fopen(path, "rb");
-      if (!f) continue;
-      char buf[6000];
-      size_t n = fread(buf, 1, sizeof(buf) - 1, f);
-      fclose(f);
-      buf[n] = 0;
-      found++;
-      fprintf(out, "[%s] (%zu bytes)\n", path, n);
-      if (strstr(subs[u], ".json")) fprintf(out, "%s\n", buf);
-      else fprintf(out, "(binary file, not shown)\n");
+/* the files of one game's save folders (read-only): name and size of each, and what a small text-like file holds */
+static void sprobe_files(FILE *out, const char *dir, int depth, int *budget) {
+  DIR *d = opendir(dir);
+  if (!d) return;
+  struct dirent *e;
+  while ((e = readdir(d)) && *budget > 0) {
+    if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
+    char p[512];
+    snprintf(p, sizeof(p), "%s/%s", dir, e->d_name);
+    struct stat st;
+    if (lstat(p, &st) != 0) continue;
+    if (S_ISDIR(st.st_mode)) {
+      fprintf(out, "    folder %s\n", p);
+      (*budget)--;
+      if (depth > 0) sprobe_files(out, p, depth - 1, budget);
+      continue;
     }
-  if (!found) fprintf(out, "none of the usual places has a param file for it\n");
+    if (!S_ISREG(st.st_mode)) continue;
+    fprintf(out, "    file %s (%lld bytes)\n", p, (long long)st.st_size);
+    (*budget)--;
+    if (st.st_size <= 0 || st.st_size > 16384) continue;
+    FILE *f = fopen(p, "rb");
+    if (!f) continue;
+    unsigned char buf[16384];
+    size_t n = fread(buf, 1, sizeof(buf), f);
+    fclose(f);
+    /* the readable text in it (runs of 4 or more printable characters), like the strings tool */
+    fprintf(out, "      text:");
+    size_t run = 0, shown = 0;
+    for (size_t i = 0; i <= n && shown < 1500; i++) {
+      int c = i < n ? buf[i] : 0;
+      if (i < n && ((c >= 32 && c < 127) || c >= 0xC0 || (c >= 0x80 && run))) { run++; continue; }
+      if (run >= 4) {
+        fprintf(out, " \"%.*s\"", (int)run, (const char *)buf + i - run);
+        shown += run;
+      }
+      run = 0;
+    }
+    fprintf(out, "\n");
+  }
+  closedir(d);
 }
 
-static void probe_tiles(void) {
+static void probe_saves(void) {
   char path[400];
-  snprintf(path, sizeof(path), "%s/tile_probe.txt", g_data_dir);
-  FILE *out = fopen(path, "w");
-  if (!out) return;
-  fprintf(out, "Everything the console keeps about the tiles below (read-only). Compare the Media Gallery (it has an Open button)\n"
-               "with a folder tile made by Home Screen Manager (it has Start).\n");
-  char folder[16] = "";
+  snprintf(path, sizeof(path), "%s/save_probe.txt", g_data_dir);
   hh_t ph;
-  int have = hh_open(&ph, g_app_db, g_state_db) == 0;
-  if (have) {
-    char ids[1][16];
-    if (folders_ids(&ph, ids, 1) >= 1) snprintf(folder, sizeof(folder), "%s", ids[0]);
+  if (hh_open(&ph, g_app_db, g_state_db) != 0) return;
+  FILE *out = fopen(path, "w");
+  if (!out) { hh_close(&ph); return; }
+  static char ids[SPROBE_MAX_IDS][16];
+  int nid = 0, nfold = 0;
+  sqlite3_stmt *st = NULL;
+  if (sqlite3_prepare_v2(ph.db, "SELECT DISTINCT title_id FROM hh.folder_items ORDER BY title_id", -1, &st, NULL) == SQLITE_OK) {
+    while (sqlite3_step(st) == SQLITE_ROW && nid < SPROBE_MAX_IDS - 1) {
+      const char *t = (const char *)sqlite3_column_text(st, 0);
+      if (t && hh_valid_tid(t)) snprintf(ids[nid++], 16, "%s", t);
+    }
+    sqlite3_finalize(st);
   }
-  /* and the redirected system tiles: where the console keeps their name and link (a param.json can hold a name too) */
-  char rids[4][16];
-  int rn = sysredirect_custom_ids(rids, 4);
-  const char *tids[6] = {"NPXS40075", folder, "", "", "", ""};
-  for (int r = 0; r < rn; r++) tids[2 + r] = rids[r];
-  const char *ai = "/system_data/priv/mms/appinfo.db";
+  nfold = nid;
+  /* one game that isn't in a folder and is shown: the last one played */
+  if (ph.nusers > 0) {
+    char sql[500];
+    snprintf(sql, sizeof(sql),
+             "SELECT titleId FROM main.\"tbl_iconinfo_%s\" WHERE visible=1 AND (titleId LIKE 'PPSA%%' OR titleId LIKE 'CUSA%%') "
+             "AND titleId NOT IN (SELECT title_id FROM hh.folder_items) ORDER BY lastAccessIndex DESC LIMIT 1", ph.users[0]);
+    if (sqlite3_prepare_v2(ph.db, sql, -1, &st, NULL) == SQLITE_OK) {
+      if (sqlite3_step(st) == SQLITE_ROW && sqlite3_column_text(st, 0)) snprintf(ids[nid++], 16, "%s", (const char *)sqlite3_column_text(st, 0));
+      sqlite3_finalize(st);
+    }
+  }
+  fprintf(out, "Where the console keeps the saves' names (read-only). %d game(s) in folders%s.\n", nfold,
+          nid > nfold ? ", and one game that isn't in a folder for comparison (marked)" : "");
+  fprintf(out, "\n######## the games on the home screen (app.db), user %s\n", ph.nusers ? ph.users[0] : "-");
+  for (int i = 0; i < nid; i++) {
+    char sql[400], vis[16] = "-", disp[24] = "-", name[160] = "-", cname[160] = "-";
+    if (ph.nusers > 0) {
+      snprintf(sql, sizeof(sql), "SELECT visible, dispLocation, titleName FROM main.\"tbl_iconinfo_%s\" WHERE titleId=?1", ph.users[0]);
+      if (sqlite3_prepare_v2(ph.db, sql, -1, &st, NULL) == SQLITE_OK) {
+        sqlite3_bind_text(st, 1, ids[i], -1, SQLITE_STATIC);
+        if (sqlite3_step(st) == SQLITE_ROW) {
+          snprintf(vis, sizeof(vis), "%s", sqlite3_column_text(st, 0) ? (const char *)sqlite3_column_text(st, 0) : "NULL");
+          snprintf(disp, sizeof(disp), "%s", sqlite3_column_text(st, 1) ? (const char *)sqlite3_column_text(st, 1) : "NULL");
+          snprintf(name, sizeof(name), "%s", sqlite3_column_text(st, 2) ? (const char *)sqlite3_column_text(st, 2) : "NULL");
+        } else snprintf(vis, sizeof(vis), "(no row)");
+        sqlite3_finalize(st);
+      }
+    }
+    if (sqlite3_prepare_v2(ph.db, "SELECT titleName FROM main.tbl_contentinfo WHERE titleId=?1", -1, &st, NULL) == SQLITE_OK) {
+      sqlite3_bind_text(st, 1, ids[i], -1, SQLITE_STATIC);
+      if (sqlite3_step(st) == SQLITE_ROW) snprintf(cname, sizeof(cname), "%s", sqlite3_column_text(st, 0) ? (const char *)sqlite3_column_text(st, 0) : "NULL");
+      sqlite3_finalize(st);
+    }
+    fprintf(out, "  %s%s: visible=%s dispLocation=%s name='%s' contentinfo name='%s'\n", ids[i], i >= nfold ? " (not in a folder)" : "", vis,
+            disp, name, cname);
+  }
+  hh_close(&ph);
+  static char dbs[SPROBE_MAX_DBS][400];
+  int ndb = 0;
+  sprobe_lines = 0;
+  fprintf(out, "\n######## save folders and databases found\n");
+  const char *roots[] = {"/system_data", "/user/home", "/user/savedata", "/user/data"};
+  for (size_t r = 0; r < sizeof(roots) / sizeof(roots[0]); r++) {
 #ifdef HH_HOST
-  if (getenv("HH_APPINFO_DB")) ai = getenv("HH_APPINFO_DB");
+    if (!getenv("HH_SAVE_PROBE_ROOT")) break;
+    if (r) break;
+    roots[0] = getenv("HH_SAVE_PROBE_ROOT");
 #endif
-  sqlite3 *adb = NULL;
-  int have_ai = sqlite3_open_v2(ai, &adb, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK;
-  for (int i = 0; i < 6; i++) {
-    if (!tids[i][0]) continue;
-    if (have) tprobe_rows(out, ph.db, "app.db", tids[i]);
-      if (have_ai) tprobe_rows(out, adb, "appinfo.db", tids[i]);
-    else fprintf(out, "\n######## appinfo.db: can't be opened\n");
-    tprobe_param(out, tids[i]);
+    sprobe_walk(out, roots[r], 4, dbs, &ndb);
   }
-  if (adb) sqlite3_close(adb);
-  if (have) hh_close(&ph);
+  if (sprobe_lines >= 600) fprintf(out, "  (more not listed)\n");
+  /* inside each user's save folders: the folders named after these games, with their files */
+  fprintf(out, "\n######## the games' own save folders (each user, read-only)\n");
+  {
+    static const char *subs[] = {"savedata_prospero_meta", "savedata_meta", "savedata_prospero", "savedata"};
+    int budget = 1500;
+    DIR *hd = opendir("/user/home");
+    struct dirent *ue;
+    while (hd && (ue = readdir(hd)) && budget > 0) {
+      if (ue->d_name[0] == '.') continue;
+      for (size_t s = 0; s < sizeof(subs) / sizeof(subs[0]); s++)
+        for (int i = 0; i < nid && budget > 0; i++) {
+          char gd[400];
+          struct stat st;
+          snprintf(gd, sizeof(gd), "/user/home/%s/%s/%s", ue->d_name, subs[s], ids[i]);
+          if (stat(gd, &st) != 0 || !S_ISDIR(st.st_mode)) continue;
+          fprintf(out, "  %s%s\n", gd, i >= nfold ? " (not in a folder)" : "");
+          sprobe_files(out, gd, 3, &budget);
+        }
+    }
+    if (hd) closedir(hd);
+    if (budget <= 0) fprintf(out, "  (more not listed)\n");
+  }
+  for (int i = 0; i < ndb; i++) sprobe_db(out, dbs[i], ids, nid);
   fclose(out);
-  hh_log("tiles: looked at the Media Gallery%s%s%s (read-only); details in tile_probe.txt", folder[0] ? " and the folder tile " : "", folder,
-         rn ? " and the redirected system tile(s)" : "");
+  hh_log("saves: looked at %d database(s) for %d game(s) in folders (read-only); details in save_probe.txt", ndb, nfold);
 }
 
 static unsigned long long appmeta_free(void) {
@@ -3009,7 +3312,8 @@ static void *undo_everything_worker(void *arg) {
   if (ids && hh_open(&h, g_app_db, g_state_db) == 0) {
     folders_hold(1);
     custom_gc_defer(1);
-    if (sysredirect_clean_on()) sysredirect_clean(&h, 0);              /* and from the Store clean-up */
+    sysredirect_extras_off(&h);                                         /* the clean-ups, PS+ / Welcome shown, Welcome values */
+    sysredirect_accounts_off(&h);                                       /* offline activations HSM made */
     if (sysredirect_hub_test_on()) sysredirect_hub_test(&h, 0);        /* and the folders' own hub link (the folders go next) */
     int n = folders_ids(&h, ids, BULK_MAX_TILES);
     for (int i = 0; i < n; i++) {
@@ -3243,6 +3547,8 @@ static void handle_redirect_get(int fd) {
   sysredirect_json(&h, &sb);
   sb_puts(&sb, ",\"presets\":");
   sysredirect_presets_json(&sb);
+  sb_puts(&sb, ",\"accounts\":");
+  sysredirect_accounts_json(&h, &sb);
   sb_puts(&sb, "}");
   hh_close(&h);
   send_json(fd, 200, &sb);
@@ -3374,10 +3680,15 @@ static void handle_redirect_set(int fd, const char *query, int reset) {
   }
   redirect_pic(&h, tid, reset ? "" : url, pic[0] == '1');
   /* the Store clean-up is only allowed together with a link, so "Use the original" turns it off too */
-  if (reset && !strcmp(tid, "NPXS40047") && sysredirect_clean_on()) {
+  if (reset && sysredirect_clean_on_tile(tid)) {
     h.err[0] = '\0';
-    if (sysredirect_clean(&h, 0)) hh_log("redirect %s: the clean-up couldn't be turned off with the original link (%s)", tid, h.err);
+    if (sysredirect_clean_tile(&h, tid, 0)) hh_log("redirect %s: the clean-up couldn't be turned off with the original link (%s)", tid, h.err);
     else hh_log("redirect %s: the clean-up is off too, it only goes with a link", tid);
+  }
+  /* and PS+ / Welcome shown or not: every user's own value back */
+  if (reset && sysredirect_show_ours(tid)) {
+    h.err[0] = '\0';
+    if (sysredirect_show_reset(&h, tid, NULL)) hh_log("redirect %s: a user's own shown value couldn't be put back (%s)", tid, h.err);
   }
   strbuf_t sb;
   sb_init(&sb);
@@ -3390,17 +3701,22 @@ static void handle_redirect_set(int fd, const char *query, int reset) {
   sb_free(&sb);
 }
 
-/* "Clean up Playstation Store background" on (on=1) or off */
+/* the clean-up of a tile's background on (on=1) or off; id= the tile (the Store when it is left out) */
 static void handle_redirect_clean(int fd, const char *query) {
-  char v[4] = "";
+  char v[4] = "", tid[16] = "NPXS40047";
   http_query_get(query, "on", v, sizeof(v));
+  http_query_get(query, "id", tid, sizeof(tid));
+  if (!sysredirect_is(tid)) {
+    send_error(fd, 400, "That tile can't be cleaned up.");
+    return;
+  }
   hh_t h;
   if (hh_open(&h, g_app_db, g_state_db)) {
     send_error(fd, 500, h.err);
     return;
   }
   h.err[0] = '\0';
-  if (sysredirect_clean(&h, v[0] == '1')) {
+  if (sysredirect_clean_tile(&h, tid, v[0] == '1')) {
     char err[sizeof(h.err)];
     snprintf(err, sizeof(err), "%s", h.err[0] ? h.err : "That didn't work, see the log.");
     hh_close(&h);
@@ -3413,7 +3729,78 @@ static void handle_redirect_clean(int fd, const char *query) {
   sysredirect_json(&h, &sb);
   sb_puts(&sb, "}");
   hh_close(&h);
-  request_home_refresh_quick(); /* from "Use this link": the home screen restarts to show it, as for a link */
+  request_home_refresh_quick(); /* from "Apply": the home screen restarts to show it, as for a link */
+  send_json(fd, 200, &sb);
+  sb_free(&sb);
+}
+
+/* Applied with the Apply button, all users in one request: users=<user>:1,<user>:0,...
+ * account 0: PS+ / Welcome shown per user (id= the tile); the home screen refreshes once, only if something changed.
+ * account 1: offline activation per user (no refresh). */
+static void handle_redirect_user(int fd, const char *query, int account) {
+  char tid[16] = "", users[400] = "";
+  http_query_get(query, "id", tid, sizeof(tid));
+  http_query_get(query, "users", users, sizeof(users));
+  hh_t h;
+  if (hh_open(&h, g_app_db, g_state_db)) {
+    send_error(fd, 500, h.err);
+    return;
+  }
+  h.err[0] = '\0';
+  int rc = 0, changed = 0;
+  char *save = NULL;
+  for (char *it = strtok_r(users, ",", &save); it && !rc; it = strtok_r(NULL, ",", &save)) {
+    char *c = strchr(it, ':');
+    if (!c) continue;
+    *c++ = '\0';
+    char *want = strchr(c, ':'); /* activation: <user>:1:<Account ID> */
+    if (want) *want++ = '\0';
+    /* <user>:1 shown, :0 not shown, :o the user's own value back */
+    rc = account == 2 ? sysredirect_signin(&h, it, *c == '1')
+         : account   ? sysredirect_account(&h, it, *c == '1', want)
+                     : sysredirect_show(&h, tid, it, *c == '1' ? 1 : *c == 'o' ? -1 : 0, &changed);
+  }
+  if (rc) {
+    char err[sizeof(h.err)];
+    snprintf(err, sizeof(err), "%s", h.err[0] ? h.err : "That didn't work, see the log.");
+    hh_close(&h);
+    if (changed) request_home_refresh_quick(); /* what was changed before the error still shows */
+    send_error(fd, 409, err);
+    return;
+  }
+  strbuf_t sb;
+  sb_init(&sb);
+  sb_puts(&sb, "{\"ok\":true,\"tiles\":");
+  sysredirect_json(&h, &sb);
+  sb_puts(&sb, ",\"accounts\":");
+  sysredirect_accounts_json(&h, &sb);
+  sb_puts(&sb, "}");
+  hh_close(&h);
+  if (changed) request_home_refresh_quick();
+  send_json(fd, 200, &sb);
+  sb_free(&sb);
+}
+
+/* offline activation: Use the original, every user HSM activated gets their own values back */
+static void handle_account_reset(int fd) {
+  hh_t h;
+  if (hh_open(&h, g_app_db, g_state_db)) {
+    send_error(fd, 500, h.err);
+    return;
+  }
+  if (sysredirect_accounts_off(&h) < 0) {
+    hh_close(&h);
+    send_error(fd, 409, "Some users' own values couldn't be put back, see the log.");
+    return;
+  }
+  strbuf_t sb;
+  sb_init(&sb);
+  sb_puts(&sb, "{\"ok\":true,\"tiles\":");
+  sysredirect_json(&h, &sb);
+  sb_puts(&sb, ",\"accounts\":");
+  sysredirect_accounts_json(&h, &sb);
+  sb_puts(&sb, "}");
+  hh_close(&h);
   send_json(fd, 200, &sb);
   sb_free(&sb);
 }
@@ -3755,7 +4142,29 @@ static void handle_client(int fd) {
   if (mprep) bulk = 1;
   if (!fsave && !ficon && !cname && !cicon && !cbg && !fbg && !asave && !iinspect && !bulk && !avset && !fontadd) http_drain(fd, &r);
 
-  if (!strcmp(p, "/") || !strcmp(p, "/index.html")) {
+  char sl[8];
+  int sn = sys_lang(sl, sizeof(sl));
+  if (sn >= 0) { /* the console's language from its system setting (its browser doesn't follow a change) */
+    if (strcmp(sl, g_cfg.console_lang)) {
+      hh_log("language: the console is set to %s (system setting %d)", sl, sn);
+      snprintf(g_cfg.console_lang, sizeof(g_cfg.console_lang), "%s", sl);
+      save_settings();
+    }
+  } else if (r.alang[0] && strstr(r.agent, "PlayStation 5")) { /* the console's browser says which language the console is set to */
+    char cl[8];
+    lang_of_header(r.alang, cl, sizeof(cl));
+    if (!cl[0]) snprintf(cl, sizeof(cl), "en"); /* a language we have no list for: English */
+    if (strcmp(cl, g_cfg.console_lang)) {
+      hh_log("language: the console is set to %s (its browser says \"%s\")", cl, r.alang);
+      snprintf(g_cfg.console_lang, sizeof(g_cfg.console_lang), "%s", cl);
+      save_settings();
+    }
+  }
+  if (!strcmp(p, "/i18n.js")) {
+    http_send(fd, 200, "application/javascript; charset=utf-8", I18N_JS, I18N_JS_LEN, "Cache-Control: no-cache\r\n");
+  } else if (!strcmp(p, "/api/lang")) {
+    handle_lang(fd, &r);
+  } else if (!strcmp(p, "/") || !strcmp(p, "/index.html")) {
     send_page(fd, WEBUI_HTML, WEBUI_HTML_LEN);
   } else if (!strcmp(p, "/api/ping")) {
     /* nothing but "the server answers": the launcher app asks this before it trusts a port that accepts connections */
@@ -3772,6 +4181,17 @@ static void handle_client(int fd) {
            r.referer[0] ? r.referer : "(not said)", r.agent[0] ? r.agent : "(not said)");
     front_now(); /* the PS5 has just opened this folder */
     g_folder_opened = 1;
+    {
+      char fid[16] = "";
+      size_t k = 0;
+      for (const char *q = p + 8; *q && k < sizeof(fid) - 1 && (isalnum((unsigned char)*q)); q++) fid[k++] = *q;
+      fid[k] = '\0';
+      if (folders_is_folder(fid)) {
+        pthread_mutex_lock(&g_cover_open_mx);
+        snprintf(g_cover_open, sizeof(g_cover_open), "%s", fid);
+        pthread_mutex_unlock(&g_cover_open_mx);
+      }
+    }
     send_page(fd, FOLDER_HTML, FOLDER_HTML_LEN);
   } else if (!strcmp(p, "/api/folders")) {
     handle_folders(fd);
@@ -3817,6 +4237,14 @@ static void handle_client(int fd) {
     handle_redirect_set(fd, r.query, 1);
   } else if (!strcmp(p, "/api/redirect/clean")) {
     handle_redirect_clean(fd, r.query);
+  } else if (!strcmp(p, "/api/redirect/show")) {
+    handle_redirect_user(fd, r.query, 0);
+  } else if (!strcmp(p, "/api/redirect/account")) {
+    handle_redirect_user(fd, r.query, 1);
+  } else if (!strcmp(p, "/api/redirect/signin")) {
+    handle_redirect_user(fd, r.query, 2);
+  } else if (!strcmp(p, "/api/redirect/account_reset")) {
+    handle_account_reset(fd);
   } else if (!strcmp(p, "/api/usb_audio_list")) {
     handle_usb_audio_list(fd);
   } else if (!strcmp(p, "/api/usb_audio")) {
@@ -3828,7 +4256,7 @@ static void handle_client(int fd) {
   } else if (!strcmp(p, "/api/diag")) {
     handle_diag(fd);
   } else if (!strcmp(p, "/api/log")) {
-    handle_log(fd);
+    handle_log(fd, r.query);
   } else if (!strcmp(p, "/api/icon")) {
     handle_icon(fd, r.query);
   } else if (!strcmp(p, "/api/custom")) {
@@ -3923,6 +4351,8 @@ static void handle_client(int fd) {
     handle_folder_bg_set(fd, &r);
   } else if (!strcmp(p, "/api/folders/delete")) {
     handle_folder_delete(fd, r.query);
+  } else if (post && !strcmp(p, "/api/folders/page")) {
+    handle_folder_page(fd, r.query);
   } else if (!strcmp(p, "/api/folders/take_out")) {
     handle_folder_take_out(fd, r.query);
   } else if (!strcmp(p, "/api/clientlog")) {
@@ -4332,7 +4762,7 @@ static void install_watch(volatile int *stop, const char *tid) {
         snprintf(dstate, sizeof(dstate), "%s", ds);
       }
     }
-    if (sysredirect_clean_on()) { /* the Store clean-up: written again during the install, so the console's redraw at its end shows it */
+    if (sysredirect_clean_any()) { /* the clean-ups: written again during the install, so the console's redraw at its end shows it */
       hh_t ch;
       if (hh_open(&ch, g_app_db, g_state_db) == 0) {
         sysredirect_clean_keep(&ch);
@@ -4638,6 +5068,24 @@ static void *rehide_watchdog(void *arg) {
         g_force_custom = 1;
         snprintf(closed_tid, sizeof(closed_tid), "%s", prev);
         closed = 1;
+      }
+      { /* folder covers with random games: a folder opened, or a game started (each folder's own timer decides) */
+        char opened_f[16];
+        pthread_mutex_lock(&g_cover_open_mx);
+        snprintf(opened_f, sizeof(opened_f), "%s", g_cover_open);
+        g_cover_open[0] = '\0';
+        pthread_mutex_unlock(&g_cover_open_mx);
+        int started = !prev[0] && now[0] && strcmp(now, "PPSA97979");
+        if ((opened_f[0] || started) && !g_import_running) {
+          const char *u = getenv("HH_TIMER_UNIT_S");
+          int unit = u && atoi(u) > 0 ? atoi(u) : 60;
+          hh_t hc;
+          if (hh_open(&hc, g_app_db, g_state_db) == 0) {
+            if (opened_f[0]) folders_cover_event(&hc, opened_f, 1, unit);
+            if (started) folders_cover_event(&hc, NULL, 2, unit);
+            hh_close(&hc);
+          }
+        }
       }
       if (!prev[0] && now[0] && strcmp(now, "PPSA97979") && av_due(av_last)) {
         /* a game starts: the users with a list get another picture now. The console reads the picture again when the home
@@ -4968,7 +5416,7 @@ int main(void) {
     cover_look_startup(); /* log only */
   }
   { /* the profile folder, font, database and background looks are gone: take away the files they left */
-    static const char *gone[] = {"profile_probe.txt", "font_probe.txt", "database_probe.txt", "background_probe.txt"};
+    static const char *gone[] = {"profile_probe.txt", "font_probe.txt", "database_probe.txt", "background_probe.txt", "tile_probe.txt"};
     for (size_t gi = 0; gi < sizeof(gone) / sizeof(gone[0]); gi++) {
       char old[400];
       snprintf(old, sizeof(old), "%s/%s", g_data_dir, gone[gi]);
@@ -5003,14 +5451,21 @@ int main(void) {
     if (getenv("HH_APPINFO_DB")) ai = getenv("HH_APPINFO_DB");
 #endif
     sysredirect_init(g_data_dir, ai);
-    probe_tiles(); /* after the redirect folder is known: it lists the redirected tiles too */
+    probe_saves(); /* read-only: the save databases, for the "unknown" titles of saves of games in folders */
+    {
+      hh_t ch;
+      if (hh_open(&ch, g_app_db, g_state_db) == 0) {
+        folders_cover_event(&ch, NULL, 0, 60); /* a folder cover that shows a game no longer installed is drawn again */
+        hh_close(&ch);
+      }
+    }
     font_init(g_data_dir);
     fw_check(g_data_dir);
   }
   /* safety copies of the home screen database */
   char err[256] = "";
   if (!file_exists(g_backup_orig) && hh_copy_db(g_app_db, g_backup_orig, err, sizeof(err)))
-    plat_notify("Home Screen Manager: backup failed (%s)", err);
+    plat_notify(nt("Home Screen Manager: backup failed (%s)"), err);
   hh_copy_db(g_app_db, g_backup_launch, err, sizeof(err));
 
   {
@@ -5041,11 +5496,29 @@ int main(void) {
   int srv = open_server();
   if (srv < 0) {
     hh_log("startup: port %d is busy, stopping", HH_PORT);
-    plat_notify("Home Screen Manager: port %d is busy.\nRestart the PS5 and try again.", HH_PORT);
+    plat_notify(nt("Home Screen Manager: port %d is busy.\nRestart the PS5 and try again."), HH_PORT);
     return 1;
   }
 
   hh_log("startup: the menu server is listening on port %d", HH_PORT);
+  {
+    char sl[8];
+    int sn = sys_lang(sl, sizeof(sl));
+    if (sn >= 0) {
+      hh_log("language: system setting %d (%s)", sn, sl);
+      if (strcmp(sl, g_cfg.console_lang)) {
+        snprintf(g_cfg.console_lang, sizeof(g_cfg.console_lang), "%s", sl);
+        save_settings();
+      }
+    } else {
+      hh_log("language: the system setting can't be read, the console's browser last said %s", g_cfg.console_lang[0] ? g_cfg.console_lang : "nothing yet");
+    }
+  }
+  {
+    char rl[1600];
+    plat_registry_look(rl, sizeof(rl));
+    hh_log("account look (read only): %s", rl);
+  }
   char ip[64] = "";
   char url[96];
   snprintf(url, sizeof(url), "http://127.0.0.1:%d/", HH_PORT);
@@ -5053,16 +5526,16 @@ int main(void) {
   {
     static start_notes_t sn; /* lives as long as the program: the thread below may use it later */
     sn.delay = g_cfg.start_delay;
-    snprintf(sn.msg, sizeof(sn.msg), "%s", g_cfg.start_msg_on ? g_cfg.start_msg : "");
+    snprintf(sn.msg, sizeof(sn.msg), "%s", g_cfg.start_msg_on ? nt(g_cfg.start_msg) : ""); /* the preset in the menu's language */
     sn.running[0] = 0;
     int have_ip = plat_get_ip(ip, sizeof(ip)) == 0;
     if (g_cfg.quiet_start) {
       hh_log("startup: no notification (switched off in Start-Up Options)");
     } else if (have_ip)
-      snprintf(sn.running, sizeof(sn.running), "Home Screen Manager %s running\nMenu: http://%s:%d%s", HH_VERSION, ip, HH_PORT,
-               g_reapplied ? "\n(re-hid tiles the system restored)" : "");
+      snprintf(sn.running, sizeof(sn.running), nt("Home Screen Manager %s running\nMenu: http://%s:%d%s"), HH_VERSION, ip, HH_PORT,
+               g_reapplied ? nt("\n(re-hid tiles the system restored)") : "");
     else
-      snprintf(sn.running, sizeof(sn.running), "Home Screen Manager %s running on port %d", HH_VERSION, HH_PORT);
+      snprintf(sn.running, sizeof(sn.running), nt("Home Screen Manager %s running on port %d"), HH_VERSION, HH_PORT);
     /* HSM's own notification is either on or off and comes at once; only the message of the user's own waits */
     if (sn.running[0]) plat_notify("%s", sn.running);
     if (sn.delay > 0 && sn.msg[0]) {
@@ -5081,7 +5554,7 @@ int main(void) {
   hh_log("startup: menu mode %d, already running %d, first start since boot %d -> %s",
          g_cfg.open_browser, was_running, first_boot_start, open_menu ? "open menu" : "quiet");
   if (open_menu && plat_launch_browser(url))
-    plat_notify("Home Screen Manager: couldn't open the browser.\nUse http://%s:%d from a phone/PC.",
+    plat_notify(nt("Home Screen Manager: couldn't open the browser.\nUse http://%s:%d from a phone/PC."),
                 ip[0] ? ip : "<PS5-IP>", HH_PORT);
 
   /* keep the home screen de-cluttered after games are played */
@@ -5163,6 +5636,6 @@ int main(void) {
   }
   if (srv >= 0) close(srv);
   unlink(g_alive_path); /* a clean stop */
-  plat_notify("Home Screen Manager closed");
+  plat_notify("%s", nt("Home Screen Manager closed"));
   return 0;
 }
