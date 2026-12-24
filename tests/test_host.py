@@ -664,6 +664,79 @@ def folder_tests(tmp):
     s.stop()
 
 
+def folder_page_tests(tmp):
+    print("folder page: sort drop-down, settings per folder, the folder's games first in the editor")
+    appdb = os.path.join(tmp, "fpage.db")
+    data = os.path.join(tmp, "fpage-data")
+    apps = os.path.join(tmp, "fpage-app")
+    os.makedirs(os.path.join(apps, "PPSA01325"))  # an installed game's folder: its creation time is the install date
+    make_db(appdb)
+    s = Server(appdb, data, {"HH_USER_APP_DIR": apps})
+    code, r = form("/api/folders/save", {"name": "Order", "items": "CUSA01065,PPSA01325,CUSA00900"})
+    fid = r["id"]
+    f = http("GET", "/api/folder?id=" + fid)[1]["folder"]
+    check(f.get("page_own") == {"sort": "", "view": "", "perrow": 0, "cols_compact": 0, "cols_list": 0, "hl": "", "tint": 0, "tint_rand": 0},
+          "a new folder uses the default folder settings (%s)" % (f.get("page_own"),))
+    inst = {i["id"]: i.get("installed_at") for i in f["items"]}
+    check(inst["PPSA01325"] > 0 and inst["CUSA00900"] == 0, "each game carries its install date, 0 when unknown (%s)" % inst)
+    for k, v in (("sort", "name_desc"), ("sort", "installed_asc"), ("sort", "custom"), ("view", "compact"), ("perrow", "8"),
+                 ("cols_compact", "2"), ("cols_list", "3"), ("hl", "blue")):
+        code, _ = http("POST", "/api/folders/page?id=%s&key=%s&value=%s" % (fid, k, v))
+        got = http("GET", "/api/folder?id=" + fid)[1]["folder"]["page_own"][k]
+        check(code == 200 and str(got) == v, "%s = %s is kept on the console" % (k, v))
+    for k, v in (("sort", "bogus"), ("view", "tiles"), ("perrow", "4"), ("cols_list", "9"), ("hl", "pink"), ("color", "red")):
+        check(http("POST", "/api/folders/page?id=%s&key=%s&value=%s" % (fid, k, v))[0] == 400, "refused: %s = %s" % (k, v))
+    check(http("POST", "/api/folders/page?id=PPSA01325&key=sort&value=custom")[0] == 400, "a game id is not a folder")
+    check(http("POST", "/api/folders/page?id=HHFD00099&key=sort&value=custom")[0] == 409, "a folder that doesn't exist")
+    check(http("GET", "/api/folders/page?id=%s&key=sort&value=name_asc" % fid)[0] != 200, "only POST changes it")
+    code, r = form("/api/folders/save", {"id": fid, "name": "Order", "items": "CUSA00900,CUSA01065,PPSA01325"})
+    f = http("GET", "/api/folder?id=" + fid)[1]["folder"]
+    check([i["id"] for i in f["items"]] == ["CUSA00900", "CUSA01065", "PPSA01325"] and f["page_own"]["sort"] == "custom" and f["page_own"]["view"] == "compact",
+          "a new order from the editor is kept, and saving the folder keeps its page settings")
+    http("POST", "/api/folders/page?id=%s&key=view&value=" % fid)
+    http("POST", "/api/folders/page?id=%s&key=perrow&value=" % fid)
+    f = http("GET", "/api/folder?id=" + fid)[1]["folder"]
+    check(f["page_own"]["view"] == "" and f["page_own"]["perrow"] == 0 and f["page_own"]["hl"] == "blue", "an empty value = the default folder settings again, the others stay")
+    page = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web", "folder.html")).read()
+    check('id="smenu"' in page and "function setSort(" in page and "['installed_asc', 'Install Date', '&#8593;']" in page and 'id="dirBtn"' not in page,
+          "Sort by is one drop-down with each order up and down, no extra arrow button")
+    check(page.count(">Default<") >= 4 and "/api/folders/page?id=" in page and "function cur(k) { return own[k] ? own[k] : DEF[k]; }" in page,
+          "each menu starts with Default; the folder's own choices come first")
+    check("localStorage.setItem" not in page.split("function setOwn")[1].split("function byName")[0], "the choices are kept on the console, not in the browser")
+    idx = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web", "index.html")).read()
+    rp = idx.split("function renderPicker")[1].split("function togglePick")[0]
+    check("list = ord.concat(rest);" in rp and "pickbrk" in rp and "fmOrdCtrl(fm.items.indexOf(t.id))" in rp and "function moveFmItem(" in idx,
+          "the editor shows the folder's games first in their order with ▲▼, the rest on a new row")
+    # the colour inside the folder
+    check(http("POST", "/api/folders/page?id=%s&key=tint&value=1" % fid)[0] == 200 and http("GET", "/api/folder?id=" + fid)[1]["folder"]["page_own"]["tint"] == 1,
+          "the folder's colour as the background inside it is kept")
+    check(http("POST", "/api/folders/page?id=%s&key=tint&value=2" % fid)[0] == 400, "only on or off")
+    check(http("POST", "/api/folders/page?id=%s&key=tint_rand&value=1" % fid)[0] == 200 and http("GET", "/api/folder?id=" + fid)[1]["folder"]["page_own"]["tint_rand"] == 1,
+          "the random colour inside the folder is kept too")
+    check("cover_cur_color" in http("GET", "/api/folder?id=" + fid)[1]["folder"], "the folder page gets the colour the cover has now")
+    check('id="fmTintRandRow"' in idx and "fmTintRandRow').style.display = fm.coverColor && !own ? '' : 'none';" in idx,
+          "Also use the random colour inside this folder shows only while Random colour is ticked")
+    check("rnd = po.tint && po.tint_rand && f.cover_color && PAL[f.cover_cur_color || f.color]" in page, "the folder page uses the cover's random colour only when both boxes are ticked")
+    check('id="fmTint"' in idx and "Also use this color as background color inside this folder" in idx and "tcb.disabled = !tintOk;" in idx,
+          "the editor has the checkbox, greyed out for PS5 style and no colour")
+    check("if (fm.orderMoved && fm.sort !== 'custom') post('/api/folders/page?id=' + j.id + '&key=sort&value=custom'" in idx and "fm.orderMoved = true;" in idx,
+          "a new order from the ▲▼ arrows switches the folder page to Sort by: Custom when the folder is saved")
+    check("function tint(f)" in page and "(po.tint && PAL[f.color])" in page and 'html.tint[data-theme="light"] body' in page,
+          "the folder page uses the folder's colour as its background, in dark and light mode")
+    # a backup keeps them
+    http("POST", "/api/folders/page?id=%s&key=sort&value=name_desc" % fid)
+    import io, zipfile
+    with urllib.request.urlopen(urllib.request.Request(BASE + "/api/export"), timeout=60) as resp:
+        z = resp.read()
+    fj = json.loads(zipfile.ZipFile(io.BytesIO(z)).read("folders.json"))
+    check([x for x in fj if x["name"] == "Order"][0].get("page", {}).get("sort") == "name_desc" and [x for x in fj if x["name"] == "Order"][0]["page"].get("tint") == 1,
+          "the backup carries each folder's page settings")
+    code, _ = http("POST", "/api/folders/delete?id=" + fid)
+    sdb = [os.path.join(dp, f) for dp, _, fs in os.walk(data) for f in fs if f == "state.db"]
+    check(sdb and q(sdb[0], "SELECT count(*) FROM folder_page")[0][0] == 0, "deleting the folder removes its page settings")
+    s.stop()
+
+
 def multi_folder_tests(tmp):
     print("games in several folders")
     appdb = os.path.join(tmp, "multi.db")
@@ -997,13 +1070,13 @@ def startup_mode_tests(tmp):
     # the menu's collapsible sections, in order, and what is in each
     m = menu.decode()
     def sec(sid):
-        a = m.index('<details class="section" id="%s">' % sid)
+        a = m.index('<details class="section" id="%s"' % sid)
         return a, m.index("</details>", a)
     order = ["hideOpts", "updSettings", "adv"]
     spans = [sec(i) for i in order]
     check(all(spans[i][1] < spans[i + 1][0] for i in range(2)), "the three sections follow each other, none inside another")
     titles = [m[a:b].split('<span class="sumh">')[1].split("</span>")[0] for a, b in spans]
-    check(titles == ["Folder and Tile Options", "Update Settings", "Troubleshooting &amp; More"],
+    check(titles == ["Folder and Tile Options", "Update Settings", "Advanced Settings"],
           "their titles")
     check("Updates &amp; advanced options" not in m, "the old combined section is gone")
     def has(i, ids):
@@ -2451,7 +2524,7 @@ def folder_page_options_tests(tmp):
     fid = r["id"]
 
     def page(header, bar, edit, names=True):
-        return {"header": header, "bar": bar, "edit": edit, "names": names}
+        return {"header": header, "bar": bar, "edit": edit, "names": names, "hl": "ps5"}
 
     st = http("GET", "/api/status")[1]["settings"]
     check(st["folder_header"] is True and st["folder_bar"] is True and st["folder_edit"] is True,
@@ -2541,8 +2614,8 @@ def folder_colours_tests(tmp):
     menu = http("GET", "/", raw=True)[1].decode()
     block = re.search(r"var COLORS = \[(.*?)\];", menu, re.S).group(1)
     swatches = re.findall(r"\['(\w+)', '(#[0-9a-f]{6})'\]", block)
-    check([n for n, _ in swatches] == ["blue", "purple", "red", "orange", "green", "teal", "gray", "darkgray", "black"],
-          "the menu offers see-through, the seven colours it had, and dark gray and black after gray")
+    check([n for n, _ in swatches] == ["ps5", "white", "gold", "psblue", "blue", "purple", "red", "orange", "green", "teal", "gray", "darkgray", "black"],
+          "the menu offers see-through, PS5 style, White, Gold, PlayStation Blue and the colours it had")
 
     code, r = form("/api/folders/save", {"name": "Colours", "color": "blue", "items": "PPSA01325"})
     fid = r["id"]
@@ -3007,6 +3080,7 @@ def backup_tests(tmp):
     check(post_bytes("/api/custom/bg?id=PPSA01325", jpg)[0] == 200, "set up: a custom background")
     check(form("/api/arrange/save", {"items": fid_media + "," + fid_sports + ",PPSA02000", "pinned": ""})[0] == 200, "set up: a saved order")
     check(http("POST", "/api/settings?show_running=1")[0] == 200, "set up: a setting")
+    check(http("POST", "/api/folders/page?id=%s&key=view&value=list" % fid_sports)[0] == 200, "set up: a folder page setting")
 
     print("  export")
     with urllib.request.urlopen(urllib.request.Request(BASE + "/api/export"), timeout=60) as resp:
@@ -3094,6 +3168,8 @@ def backup_tests(tmp):
     by_name = {f["name"]: f for f in fl["folders"]}
     check(set(by_name) == {"Existing", "Sports", "Media"}, "the folders are added next to the one that was there")
     sports, media = by_name["Sports"], by_name["Media"]
+    sp_own = http("GET", "/api/folder?id=" + sports["id"])[1]["folder"]["page_own"]
+    check(sp_own["view"] == "list" and http("GET", "/api/folder?id=" + media["id"])[1]["folder"]["page_own"]["view"] == "", "the import keeps each folder's page settings (%s)" % (sp_own,))
     check([i["id"] for i in sports["items"]] == ["PPSA01325", "CUSA00900"] and sports["color"] == "red" and sports["custom_icon"], "Sports: its games (the missing one skipped), colour and own picture")
     check(sports.get("custom_bg") is True or sports.get("custom_bg") is None, "and its background")
     check(media["tab"] == "media" and [i["id"] for i in media["items"]] == ["CUSA01065"], "Media: on the media tab with its game")
@@ -3193,12 +3269,14 @@ def menu_new_sections_tests(tmp):
     code, fh = http("GET", "/folder/HHFD00001", raw=True)
     s.stop()
     m = html.decode()
-    order = [m.index('id="%s"' % i) for i in ("mainSec", "hideOpts", "bgSec", "avSec", "muSec", "nmSec", "rdSec", "startOpts", "updSettings", "expImp", "adv")]
-    check(order == sorted(order), "the sections run: Folders and Tiles, Folder and Tile Options, Wallpapers, Profile Pictures, Music, Game names, Redirect Where System Tiles Open, Start-Up Options, Update Settings, Export & Import, Troubleshooting & More")
+    order = [m.index('id="%s"' % i) for i in ("mainSec", "hideOpts", "rdSec", "bgSec", "avSec", "muSec", "nmSec", "startOpts", "updSettings", "expImp", "adv")]
+    check(order == sorted(order), "the sections run: Folders and Tiles, Folder and Tile Options, PS Store, PS+ and Welcome Hub Tiles, Wallpapers, Profile Pictures, Music, Game names, Start-Up Options, Update Settings, Export & Import, Advanced Settings")
     titles = dict(re.findall(r'<details class="section" id="(\w+)">\s*<summary><span class="sumh">([^<]+)</span>', m))
     check(titles == {"mainSec": "Folders and Tiles", "hideOpts": "Folder and Tile Options", "bgSec": "Wallpapers",
                      "nmSec": "Clean Up Game Names", "startOpts": "Start-Up Options", "updSettings": "Update Settings", "expImp": "Export &amp; Import",
-                     "adv": "Troubleshooting &amp; More"}, "the sections have the names we chose (%s)" % titles)
+                     }, "the sections have the names we chose (%s)" % titles)
+    check('<details class="section" id="adv" ontoggle="if(this.open)accLoad()">\n    <summary><span class="sumh">Advanced Settings</span>' in m and "Troubleshooting" not in m,
+          "Troubleshooting & More is called Advanced Settings now")
     check("<details open" not in m and 'id="bulk"' not in m, "every section is closed when the page opens, and Bulk changes is gone")
     check("It only does everything you want with your PS5 home screen." in m and "Hide games, apps and system tiles from your home screen" not in m, "the line under the header is the new one")
     check("An updated version has been found." in m, "the update status line says so when a newer version was found")
@@ -3245,18 +3323,18 @@ def menu_new_sections_tests(tmp):
     check(sec.index("Choose from PS5 USB Drive") > sec.index('id="impAttn"'), "and it sits above the import controls")
     check("function impDraw" in m and "fmtElapsed(s)" in m and "' · folder '" in m, "the import shows a timer and the folder count")
     adv = m[m.index('id="adv"'):]
-    check("copyLog(this)" in adv and ">Copy log</button>" in adv and adv.index(">Diagnostics</button>") < adv.index(">Copy log</button>") < adv.index("Download original backup"),
-          "Copy log is in Troubleshooting & More, next to Diagnostics")
+    check('href="/api/log?download=1"' in adv and ">Download the log</a>" in adv and adv.index(">Diagnostics</button>") < adv.index(">Download the log</a>") < adv.index("Download original backup"),
+          "Download the log is in Advanced Settings, next to Diagnostics")
     check("function checkedMessage" not in m and "updNote" in m and "function updErr" in m,
           "Update Settings shows its results in its status line, not in the bar at the top")
     check("usbCheckOnOpen" not in m and "usb_only" not in m and "/api/update/install" not in m and "/api/update/upload" not in m,
           "the page no longer looks on USB drives or installs anything")
     check('id="repoDefault"' in m, "the repository setting tells what the default is")
-    check('<div id="toast"></div>' in m and "function toast(" in m and "toast('Log copied (' + lines + ' lines)')" in m and "toast('Backup written to the USB drive: '" in m,
-          "Copy log and the USB export show a small pop-up near the bottom of the screen")
+    check('<div id="toast"></div>' in m and "function toast(" in m and "toast('Backup written to the USB drive: '" in m,
+          "the USB export shows a small pop-up near the bottom of the screen")
     check("Highlight the first tile" not in m and "highlight_first" not in m, "the first tile highlight is gone")
     fnames = ["updCheck", "saveRepo", "exportUsb",
-              "impUsbList", "impDone", "reloadShell", "quitApp", "unhideAll", "restore", "copyLog", "diag"]
+              "impUsbList", "impDone", "reloadShell", "quitApp", "unhideAll", "restore", "diag"]
     still = []
     for fn in fnames:
         i = m.index("function %s(" % fn)
@@ -4811,6 +4889,288 @@ def redirect_tests(tmp):
     s.stop()
 
 
+def tile_show_tests(tmp):
+    print("PS+ and Welcome shown per user, the Welcome values, their clean-up, offline account activation")
+    d, db, env, ids = bulk_setup(tmp, "ts", 0)
+    WEL = "NPXS40063"
+    for col, typ in (("installStatus", "INTEGER"), ("contentStatus", "INTEGER"), ("viewCategory", "TEXT"), ("categoryType", "INTEGER"),
+                     ("localConceptId", "TEXT"), ("hubAppUri", "TEXT"), ("pprHubAppUri", "TEXT"), ("pprDeeplinkUri", "TEXT")):
+        qx(db, f"ALTER TABLE tbl_contentinfo ADD COLUMN {col} {typ}")
+    qx(db, "INSERT INTO tbl_contentinfo(titleId, titleName, dispLocation, AppInfoJson, installStatus, hubAppUri) VALUES(?,?,?,?,?,?)",
+       WEL, "Explore", 0, "{}", 2, "pshome:explorehub")
+    for u in USERS:
+        qx(db, f'ALTER TABLE "tbl_iconinfo_{u}" ADD COLUMN hubAppUri TEXT')
+        qx(db, f'UPDATE "tbl_iconinfo_{u}" SET visible=0, hubAppUri=\'psplus:browse\' WHERE titleId=?', PLUS)
+        qx(db, f'DELETE FROM "tbl_group_{u}" WHERE itemId=?', PLUS)
+    qx(db, f'INSERT INTO "tbl_iconinfo_{USERS[0]}"(titleId, titleName, localConceptId, dispLocation, visible, pinnedStatus, lastAccessIndex, installStatus, emsDeletedFlag) VALUES(?,?,?,?,?,?,?,?,?)',
+       WEL, "Welcome", "cid:local:" + WEL, 0x8A, 0, 2, 1, 2, 0)
+    wel_own = q(db, "SELECT titleName, installStatus, dispLocation, contentStatus, viewCategory, categoryType, localConceptId FROM tbl_contentinfo WHERE titleId=?", WEL)[0]
+    # the console names the user tables with the user number in decimal (0461557740 is the user folder 1b82cfec)
+    UD = ["0461557740", "0123456789"]
+    for t in [r[0] for r in q(db, "SELECT name FROM sqlite_master WHERE type='table'")]:
+        for u, ud in zip(USERS, UD):
+            if t.endswith("_" + u):
+                qx(db, f'ALTER TABLE "{t}" RENAME TO "{t[:-len(u)]}{ud}"')
+    qx(db, "UPDATE tbl_contentinfo SET pprDeeplinkUri='orig:wel' WHERE titleId=?", WEL)  # a launch link, so a link can be set
+    accf = os.path.join(tmp, "ts-accounts.txt")
+    regf = os.path.join(tmp, "ts-registry.txt")
+    privh = os.path.join(tmp, "ts-priv-home")
+    os.makedirs(privh)
+    open(accf, "w").write("1\tBilly\t0c9db37f4a490f92\tnp\t4098\n2\tfred\t0000000000000000\t\t65536\n")
+    names = "0x%08X=Billy;0x%08X=fred" % (int(UD[0]), int(UD[1]))
+    env = dict(env, HH_USER_NAMES=names, HH_TEST_ACCOUNTS=accf, HH_TEST_REGISTRY=regf, HH_PRIV_HOME=privh)
+    data = os.path.join(d, "data")
+    s = Server(db, data, env)
+    lg = lambda: http("GET", "/api/log", raw=True)[1].decode()
+    vis = lambda tid: [r[0] for u in UD for r in q(db, f'SELECT visible FROM "tbl_iconinfo_{u}" WHERE titleId=?', tid)]
+    tile = lambda j, tid: [t for t in j["tiles"] if t["id"] == tid][0]
+    pg = http("GET", "/", raw=True)[1].decode()
+    check(">&nbsp; Show this tile on the home screen</label>" in pg and "id=\"rdShow' + i + '\"" in pg and "/api/redirect/show?id=" in pg,
+          "the menu has the Show checkmark")
+    adv = pg[pg.index('id="adv"'):]
+    check('<h3 class="avh">Offline Account Activation</h3>' in adv and "<b>!ATTENTION!</b> Activating a user account changes the Account ID" in adv and "function accDraw()" in pg
+          and "Offline account activation" not in pg and "function rdAccApply" not in pg,
+          "offline activation sits in Advanced Settings, with its description and the attention box, and is gone from the tiles section")
+    check("&nbsp; Activate Account</label>'" in pg and "'<div class=\"inline\" id=\"accIdRow' + k + '\"" in pg and "(on ? 'Deactivate' : 'Activate')" in pg and "<b>Account Active</b>" in pg
+          and "(a.signinOurs ? 'Undo Fake Sign-In' : 'Fake Sign-In')" in pg and "<b>Signed In</b>" in pg and "var deact = own || a.signinOurs || !a.found, fake = !a.found || !on || (son && !a.signinOurs);" in pg,
+          "one box per user: Activate Account with the Account ID and Activate / Deactivate, then Fake Sign-In / Undo Fake Sign-In, greyed out where it can't be used")
+    check("onchange=\"rdShow" not in pg and "shows.push(" in pg and "sb.checked = linkNow ||" in pg,
+          "ticking does nothing by itself: applied with Apply; a chosen link ticks Show by itself")
+    check("toast(wg ? 'Choose a link or tick Display Welcome Hub Widgets first.' : 'Choose a link first.', 5000, 'err');" in pg and "if (showChange && showOn && !url && !t.custom && !widgets)" in pg,
+          "Show alone is refused: it needs a link (Welcome: or the widgets)")
+    check("<b>Redirect Tile</b>" in pg and "<b>Welcome Hub Widgets (FW 10.00 and up)</b>" in pg and "Display Welcome Hub Widgets (needs an activated and signed in user. Please do so in the Advanced Settings)" in pg
+          and "return rdAccounts.some(function (a) { return a.active && a.signedin; });" in pg and "w.disabled = v !== '' || !sb || (!ready && !w.checked);" in pg,
+          "Welcome: the redirect box and the widgets box, a link or the widgets, the widgets only with an activated and signed-in user")
+    check("<span class=\"rdno\">This tile cannot be shown on your console</span>" in pg, "PS+ / Welcome without a launch link: only the line that it can't be shown")
+    check(">Apply</button>" in pg and "Use this link" not in pg, "the button is called Apply")
+    check("id=\"rdClean' + i + '\"" in pg and "Clean up the Playstation Plus background. This removes the \"Go online to discover PS+\"" in pg and "Clean up the Welcome Hub background. This removes the" in pg, "every tile has its clean-up checkbox, with its own text")
+    check("Tick Show this tile on the home screen first." in pg and "Press Use the original first: the link and the clean-up only go with the tile shown." in pg and "loadList(); /* a tile shown" in pg,
+          "one Show the tile box for all users; a link or the clean-up only with it ticked, taking it away needs Use the original first; Folders and Tiles follows at once")
+    j = http("GET", "/api/redirect")[1]
+    check(tile(j, STORE).get("users") is None, "the Store tile has no show checkmarks")
+    byid = lambda us: {u["id"]: u for u in us}
+    pu = byid(tile(j, PLUS)["users"])
+    check([(pu[u]["name"], pu[u]["row"], pu[u]["shown"]) for u in UD] == [("Billy", True, False), ("fred", True, False)],
+          "PS+: both users have the tile, shown with their names, not shown (%s)" % (pu,))
+    wu = byid(tile(j, WEL)["users"])
+    check([(wu[u]["row"], wu[u]["shown"]) for u in UD] == [(True, False), (False, False)], "Welcome: only the first user has a row (%s)" % (wu,))
+    check(PLUS not in [t["id"] for t in http("GET", "/api/list")[1]["tiles"]], "set up: PS+ isn't in Folders and Tiles while not shown")
+
+    code, j = http("POST", "/api/redirect/show?id=%s&users=%s:1" % (PLUS, UD[0]))
+    check(code == 200 and vis(PLUS) == [1, 0] and byid(tile(j, PLUS)["users"])[UD[0]]["shown"], "PS+ shown for the first user only (%s)" % (vis(PLUS),))
+    check("tile shown: %s for user %s: shown" % (PLUS, UD[0]) in lg(), "the log says so")
+    check(PLUS in [t["id"] for t in http("GET", "/api/list")[1]["tiles"]], "a shown tile is in Folders and Tiles")
+    pg = http("GET", "/", raw=True)[1].decode()
+    check("(t.id === 'NPXS40037' || t.id === 'NPXS40063') ? ''" in pg, "Folders and Tiles has no Hide button for PS+ and Welcome")
+    qx(db, f'UPDATE "tbl_iconinfo_{UD[0]}" SET visible=0 WHERE titleId=?', PLUS)
+    check(wait_for(lambda: vis(PLUS) == [1, 0], 14), "the console turned it off again: the regular check shows it again")
+    check("the console had changed %s for user %s to not shown, written again" % (PLUS, UD[0]) in lg(), "and the log says so")
+    code, j = http("POST", "/api/redirect/show?id=%s&users=%s:o" % (PLUS, UD[0]))
+    check(code == 200 and vis(PLUS) == [0, 0] and not os.path.exists(os.path.join(data, "redirect", PLUS + ".show")),
+          "unticked: the user's own value is back and nothing is kept")
+
+    n0 = lg().count("tile shown:")
+    code, j = http("POST", "/api/redirect/show?id=%s&users=%s:1,%s:1" % (PLUS, UD[0], UD[1]))
+    check(code == 200 and vis(PLUS) == [1, 1] and lg().count("tile shown:") == n0 + 2, "both users in one Apply (%s)" % (vis(PLUS),))
+    n0 = lg().count("tile shown:")
+    code, j = http("POST", "/api/redirect/show?id=%s&users=%s:1" % (PLUS, UD[0]))
+    check(code == 200 and lg().count("tile shown:") == n0, "an Apply that changes nothing logs nothing")
+    http("POST", "/api/redirect/show?id=%s&users=%s:0,%s:0" % (PLUS, UD[0], UD[1]))
+    code, j = http("POST", "/api/redirect/show?id=%s&users=%s:1" % (WEL, UD[1]))
+    check(code == 409 and "no %s tile" % WEL in j.get("error", ""), "a user with no Welcome tile: refused, nothing is added (%s)" % (j,))
+    check(len(q(db, f'SELECT 1 FROM "tbl_iconinfo_{UD[1]}" WHERE titleId=?', WEL)) == 0, "no row was added")
+    code, j = http("POST", "/api/redirect/show?id=%s&users=%s:1" % (WEL, UD[0]))
+    wel = q(db, "SELECT titleName, installStatus, dispLocation, contentStatus, viewCategory, categoryType, localConceptId FROM tbl_contentinfo WHERE titleId=?", WEL)[0]
+    check(code == 200 and vis(WEL) == [1] and wel == ("Welcome", 0, 147, 0, "game", 67108864, "cid:local:" + WEL),
+          "Welcome shown: the Welcome Hub values are written (%s)" % (wel,))
+    check("welcome: the Welcome values written" in lg(), "the log says so")
+    qx(db, "UPDATE tbl_contentinfo SET dispLocation=0 WHERE titleId=?", WEL)
+    check(wait_for(lambda: q(db, "SELECT dispLocation FROM tbl_contentinfo WHERE titleId=?", WEL)[0][0] == 147, 14), "a value the console changes is written again")
+    check("the console had changed the Welcome values, written again" in lg(), "and the log says so")
+    http("POST", "/api/redirect/show?id=%s&users=%s:0" % (WEL, UD[0]))
+    wel = q(db, "SELECT titleName, installStatus, dispLocation, contentStatus, viewCategory, categoryType, localConceptId FROM tbl_contentinfo WHERE titleId=?", WEL)[0]
+    check(vis(WEL) == [0] and wel == wel_own and not os.path.exists(os.path.join(data, "redirect", WEL + ".welcome.orig")),
+          "unticked: the tile's own values are back exactly (%s)" % (wel,))
+    # a copy an older build made under a redirect's name: that name is not put back
+    http("POST", "/api/redirect/show?id=%s&users=%s:1" % (WEL, UD[0]))
+    wf = os.path.join(data, "redirect", WEL + ".welcome.orig")
+    kept = open(wf).read().splitlines(True)
+    open(wf, "w").write("".join(("tbl_contentinfo\ttitleName\t'Trophies'\n" if l.split("\t")[1] == "titleName" else l) for l in kept))
+    http("POST", "/api/redirect/show?id=%s&users=%s:0" % (WEL, UD[0]))
+    check(q(db, "SELECT titleName FROM tbl_contentinfo WHERE titleId=?", WEL)[0][0] == "Welcome" and not os.path.exists(wf),
+          "a saved name from the redirect list (Trophies) is not put back as the Welcome tile's name")
+    check(any("titleName" in l for l in kept) and q(db, "SELECT installStatus FROM tbl_contentinfo WHERE titleId=?", WEL)[0][0] == wel_own[1], "the other values are put back as before")
+    qx(db, "UPDATE tbl_contentinfo SET titleName=? WHERE titleId=?", wel_own[0], WEL)
+    check(http("POST", "/api/redirect/show?id=%s&users=%s:1" % (STORE, UD[0]))[0] == 409, "the Store tile can't be shown or taken away")
+
+    code, j = http("POST", "/api/redirect/clean?id=%s&on=1" % PLUS)
+    hub = lambda: [r[0] for u in UD for r in q(db, f'SELECT hubAppUri FROM "tbl_iconinfo_{u}" WHERE titleId=?', PLUS)]
+    check(code == 200 and tile(j, PLUS)["clean"] and not tile(j, STORE)["clean"] and hub() == [None, None], "PS+ cleaned up on its own (%s)" % (hub(),))
+    check("tile clean-up: %s cleaned up" % PLUS in lg(), "the log says so")
+    http("POST", "/api/redirect/clean?id=%s&on=0" % PLUS)
+    check(hub() == ["psplus:browse"] * 2, "off: its own hub link is back")
+    check(http("POST", "/api/redirect/clean?id=CUSA00900&on=1")[0] == 400, "only the three tiles can be cleaned up")
+
+    acc = lambda: open(accf).read()
+    a = http("GET", "/api/redirect")[1]["accounts"]
+    check(sorted((x["name"], x["found"], x["active"], x["ours"]) for x in a) == [("Billy", True, True, False), ("fred", True, False, False)],
+          "the accounts: Billy activated by the console, fred not (%s)" % (a,))
+    base = 0
+    for ch in "fred":
+        base = (0x100000001b3 * (base ^ ord(ch))) & 0xffffffffffffffff
+    check({x["name"]: x["account"] for x in a} == {"Billy": "0c9db37f4a490f92", "fred": "%016x" % base}, "the menu gets each user's Account ID, for fred the one Activate would write (%s)" % (a,))
+    code, j = http("POST", "/api/redirect/account?users=%s:1:12ab" % UD[1])
+    check(code == 409 and "16 characters" in j.get("error", "") and "2\tfred\t0000000000000000\t\t65536" in acc() and not os.path.exists(os.path.join(data, "redirect", "account_2.orig")),
+          "a wrong Account ID is refused and nothing is written")
+    code, j = http("POST", "/api/redirect/account?users=%s:1:0123456789abcdef" % UD[1])
+    check(code == 200 and "2\tfred\t0123456789abcdef\tnp\t4098" in acc(), "a typed Account ID is the one written (%s)" % (acc(),))
+    code, j = http("POST", "/api/redirect/account?users=%s:0" % UD[1])
+    check(code == 200 and "2\tfred\t0000000000000000\t\t65536" in acc(), "and deactivating puts fred's own values back")
+    code, j = http("POST", "/api/redirect/account?users=%s:1" % UD[1])
+    check(code == 200 and "2\tfred\t%016x\tnp\t4098" % base in acc() and {x["name"]: x["ours"] for x in j["accounts"]} == {"Billy": False, "fred": True},
+          "fred activated: account made from the name, type np, flags 4098 (%s)" % (acc(),))
+    check("account: fred (slot 2) activated offline: written" in lg() and "read back: correct" in lg(), "the log says so, and that the values read back correctly")
+    check(http("POST", "/api/redirect/account?users=%s:0" % UD[0])[0] == 409 and "0c9db37f4a490f92\tnp\t4098" in acc(),
+          "Billy, activated by the console, is left alone")
+    code, j = http("POST", "/api/redirect/account?users=%s:0" % UD[1])
+    check(code == 200 and "2\tfred\t0000000000000000\t\t65536" in acc() and not os.path.exists(os.path.join(data, "redirect", "account_2.orig")),
+          "unticked: fred's own values are back exactly (%s)" % (acc(),))
+
+    # Use the original on a tile: every user's own shown value back (no link needed); and under offline activation
+    pg = http("GET", "/", raw=True)[1].decode()
+    check("t.custom || t.clean || t.shownOurs" in pg and "'s account has been activated.'" in pg and "'s account has been deactivated.'" in pg and "infoBox(msg);" in pg,
+          "the menu has Use the original for the shown tiles; activation says in a pop-up what was done")
+    http("POST", "/api/redirect/show?id=%s&users=%s:1,%s:1" % (PLUS, UD[0], UD[1]))
+    check(tile(http("GET", "/api/redirect")[1], PLUS)["shownOurs"] is True, "set up: PS+ shown for both users")
+    code, j = http("POST", "/api/redirect/reset?id=" + PLUS)
+    check(code == 200 and vis(PLUS) == [0, 0] and tile(j, PLUS)["shownOurs"] is False, "Use the original: both users have their own value back (%s)" % (vis(PLUS),))
+    http("POST", "/api/redirect/show?id=%s&users=%s:1" % (WEL, UD[0]))
+    code, j = http("POST", "/api/redirect/reset?id=" + WEL)
+    wel = q(db, "SELECT titleName, installStatus, dispLocation, contentStatus, viewCategory, categoryType, localConceptId FROM tbl_contentinfo WHERE titleId=?", WEL)[0]
+    check(code == 200 and vis(WEL) == [0] and wel == wel_own, "Use the original on Welcome: not shown, and its own values back (%s)" % (wel,))
+    http("POST", "/api/redirect/account?users=%s:1" % UD[1])
+    code, j = http("POST", "/api/redirect/account_reset")
+    check(code == 200 and "2\tfred\t0000000000000000\t\t65536" in acc() and "0c9db37f4a490f92\tnp\t4098" in acc() and not any(x["ours"] for x in j["accounts"]),
+          "Use the original under offline activation: fred's own values back, Billy untouched (%s)" % (acc(),))
+
+    # the Welcome name: a redirect's name and the Welcome values don't undo each other, in either order
+    wname = lambda: q(db, "SELECT titleName FROM tbl_contentinfo WHERE titleId=?", WEL)[0][0]
+    qx(db, "UPDATE tbl_contentinfo SET titleName='Welcome' WHERE titleId=?", WEL)  # as on the console: both tables say Welcome
+    own_name = "Welcome"
+    http("POST", "/api/redirect/set?id=%s&url=pstc%%3Abrowse&name=Trophies" % WEL)
+    http("POST", "/api/redirect/show?id=%s&users=%s:1" % (WEL, UD[0]))
+    check(wname() == "Trophies", "a redirect name first: showing Welcome leaves that name (%s)" % (wname(),))
+    li = [t for t in http("GET", "/api/list")[1]["tiles"] if t["id"] == WEL]
+    check(li and li[0]["name"] == "Trophies" and li[0].get("rd_own") == "Welcome", "Folders and Tiles gets the tile's own name too, for \"Welcome (opens Trophies)\" (%s)" % (li,))
+    http("POST", "/api/redirect/reset?id=" + WEL)
+    check(wname() == own_name and vis(WEL) == [0], "Use the original: the tile's own name is back (%s)" % (wname(),))
+    http("POST", "/api/redirect/show?id=%s&users=%s:1" % (WEL, UD[0]))
+    http("POST", "/api/redirect/set?id=%s&url=pstc%%3Abrowse&name=Trophies" % WEL)
+    http("POST", "/api/redirect/reset?id=" + WEL)
+    check(wname() == own_name and vis(WEL) == [0], "shown first, then a redirect name, then Use the original: the own name is back too (%s)" % (wname(),))
+    # a rename from before: the redirect's name wins while it is set, the rename is back after Use the original
+    http("POST", "/api/redirect/show?id=%s&users=%s:1" % (WEL, UD[0]))
+    form("/api/custom/name?id=" + WEL, {"name": "My Welcome"})
+    http("POST", "/api/redirect/set?id=%s&url=pstc%%3Abrowse&name=Trophies" % WEL)
+    time.sleep(8)
+    check(wname() == "Trophies" and "custom %s: put back" % WEL not in lg().split("now opens pstc:browse")[-1], "the redirect's name wins over the rename, the regular check doesn't fight it (%s)" % (wname(),))
+    http("POST", "/api/redirect/reset?id=" + WEL)
+    check(wname() == "My Welcome", "Use the original: the rename is back (%s)" % (wname(),))
+    http("POST", "/api/custom/name?id=%s&reset=1" % WEL)
+    s.stop()
+    qx(db, "UPDATE tbl_contentinfo SET titleName='Trophies' WHERE titleId=?", WEL)  # what an earlier test build left
+    s = Server(db, data, env)
+    check(wname() == "Welcome" and 'welcome: the tile\'s name in tbl_contentinfo was "Trophies"' in lg(),
+          "start-up: a name an earlier build left is set back to the tile's own (%s)" % (wname(),))
+    qx(db, "UPDATE tbl_contentinfo SET titleName=? WHERE titleId=?", wel_own[0], WEL)
+
+    # fake sign-in, only in the chosen user's own values
+    reg = lambda: dict(l.split("\t", 1) for l in open(regf).read().splitlines()) if os.path.exists(regf) else {}
+    fdir = os.path.join(privh, "%x" % int(UD[1]))
+    code, j = http("POST", "/api/redirect/signin?users=%s:1" % UD[1])
+    check(code == 409 and "Activate the account first" in j.get("error", ""), "a fake sign-in needs the account activated")
+    http("POST", "/api/redirect/account?users=%s:1" % UD[1])
+    code, j = http("POST", "/api/redirect/signin?users=%s:1" % UD[1])
+    r = reg()
+    cfgd = open(os.path.join(fdir, "config.dat"), "rb").read() if os.path.exists(os.path.join(fdir, "config.dat")) else b""
+    check(code == 200 and os.path.exists(os.path.join(fdir, "np", "auth.dat")) and len(cfgd) == 8192, "fred fake signed in: the two files are written (%s)" % (j,))
+    check(cfgd[4:9] == b"fred\0" and cfgd[0x108:0x108 + 31] == b"fred@a8.us.np.playstation.net\0\0" and cfgd[0x100:0x108] == bytes.fromhex("%016x" % base),
+          "config.dat has fred's name, e-mail and account number")
+    check(r.get(str(125874185 + 65536)) == "2" and r.get(str(125831168 + 65536)) == "6" and r.get(str(125874188 + 65536)) == "fred",
+          "fred's own registry block has the sign-in values (%s)" % ({k: v for k, v in r.items()},))
+    check(not any(int(k) < 125829120 + 65536 and int(k) % 65536 == int(k) % 65536 and int(k) - 65536 < 0 for k in r) and str(125874185) not in r and str(125831168) not in r,
+          "the first user's block is not touched")
+    check("account: fred (slot 2) fake signed in: config.dat and np/auth.dat written" in lg() and "read back: correct; the console needs a restart" in lg(), "the log says so")
+    a = {x["name"]: x for x in j["accounts"]}
+    check(a["fred"]["signedin"] and a["fred"]["signinOurs"] and not a["Billy"]["signinOurs"], "the menu shows fred fake signed in by HSM")
+    code, j = http("POST", "/api/redirect/account?users=%s:0" % UD[1])
+    check(code == 409 and "fake sign-in back first" in j.get("error", ""), "the activation can't be taken back while the fake sign-in is on")
+    code, j = http("POST", "/api/redirect/signin?users=%s:0" % UD[1])
+    r = reg()
+    check(code == 200 and not os.path.exists(os.path.join(fdir, "np", "auth.dat")) and not os.path.exists(os.path.join(fdir, "config.dat"))
+          and r.get(str(125874185 + 65536)) == "0" and r.get(str(125874188 + 65536)) == "", "taken back: the files that weren't there are gone, the values are fred's own again")
+    os.makedirs(os.path.join(fdir, "np"), exist_ok=True)
+    open(os.path.join(fdir, "config.dat"), "wb").write(b"old config")
+    http("POST", "/api/redirect/signin?users=%s:1" % UD[1])
+    check(open(os.path.join(fdir, "config.dat"), "rb").read() != b"old config", "set up: signed in over an existing config.dat")
+    code, j = http("POST", "/api/redirect/account_reset")
+    check(code == 200 and open(os.path.join(fdir, "config.dat"), "rb").read() == b"old config" and "2\tfred\t0000000000000000\t\t65536" in acc(),
+          "Use the original: the old config.dat is back, then fred's own activation values (%s)" % (acc(),))
+    # Billy: activated, but not by HSM (by the console or by another tool): the fake sign-in works for him too
+    code, j = http("POST", "/api/redirect/signin?users=%s:1" % UD[0])
+    a = {x["name"]: x for x in j.get("accounts", [])}
+    check(code == 200 and a["Billy"]["signedin"] and a["Billy"]["signinOurs"] and "0c9db37f4a490f92\tnp\t4098" in acc(),
+          "Billy, activated outside HSM, can be fake signed in; his activation is left as it is (%s)" % (j,))
+    code, j = http("POST", "/api/redirect/signin?users=%s:0" % UD[0])
+    check(code == 200 and not {x["name"]: x for x in j["accounts"]}["Billy"]["signinOurs"], "and the fake sign-in is taken back again")
+    pg = http("GET", "/", raw=True)[1].decode()
+    check("onclick=\"accSign(' + k + ',this)\"" in pg and "is fake signed in. Restart the console for it to take effect." in pg,
+          "the menu has a Fake Sign-In button per user")
+    check("var RD_TILES = ['NPXS40047', 'NPXS40037', 'NPXS40063']" in pg and "nm.disabled = !te.can_rename || rdt;" in pg and "esc(t.rd_own) + ' (opens ' + esc(t.name) + ')'" in pg and "teMoveField').style.display = RD_TILES.indexOf(te.id) >= 0 ? 'none'" in pg,
+          "the editor: name greyed out and no tab move for the three tiles")
+
+    # everything on, then Undo everything I changed
+    http("POST", "/api/redirect/show?id=%s&users=%s:1" % (PLUS, UD[1]))
+    http("POST", "/api/redirect/show?id=%s&users=%s:1" % (WEL, UD[0]))
+    http("POST", "/api/redirect/clean?id=%s&on=1" % WEL)
+    http("POST", "/api/redirect/account?users=%s:1" % UD[1])
+    code, r = http("POST", "/api/undo_everything")
+    for _ in range(150):
+        if http("GET", "/api/bulk/job?job=%d" % r["job"])[1].get("done"):
+            break
+        time.sleep(0.2)
+    wel = q(db, "SELECT titleName, installStatus, dispLocation, contentStatus, viewCategory, categoryType, localConceptId FROM tbl_contentinfo WHERE titleId=?", WEL)[0]
+    j = http("GET", "/api/redirect")[1]
+    check(vis(PLUS) == [0, 0] and vis(WEL) == [0] and wel == wel_own and not tile(j, WEL)["clean"] and "2\tfred\t0000000000000000\t\t65536" in acc(),
+          "Undo everything I changed puts all of it back (%s %s %s)" % (vis(PLUS), wel, acc()))
+    s.stop()
+    # a console that refuses the registry write: nothing is kept
+    s = Server(db, data, dict(env, HH_TEST_ACCOUNTS_REFUSE="1"))
+    code, j = http("POST", "/api/redirect/account?users=%s:1" % UD[1])
+    check(code == 409 and not os.path.exists(os.path.join(data, "redirect", "account_2.orig")) and "the console refused it" in lg(),
+          "a refused write: an error, nothing kept, the log says so")
+    s.stop()
+    # one value the console always refuses (125895680 = FLAG_1, fred's slot): it is not needed for the sign-in,
+    # so the sign-in goes through and the take-back is not stuck on it. Otherwise the account can never be signed out.
+    s = Server(db, data, dict(env, HH_TEST_REG_REFUSE="125895680"))
+    http("POST", "/api/redirect/account?users=%s:1" % UD[1])
+    code, j = http("POST", "/api/redirect/signin?users=%s:1" % UD[1])
+    check(code == 200 and os.path.exists(os.path.join(data, "redirect", "signin_2.orig")), "the sign-in goes through: the always-refused value (FLAG_1) is not treated as an error")
+    code, j = http("POST", "/api/redirect/signin?users=%s:0" % UD[1])
+    a = {x["name"]: x for x in j.get("accounts", [])}
+    check(code == 200 and not a["fred"]["signinOurs"] and not os.path.exists(os.path.join(data, "redirect", "signin_2.orig")),
+          "the take-back finishes and clears the backup, not blocked by the always-refused value (%s)" % (j,))
+    code, j = http("POST", "/api/redirect/account?users=%s:0" % UD[1])
+    check(code == 200 and "2\tfred\t0000000000000000\t\t65536" in acc(), "and fred can then be deactivated")
+    s.stop()
+    # a different refused value is a real error: the sign-in still fails (fred is signed out again here)
+    s = Server(db, data, dict(env, HH_TEST_REG_REFUSE="%d" % (125874185 + 65536)))
+    http("POST", "/api/redirect/account?users=%s:1" % UD[1])
+    code, j = http("POST", "/api/redirect/signin?users=%s:1" % UD[1])
+    check(code == 409 and "didn't go through" in j.get("error", ""), "a different refused value still fails the sign-in")
+    s.stop()
+
+
 def store_clean_tests(tmp):
     print("Clean up Playstation Store background")
     d, db, env, ids = bulk_setup(tmp, "sc", 0)
@@ -4836,7 +5196,7 @@ def store_clean_tests(tmp):
     lg = lambda: http("GET", "/api/log", raw=True)[1].decode()
     store = lambda j: [t for t in j["tiles"] if t["id"] == STORE][0]
     pg = http("GET", "/", raw=True)[1].decode()
-    check("Clean up Playstation Store background. This removes the" in pg and "/api/redirect/clean?on=" in pg, "the menu has the checkbox")
+    check("Clean up the Playstation Store background. This removes the" in pg and "/api/redirect/clean?id=" in pg, "the menu has the checkbox")
     check("if (!url && cleanChange && cb.checked && !rdTiles[i].custom)" in pg, "the menu only turns the clean-up on together with a link (turning it off always works)")
     check('id="sw_cleanhub"' not in pg and "clean_hub_only" not in http("GET", "/api/status")[1]["settings"], "the 'only the hub link' test switch is gone")
     check(store(http("GET", "/api/redirect")[1])["clean"] is False, "it is off at first")
@@ -5279,6 +5639,105 @@ def folder_number_tests(tmp):
     s.stop()
 
 
+def highlight_tests(tmp):
+    print("Highlight Color of the folder page")
+    d, db, env, ids = bulk_setup(tmp, "hlc", 0)
+    data = os.path.join(d, "data")
+    s = Server(db, data, env)
+    st = http("GET", "/api/status")[1]["settings"]
+    check(st.get("folder_hl") == "ps5", "PS5 style is the default (%s)" % st.get("folder_hl"))
+    pg = http("GET", "/", raw=True)[1].decode()
+    check('id="hlColors"' not in pg and ">Highlight Color<" not in pg, "Highlight Color is only on the folder page, not in the menu")
+    fp = http("GET", "/folder/HHFD00001", raw=True)[1].decode()
+    check("body.hlps5 .tile:focus .art{box-shadow:0 0 0 4px var(--bg)" in fp and "function ringShadow" in fp and ":before" not in fp.split("body.hlps5")[1][:400]
+          and "#d5ada2" in fp and "#6e738a" in fp, "the folder page has the PS5 ring drawn with shadows, its colours and the movement")
+    code, g = form("/api/folders/save", {"name": "HL", "tab": "games", "color": "red", "items": "PPSA01325"})
+    fid = g.get("id")
+    check(http("GET", "/api/folder?id=" + fid)[1]["page"].get("hl") == "ps5", "the folder page is told the colour")
+    code, r = http("POST", "/api/settings?folder_hl=gold")
+    check(code == 200 and http("GET", "/api/status")[1]["settings"]["folder_hl"] == "gold"
+          and http("GET", "/api/folder?id=" + fid)[1]["page"]["hl"] == "gold", "another colour can be chosen")
+    code, r = http("POST", "/api/settings?folder_hl=pink%22%3E")
+    check(code == 400 and http("GET", "/api/status")[1]["settings"]["folder_hl"] == "gold", "an unknown colour is refused")
+    s.stop()
+    s = Server(db, data, env)
+    check(http("GET", "/api/status")[1]["settings"]["folder_hl"] == "gold", "the choice is kept after a restart")
+    s.stop()
+
+
+def lang_tests(tmp):
+    print("languages of the menu")
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    langs = ["de", "fr", "es", "pt", "it", "tr"]
+    # the English list is what the pages and messages say now
+    out = os.path.join(tmp, "en-now.json")
+    shutil.copy(os.path.join(root, "web", "lang", "en.json"), out + ".keep")
+    subprocess.run([sys.executable, os.path.join(root, "tools", "lang_en.py"), root], capture_output=True, cwd=root)
+    now = json.load(open(os.path.join(root, "web", "lang", "en.json"), encoding="utf-8"))
+    kept = json.load(open(out + ".keep", encoding="utf-8"))
+    if now != kept: shutil.copy(out + ".keep", os.path.join(root, "web", "lang", "en.json"))  # leave the file as it was
+    check(now == kept, "web/lang/en.json lists every English text of the menu (run tools/lang_en.py; new: %s, gone: %s)"
+          % ([k for k in now if k not in kept][:5], [k for k in kept if k not in now][:5]))
+    en = set(kept)
+    for c in langs:
+        tx = json.load(open(os.path.join(root, "web", "lang", c + ".json"), encoding="utf-8"))
+        miss = [k for k in kept if k not in tx]
+        extra = [k for k in tx if k not in en]
+        check(not miss, "%s: every English text is translated (missing: %s)" % (c, miss[:5]))
+        check(not extra, "%s: no translation of a text the menu no longer has (%s)" % (c, extra[:5]))
+        bad = [k for k, v in tx.items() if sorted(re.findall(r"<[^>]+>", v)) != sorted(re.findall(r"<[^>]+>", k))
+               or not set(re.findall(r"\{\d\}", v)) <= set(re.findall(r"\{\d\}", k)) or not v.strip()]
+        check(not bad, "%s: translations keep the markup and the {n} parts (%s)" % (c, bad[:3]))
+    # the server side
+    d, db, env, ids = bulk_setup(tmp, "lng", 0)
+    data = os.path.join(d, "data")
+    s = Server(db, data, env)
+    st = http("GET", "/api/status")[1]["settings"]
+    check(st.get("lang") == "auto", "the language follows the console by default (%s)" % st.get("lang"))
+    js = http("GET", "/i18n.js", raw=True)[1].decode()
+    check("HSM_LANG" in js and "MutationObserver" in js, "the translation script is served")
+    pg = http("GET", "/", raw=True)[1].decode()
+    check('<script src="/i18n.js"></script>' in pg and 'id="langSel"' in pg, "the menu loads it and has the language choice")
+    check('<script src="/i18n.js"></script>' in http("GET", "/folder/HHFD00001", raw=True)[1].decode(), "the folder page loads it too")
+    j = http("GET", "/api/lang")[1]
+    check(j.get("code") == "en" and j.get("texts") == {}, "nothing to translate in English")
+
+    def lang_as(agent, al):
+        req = urllib.request.Request(BASE + "/api/lang", headers={"User-Agent": agent, "Accept-Language": al})
+        return json.loads(urllib.request.urlopen(req, timeout=20).read())
+    j = lang_as("Mozilla/5.0 (Windows NT 10.0)", "fr-FR,fr;q=0.9")
+    check(j["code"] == "fr" and j["texts"].get("Folders") == "Dossiers", "a phone or PC gets its own language while the console's isn't known")
+    j = lang_as("Mozilla/5.0 (PlayStation 5 13.60) AppleWebKit/605.1.15", "de-DE")
+    check(j["code"] == "de" and j["console"] == "de" and j["texts"].get("Folders") == "Ordner", "the console's browser tells the console's language")
+    check(any("language: the console is set to de" in l for l in s.out) or "language: the console is set to de" in http("GET", "/api/log", raw=True)[1].decode(),
+          "the log says which language the console has")
+    j = lang_as("Mozilla/5.0 (Windows NT 10.0)", "fr-FR")
+    check(j["code"] == "de", "once known, every device shows the console's language")
+    j = lang_as("Mozilla/5.0 (PlayStation 5 13.60) AppleWebKit/605.1.15", "ja-JP")
+    check(j["code"] == "en", "a console language without a list shows English")
+    code, r = http("POST", "/api/settings?lang=tr")
+    check(code == 200 and http("GET", "/api/lang")[1]["code"] == "tr" and http("GET", "/api/status")[1]["settings"]["lang"] == "tr",
+          "a language can be chosen")
+    code, r = http("POST", "/api/settings?lang=xx")
+    check(code == 400 and http("GET", "/api/status")[1]["settings"]["lang"] == "tr", "an unknown language is refused")
+    s.stop()
+    check(any("[notify] Home Screen Manager kapatıldı" in l for l in s.out), "the console notifications use the chosen language")
+    s = Server(db, data, dict(env, HH_SYSTEM_LANG="5"))
+    check(http("GET", "/api/status")[1]["settings"]["lang"] == "tr", "the choice is kept after a restart")
+    check("language: system setting 5 (it)" in http("GET", "/api/log", raw=True)[1].decode(),
+          "the log says the console's language setting")
+    check(any("[notify] Home Screen Manager" in l and "çalışıyor" in l for l in s.out), "the start-up notification is in that language")
+    http("POST", "/api/settings?lang=auto")
+    j = lang_as("Mozilla/5.0 (PlayStation 5 13.60) AppleWebKit/605.1.15", "en-GB")
+    check(j["code"] == "it" and j["texts"].get("Folders") == "Cartelle",
+          "with Same as the console, the system setting wins over what the browser says")
+    s.stop()
+    for num, code in ((18, "en"), (4, "de"), (2, "fr"), (22, "fr"), (20, "es"), (17, "pt"), (7, "pt"), (19, "tr"), (0, "en")):
+        s = Server(db, data, dict(env, HH_SYSTEM_LANG=str(num)))
+        check(http("GET", "/api/lang")[1]["code"] == code, "system setting %d shows %s" % (num, code))
+        s.stop()
+
+
 def mini_app_tests(tmp):
     print("small apps are not in the log")
     d, db, env, ids = bulk_setup(tmp, "mini", 0)
@@ -5587,13 +6046,13 @@ def background_probe_tests(tmp):
     data = os.path.join(d, "data")
     os.makedirs(data, exist_ok=True)
     open(os.path.join(data, "background_probe.txt"), "w").write("left from an earlier version")
+    open(os.path.join(data, "tile_probe.txt"), "w").write("left from an earlier version")
     s = Server(db, data, env)
     lg = http("GET", "/api/log", raw=True)[1].decode()
     check("backgrounds: looked at the system asset folder" not in lg and not os.path.exists(os.path.join(data, "background_probe.txt")),
           "start-up no longer looks for background pictures, and the file an earlier version left is removed")
-    check("tiles: looked at the Media Gallery" in lg and os.path.exists(os.path.join(data, "tile_probe.txt")), "the tile probe wrote its file and logged it")
-    tp = open(os.path.join(data, "tile_probe.txt")).read()
-    check("rows of NPXS40075" in tp and "param files of NPXS40075" in tp, "the tile probe covers the Media Gallery")
+    check("tiles: looked at the Media Gallery" not in lg and not os.path.exists(os.path.join(data, "tile_probe.txt")),
+          "the tile probe is gone and the file an earlier version left is removed")
     s.stop()
 
 
@@ -5648,6 +6107,165 @@ def avatar_timer_folder_tests(tmp):
     page()
     time.sleep(2)
     check(picks() == n0 + 2, "with the timer off, a folder opening picks nothing")
+    s.stop()
+
+
+def folder_cover_tests(tmp):
+    print("folder cover: random games on it (per folder, with a timer), and a game that is gone")
+    import hashlib
+    d, db, env, ids = bulk_setup(tmp, "fcv", 8)
+    data = os.path.join(d, "data")
+    running = os.path.join(tmp, "fcv-running")
+    open(running, "w").write("")
+    s = Server(db, data, dict(env, HH_TIMER_UNIT_S="1", HH_RUNNING_FILE=running))
+    lg = lambda: http("GET", "/api/log", raw=True)[1].decode()
+    games = ["CUSA9%04d" % i for i in range(8)]
+    sdb = os.path.join(data, "state.db")
+    row = lambda fid: (q(sdb, "SELECT random, every, coalesce(cover,''), coalesce(used,'') FROM folder_cover WHERE title_id=?", fid) or [(0, 0, "", "")])[0]
+    redraws = lambda fid: lg().count("folder %s: cover drawn again" % fid)
+    code, r = form("/api/folders/save", {"name": "Plain", "tab": "games", "color": "blue", "style": "0", "items": ",".join(games)})
+    check(code == 200 and r.get("ok"), "a folder without random games saves")
+    plain = r["id"]
+    check(row(plain)[2] == ",".join(games[:4]), "its cover shows the first four games, in the folder's order")
+    code, j = http("GET", "/api/folder?id=" + plain)
+    check(j["folder"].get("cover_random") is False and j["folder"].get("cover_every") == 0, "the folder says random games are off")
+    page = lambda fid: urllib.request.urlopen(BASE + "/folder/" + fid, timeout=20).read()
+    n0 = redraws(plain)
+    page(plain)
+    time.sleep(2)
+    check(redraws(plain) == n0, "opening a folder without random games draws nothing")
+
+    # random games on: the cover changes when the folder is opened
+    code, r = form("/api/folders/save", {"name": "Rand", "tab": "games", "color": "blue", "style": "0", "items": ",".join(games),
+                                         "cover_on": "1", "cover_every": "0"})
+    check(code == 200 and r.get("ok"), "a folder with random games saves")
+    fid = r["id"]
+    code, j = http("GET", "/api/folder?id=" + fid)
+    check(j["folder"].get("cover_random") is True, "the setting is kept with the folder")
+    c0 = row(fid)[2].split(",")
+    check(len(c0) == 4 and len(set(c0)) == 4 and set(c0) <= set(games), "its cover shows four different games of the folder")
+    shown = set(c0)
+    n0 = redraws(fid)
+    page(fid)
+    check(wait_for(lambda: redraws(fid) == n0 + 1, 6), "opening the folder draws the cover again")
+    page(fid)  # the console's own preview asks for the same page right after
+    time.sleep(1.5)
+    check(redraws(fid) == n0 + 1, "the second request of the same opening draws nothing")
+    c1 = row(fid)[2].split(",")
+    check(len(c1) == 4 and not (set(c1) & shown), "with new games: each game is shown before any comes twice")
+    check("random cover, the folder was opened" in lg(), "the log says why")
+    # a game start changes it too
+    n1 = redraws(fid)
+    open(running, "w").write("PPSA01325")
+    check(wait_for(lambda: redraws(fid) == n1 + 1, 6), "a game start draws the cover again")
+    open(running, "w").write("")
+    time.sleep(1)
+    check("random cover, a game started" in lg(), "and the log says so")
+    check(lg().count("folder %s: cover drawn again" % plain) == 0, "a folder without random games is left alone at a game start")
+
+    # the timer: within the time nothing changes, after it the next opening does
+    code, r = form("/api/folders/save", {"id": fid, "name": "Rand", "tab": "games", "color": "blue", "style": "0", "items": ",".join(games),
+                                         "cover_on": "1", "cover_every": "5"})
+    check(r.get("ok") and r.get("changed") is True, "changing only the timer counts as a change")
+    check(row(fid)[1] == 5, "and the timer is kept")
+    n2 = redraws(fid)
+    page(fid)
+    time.sleep(2)
+    check(redraws(fid) == n2, "an opening before the timer has run out changes nothing")
+    time.sleep(5)
+    page(fid)
+    check(wait_for(lambda: redraws(fid) == n2 + 1, 6), "after the timer has run out, the next opening changes it")
+
+    # switched off: back to the folder's own order, without a home screen restart
+    restarts = lg().count("restarting the home screen")
+    code, r = form("/api/folders/save", {"id": fid, "name": "Rand", "tab": "games", "color": "blue", "style": "0", "items": ",".join(games),
+                                         "cover_on": "0", "cover_every": "5"})
+    check(r.get("ok") and r.get("changed") is True, "switching it off counts as a change")
+    check(row(fid)[2] == ",".join(games[:4]), "and the cover shows the first four games again")
+    time.sleep(1)
+    check(lg().count("restarting the home screen") == restarts, "a cover change never restarts the home screen")
+
+    # 3x3: nine games
+    code, r = form("/api/folders/save", {"id": fid, "name": "Rand", "tab": "games", "color": "blue", "style": "4", "items": ",".join(games),
+                                         "cover_on": "1", "cover_every": "0"})
+    check(len(row(fid)[2].split(",")) == 8, "Grid 3x3 with eight games draws all eight")
+
+    # a game that is gone: the cover is drawn again without it
+    code, png0 = http("GET", "/api/folder_icon?id=" + plain, raw=True)
+    for u in USERS:
+        qx(db, f'UPDATE "tbl_iconinfo_{u}" SET installStatus=0 WHERE titleId=?', games[1])
+    n3 = redraws(plain)
+    page(plain)
+    check(wait_for(lambda: redraws(plain) == n3 + 1, 6), "opening a folder whose cover shows a game no longer installed draws it again")
+    check(games[1] not in row(plain)[2].split(",") and len(row(plain)[2].split(",")) == 4, "without that game, with the next one in its place")
+    check("a game on it is no longer installed" in lg(), "the log says why")
+    code, png1 = http("GET", "/api/folder_icon?id=" + plain, raw=True)
+    check(code == 200 and png1[:8] == b"\x89PNG\r\n\x1a\n", "and the new picture is there")
+    s.stop()
+    # and at HSM start
+    for u in USERS:
+        qx(db, f'DELETE FROM "tbl_iconinfo_{u}" WHERE titleId=?', games[2])
+    s = Server(db, data, dict(env, HH_TIMER_UNIT_S="1", HH_RUNNING_FILE=running))
+    check(wait_for(lambda: redraws(plain) >= 1, 8) and games[2] not in row(plain)[2].split(","),
+          "at HSM start, a cover that shows a deleted game is drawn again")
+    # a folder with its own picture is never drawn over
+    code, r = form("/api/folders/save", {"name": "Own", "tab": "games", "color": "blue", "style": "0", "items": ",".join(games),
+                                         "cover_on": "1", "cover_every": "0"})
+    own = r["id"]
+    post_bytes("/api/folders/icon?id=" + own, tiny_png(300, 300, (10, 200, 30)))
+    n4 = redraws(own)
+    page(own)
+    time.sleep(2)
+    check(redraws(own) == n4, "a folder with its own picture keeps it")
+    # random colour only: the games and the layout stay, the colour changes, every plain colour once per round
+    ext = lambda fid: (q(sdb, "SELECT rcolor, rstyle, coalesce(cur_color,''), coalesce(cur_style,-1) FROM folder_cover WHERE title_id=?", fid) or [(0, 0, "", -1)])[0]
+    code, r = form("/api/folders/save", {"name": "Col", "tab": "games", "color": "red", "style": "0", "items": ",".join(games),
+                                         "cover_on": "0", "cover_color": "1", "cover_style": "0", "cover_every": "0"})
+    cid = r["id"]
+    code, j = http("GET", "/api/folder?id=" + cid)
+    check(j["folder"].get("cover_color") is True and j["folder"].get("cover_style") is False and j["folder"].get("cover_random") is False,
+          "random colour can be on alone")
+    plain12 = {"white", "gold", "psblue", "blue", "purple", "red", "orange", "green", "teal", "gray", "darkgray", "black"}
+    seen = [ext(cid)[2]]
+    covers = {row(cid)[2]}
+    for k in range(11):
+        time.sleep(3)  # one opening is drawn once: a second request within 3 s is the same opening
+        nb = redraws(cid)
+        page(cid)
+        wait_for(lambda: redraws(cid) == nb + 1, 6)
+        seen.append(ext(cid)[2])
+        covers.add(row(cid)[2])
+    check(set(seen) <= plain12 and len(set(seen)) == 12, "twelve changes show each of the twelve plain colours once (no see-through, no PS5 style)")
+    check(len(covers) == 1 and len(next(iter(covers)).split(",")) == 4, "and the games on the cover stay the same")
+    check(j["folder"].get("color") == "red", "the folder's own colour stays saved")
+    # random layout only: another of the five each time, the number of games follows it
+    code, r = form("/api/folders/save", {"name": "Lay", "tab": "games", "color": "blue", "style": "0", "items": ",".join(games),
+                                         "cover_on": "0", "cover_color": "0", "cover_style": "1", "cover_every": "0"})
+    lid = r["id"]
+    slots = {0: 4, 1: 4, 2: 6, 3: 1, 4: 9}
+    ok_layout, prev = True, ext(lid)[3]
+    for k in range(6):
+        time.sleep(3)
+        nb = redraws(lid)
+        page(lid)
+        wait_for(lambda: redraws(lid) == nb + 1, 6)
+        st_now = ext(lid)[3]
+        n_now = len(row(lid)[2].split(","))
+        ok_layout = ok_layout and st_now in slots and st_now != 3 and st_now != prev and n_now == min(slots[st_now], 6)  # two of the eight games are gone by now
+        prev = st_now
+    check(ok_layout, "random layout picks another layout each time (never Single), and the number of games follows it")
+    # all off again: the folder's own colour and layout come back
+    code, r = form("/api/folders/save", {"id": lid, "name": "Lay", "tab": "games", "color": "blue", "style": "0", "items": ",".join(games),
+                                         "cover_on": "0", "cover_color": "0", "cover_style": "0", "cover_every": "0"})
+    check(r.get("changed") is True and ext(lid)[3] == -1 and len(row(lid)[2].split(",")) == 4, "unticked, the folder's own layout is used again")
+    pg = http("GET", "/", raw=True)[1].decode()
+    check('id="fmCoverColor"' in pg and 'id="fmCoverStyle"' in pg and ">Change every<" in pg, "the editor has Random colour, Random layout and Change every")
+    check(all(x in pg for x in ('id="fmIconX"', 'id="fmBgX"', 'id="teIconX"', 'id="teBgX"', "function bgClearPic", "I.clear = function")),
+          "the menu has an x to take back a chosen picture (folder picture and background, editor picture and background, wallpapers, profile picture)")
+    check('id="fmCollage"' in pg and 'id="fmBgNone"' in pg and 'id="teOrigPic"' in pg, "and the buttons that were there stay")
+    # deleting a folder takes its cover settings along
+    http("POST", "/api/folders/delete?id=" + own)
+    check(not q(sdb, "SELECT 1 FROM folder_cover WHERE title_id=?", own), "deleting a folder removes its cover settings")
     s.stop()
 
 
@@ -6436,7 +7054,7 @@ def main():
             hold_refresh_tests,
             system_icon_tests,
             music_tests,
-            redirect_tests, redirect_pic_tests, sysicon_redirect_tests, cover_tests, folder_number_tests, store_clean_tests, delete_leftover_tests, appinfo_label_tests, rehide_during_tests, hub_test_tests, folder_watch_tests,
+            redirect_tests, redirect_pic_tests, sysicon_redirect_tests, cover_tests, highlight_tests, lang_tests, folder_number_tests, store_clean_tests, tile_show_tests, delete_leftover_tests, appinfo_label_tests, rehide_during_tests, hub_test_tests, folder_watch_tests,
             alive_marker_tests,
             menu_health_tests,
             font_change_tests,
@@ -6444,7 +7062,7 @@ def main():
             background_probe_tests,
             profile_probe_gone_tests,
             avatar_tests,
-            avatar_pool_tests, avatar_timer_folder_tests,
+            avatar_pool_tests, avatar_timer_folder_tests, folder_cover_tests,
             log_rotation_tests,
             names_source_tests,
             experiment_tests,
@@ -6454,6 +7072,7 @@ def main():
             release_tests,
             backup_tests,
             multi_folder_tests,
+            folder_page_tests,
             picture_tests,
             launch_tests,
             startup_mode_tests,

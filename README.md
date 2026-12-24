@@ -13,7 +13,7 @@ Create Folders; Custom Fonts, Themes, Music, Avatars, Tile Icons,<br>Still & Liv
 
 ![Platform Playstation 5](https://img.shields.io/badge/Platform-PlayStation%205-003791?style=flat&amp;logo=playstation)
 ![Tested on FW 13.60](https://img.shields.io/badge/tested-FW%2013.60-2ea44f)
-![Version 2.4](https://img.shields.io/badge/version-2.4-7a4bf2)
+![Version 2.5](https://img.shields.io/badge/version-2.5-7a4bf2)
 ![License GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-555)
 
 </div>
@@ -138,7 +138,7 @@ There are 2 methods to install home screen manager. For best results use both bu
 9. **Start-Up Options**
 10. **Update Settings**
 11. **Export & Import**
-12. **Troubleshooting & More**
+12. **Advanced Settings**
 
 The **Language** list at the top, under the Light mode button, shows the menu, the folder pages and the notifications on the console in English, German, French, Spanish, Portuguese, Italian or Turkish. **Same as the console** (the default) follows the language the PS5 is set to; a language without a list shows English. The log stays in English.
 
@@ -149,11 +149,12 @@ A folder is one tile on the **Games** or **Media** tab. Selecting it opens a pag
 - Games in a folder are hidden from the home screen. A game can be in more than one folder, and it stays hidden while it is in any of them. Take it out of its last folder and it comes back, unless you had hidden it before.
 - Give the folder a colour (**PS5 style** is a still blend of the colours of the PS5's own highlight ring), or choose the chequered swatch for **no colour** (see-through).
 - Use the games as the folder picture (five styles: Grid 2×2, Grid 3×3, Stack, Feature, Single), or choose your own picture and background. Every picture you choose opens a crop and zoom window first.
-- **Show random games on the folder cover**, **Random colour** and **Random layout** (in the folder editor, for the automatic picture; each can be ticked on its own) change the cover now and then: other games of the folder, another of the twelve plain colours, another of the five layouts. They change when the folder is opened and when a game starts, at most as often as **Change every** allows (**Default**: every time, or 5 to 120 minutes). Every game and every colour is shown before any comes again, and the colour and layout you chose stay saved for when you untick them. The new cover shows when the home screen redraws, for example when you come back from a game. With your own picture all three are unticked and greyed out. A game that is no longer installed is taken off the cover by itself (when Home Screen Manager starts and when the folder is opened), random or not.
+- **Show random games on the folder cover**, **Random colour** and **Random layout** (in the folder editor, for the automatic picture; each can be ticked on its own) change the cover now and then: other games of the folder, another of the twelve plain colours, another layout (Grid 2×2, Grid 3×3, Stack or Feature; not Single). They change when the folder is opened and when a game starts, at most as often as **Change every** allows (**Default**: every time, or 5 to 120 minutes). Every game and every colour is shown before any comes again, and the colour and layout you chose stay saved for when you untick them. The new cover shows when the home screen redraws, for example when you come back from a game. With your own picture all three are unticked and greyed out. A game that is no longer installed is taken off the cover by itself (when Home Screen Manager starts and when the folder is opened), random or not.
 - Web apps such as Payload Manager can go in folders too. Selecting one opens its page.
 - If another game is running, the folder page asks before closing it.
 - The d-pad works on the folder page. The first game is highlighted when a folder opens, the d-pad moves the highlight, and X starts the highlighted game. Moving the pointer takes over again.
 - The folder page shows the folder's picture and name at the top, a row with the count, the **Sort by** button and the **View** menu (**Icon** with the pictures, **Compact** with the picture and title in a row, or **List** with the titles only) and a menu next to it for **Tiles per row** (Icon, 5 to 10, default 6) or **Columns** (Compact and List, 1 to 3, default 1); your choices are remembered, and an **Edit this folder in Home Screen Manager** link under the games. Each can be switched off in **Folder options**. **Highlight Color**, in the row with **Sort by** on the folder page, sets the colour of the highlight around the selected game: **PS5 style** (the default, the moving ring the PS5's own Game Library uses), white, gold, PlayStation blue or one of the folder colours.
+- **Sort by** is a drop-down: Name, Recently Used or Install Date, each ↑ or ↓, or **Custom**, the order set in the folder editor (the editor shows the folder's games first, with ▲▼ to move them). Sort by, View, Tiles per row / Columns and Highlight Color are kept for each folder on its own, on the console, so they are the same on the PS5 and on your phone, and backups keep them. **Default**, the first choice in each menu, goes back to the default folder settings. Moving games with ▲▼ in the editor switches the folder to **Custom** when you save. **Also use this color as background color inside this folder** (under the colour in the folder editor, not for PS5 style or no colour) gives the open folder a background in the folder's colour, in dark and light mode.
 - A folder stays in the tab it was created in. The tab is chosen when you create the folder; the edit page has no tab choice. To have a folder in the other tab, create a new one there.
 - Adding a tile goes through the console's installer, which usually takes about 10 seconds but can take up to about 100 seconds on newer firmware. The folder editor warns about this above its buttons, the menu shows **Creating folder…** and waits, and Home Screen Manager keeps answering meanwhile. During the install the console brings back the games hidden in folders; Home Screen Manager hides each one again right away. The new or changed folder shows without a home screen restart. Saving a folder without changing anything does nothing and says **Nothing was changed**.
 - Editing a folder that already exists (name, colour, games, picture) is put straight into the home screen database whenever that is possible, which takes seconds. Creating a folder, changing its background, or a folder whose tile can't be updated that way, go through the installer.
@@ -178,12 +179,24 @@ The picture is converted once for each file format and the result is shared betw
 
 ## PS Store, PS+ and Welcome Hub Tiles
 
-In the menu section **PS Store, PS+ and Welcome Hub Tiles**, the PlayStation Store, PlayStation Plus and Welcome tiles can be made to open something else: a link from the list, one you type (a web page, or a console link), or **Open any App or Game Installed on Your Console**, which lists what is installed so the tile opens the one you pick. An app that only opens a web page (PS4Mount or ShadowMount+, for example) is opened at its own address. The tile takes the name of what it opens, and the menu shows **Opens …** with that name. Press **Use this link** to apply it; the home screen refreshes by itself.
+In the menu section **PS Store, PS+ and Welcome Hub Tiles**, the PlayStation Store, PlayStation Plus and Welcome tiles can be made to open something else: a link from the list, one you type (a web page, or a console link), or **Open any App or Game Installed on Your Console**, which lists what is installed so the tile opens the one you pick. An app that only opens a web page (PS4Mount or ShadowMount+, for example) is opened at its own address. The tile takes the name of what it opens, and the menu shows **Opens …** with that name. Press **Apply** to apply it; the home screen refreshes by itself. In Folders and Tiles these three tiles keep only their picture and background: the name comes from this section, and they can't be moved to another tab. A redirected one is listed with its own name and what it opens, for example "PlayStation Plus (opens Trophies)".
 
 - **Also use its picture** (next to the list of apps and games) puts that app's or game's picture on the tile too. The picture is written into the tile's own picture file, the way you would replace it by hand, so the console can't put its own picture back during an install. The tile's own picture is kept and comes back when the tile opens something else or gets its own link back.
-- **Clean up Playstation Store background** (PlayStation Store tile only) removes the "You're not signed in" message and the sign in button from the screen behind the tile. It only works together with a link: choose a link, tick the box and press **Use this link**. Untick it and press **Use this link** to turn it off.
+- **Clean up the Playstation Store background**, **Clean up the Playstation Plus background** and **Clean up the Welcome Hub background**: each tile has its own box, which takes the sign-in message and the sign in button off the screen behind that tile. It only works together with a link: choose a link, tick the box and press **Apply**. Untick it and press **Apply** to turn it off.
+- **Show this tile on the home screen** (PlayStation Plus and Welcome): a console that was never signed in to PlayStation Network keeps these two tiles hidden. The tile is only shown together with a link (Welcome: or the widgets, see below): choosing a link ticks the box by itself, and going back to no link unticks it again. **Apply** then shows the tile with its link for every user the console has it for. A tile is never added. When every user already has the tile from the console itself, there is no box and the tile works like the Store tile. To take a shown tile away, press **Use the original**, which puts everything back. A shown tile is in Folders and Tiles, the editor and Wallpapers like the others, without a **Hide** button. When the console has no launch link for the tile, the section only says **This tile cannot be shown on your console** (with **Use the original** if Home Screen Manager showed it before).
+- **Welcome** can be used in one of two ways, not both: the **Redirect Tile** box (a link and the clean-up, as above) or the **Welcome Hub Widgets (FW 10.00 and up)** box with **Display Welcome Hub Widgets**, which shows the tile with the Welcome Hub's own content. Choosing a link greys the widgets box out, and ticking the widgets greys the redirect box out. The widgets need a user that is activated and signed in (a real or a fake sign-in, see [Offline Account Activation](#offline-account-activation)); until then the box is greyed out. One **Apply** and one **Use the original** work for both boxes. While the widgets are on, the values the [Welcome Hub Activator](https://github.com/ghost1372/WelcomeHubActivator) writes are written too, and the tile's own values come back when they are off. If the console changes any of this, Home Screen Manager writes it again and the log says so.
 
 The first time a tile is changed, what it held is saved, and **Use the original** (or Undo everything) puts the link, name, picture and clean-up back, even if the tile had no link at all. If the console wrote its own link back while Home Screen Manager wasn't running, Home Screen Manager puts yours back at the next start. This changes the console's own database: if a tile doesn't open any more, use the original. The idea comes from [JailbreakStore]by maj0r (MIT licence).
+
+## Offline Account Activation
+
+In **Advanced Settings**, **Offline Account Activation** has one box per user, with the user's profile picture (or the first letter of the name) and name:
+
+- **Activate Account**: ticking it shows **Account ID:** with the ID that will be written: the user's own if it has one, or else one made from the user's name, the way [ProsperoMgr](https://github.com/notmaj0r/ProsperoMgr) does it. It can be changed (16 characters, 0-9 and a-f). **Activate** writes three values in the console's registry (the account number, the type and the flags). Some games and apps then treat the user as an activated profile. Once active, the box shows **Account Active** with a yellow tick, the ID is greyed out and the button is **Deactivate**, which puts the user's own values back. A user the console activated itself is shown as active and left alone.
+- **Fake Sign-In** does what ProsperoMgr's fake sign-in does, but only in that user's own values: the sign-in values in the registry and the two files `config.dat` and `np/auth.dat` in the user's folder. It needs the account activated, and the console needs a restart afterwards. Once signed in, the box shows **Signed In** and the button is **Undo Fake Sign-In**, which puts everything back. While the user is fake signed in, **Deactivate** is greyed out. It works for any active account, also one activated outside Home Screen Manager.
+- A pop-up says what was done, and **Undo everything I changed** also takes back every activation and fake sign-in.
+
+Activating a user account changes the Account ID, and game saves, especially PS4 saves, could become unusable with the new ID. Deactivating puts the original ID back, or a save tool can rewrite the saves to the new ID.
 
 ## Home Screen Music
 
@@ -319,9 +332,9 @@ Home Screen Manager does not update itself. **Update Settings** in the menu can 
 | To undo | Do this |
 |---|---|
 | One tile | **Show**, or **Edit > Use the original…** |
-| Everything you hid | **Troubleshooting & More > Show everything I hid** |
-| Everything Home Screen Manager changed | **Troubleshooting & More > Undo everything I changed**. Takes back folders, moved tiles, order, hidden tiles, pictures, backgrounds and names, and leaves the rest of the database alone |
-| The whole database (last resort) | **Troubleshooting & More > Restore original backup**, then restart the PS5. Games deleted since the backup can come back as blank tiles that only Safe Mode > Rebuild Database removes |
+| Everything you hid | **Advanced Settings > Show everything I hid** |
+| Everything Home Screen Manager changed | **Advanced Settings > Undo everything I changed**. Takes back folders, moved tiles, order, hidden tiles, pictures, backgrounds and names, and leaves the rest of the database alone |
+| The whole database (last resort) | **Advanced Settings > Restore original backup**, then restart the PS5. Games deleted since the backup can come back as blank tiles that only Safe Mode > Rebuild Database removes |
 | Without the jailbreak | Safe Mode > **Rebuild Database** |
 
 The first-run backup of the home-screen database is kept in `/data/homescreenmanager/backup/app.db.original`.
@@ -340,7 +353,7 @@ The first-run backup of the home-screen database is kept in `/data/homescreenman
 | "Choose from PS5 USB Drive" finds nothing | Use exFAT or FAT32, keep pictures within four folders of the top, and press **Refresh**. |
 | A background "can't be written yet" | That game uses an unusual texture format. |
 | "Port 9797 is busy" | Restart the PS5 and launch Home Screen Manager again. |
-| Anything else | **Troubleshooting & More > Diagnostics** shows a log of every step, and lists of the tiles and directories that are not games, and **Copy log** copies it with one tap. Please include it when you open an issue. |
+| Anything else | **Advanced Settings > Diagnostics** shows a log of every step, and lists of the tiles and directories that are not games, and **Download the log** saves it as a text file. Please include it when you open an issue. |
 
 </details>
 
@@ -373,7 +386,8 @@ See [BUILDING.md](BUILDING.md). It covers the PS5 build, the desktop test suite 
 - Home-screen research: [PS5-TabShifter](https://github.com/xvvulcanvx/PS5-TabShifter), [psgfx](https://github.com/elripalda/psgfx), [PS5 Art Swap](https://github.com/griches/PS5_ArtSwap) and the [PS5 Developer Wiki](https://www.psdevwiki.com/ps5/Title_ID)
 - [SQLite](https://sqlite.org) and [stb](https://github.com/nothings/stb) (public domain)
 - Home screen music: the ATRAC9 encoder is a C port of the one in [Prospero Themes](https://github.com/Darkatek7/ProsperoThemes) by Darkatek7 (GPL-3.0-or-later), itself a port of the encoder by [Blaze414](https://github.com/Blaze414/ps5-theme) (GPL-3.0-or-later), which builds on [LibAtrac9](https://github.com/Thealexbarney/LibAtrac9) by Alex Barney (MIT). MP3 files are read with [minimp3](https://github.com/lieff/minimp3) by Lieff (CC0)
-- [JailbreakStore](https://github.com/notmaj0r/JailbreakStore) by notmaj0r (MIT)
+- [JailbreakStore](https://github.com/notmaj0r/JailbreakStore) (MIT) and [ProsperoMgr](https://github.com/notmaj0r/ProsperoMgr) (GPL-3.0) by notmaj0r
+- [Welcome Hub Activator](https://github.com/ghost1372/WelcomeHubActivator) by ghost1372 (MIT) for the Welcome tile values
 - [PS5 Custom Tool Manager](https://github.com/NikoBellikJR31/PS5-Custom-Tool-Manager-) by NikoBellikJR31 for showing that the font drive can be changed
 - [PS3 Ultimate Toolbox](https://github.com/DeViL303/PS3_Ultimate_Toolbox) by DeViL303 for the font collection
 

@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="/i18n.js"></script>
 <title>Home Screen Manager</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 512 512%22%3E%3Cdefs%3E%3ClinearGradient id=%22g%22 x1=%220%22 y1=%220%22 x2=%220%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%235b6378%22/%3E%3Cstop offset=%221%22 stop-color=%22%23161922%22/%3E%3C/linearGradient%3E%3ClinearGradient id=%22d%22 x1=%220%22 y1=%220%22 x2=%220%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%233c414f%22/%3E%3Cstop offset=%221%22 stop-color=%22%23333743%22/%3E%3C/linearGradient%3E%3ClinearGradient id=%22y%22 x1=%220%22 y1=%220%22 x2=%220%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%23ffd36e%22/%3E%3Cstop offset=%221%22 stop-color=%22%23fabd3c%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width=%22512%22 height=%22512%22 rx=%2296%22 fill=%22url%28%23g%29%22/%3E%3Crect x=%2236%22 y=%2236%22 width=%22208%22 height=%22208%22 rx=%2222%22 fill=%22url%28%23d%29%22 stroke=%22%23969eb2%22 stroke-opacity=%22.6%22 stroke-width=%223%22/%3E%3Crect x=%22268%22 y=%2236%22 width=%22208%22 height=%22208%22 rx=%2222%22 fill=%22url%28%23d%29%22 stroke=%22%23969eb2%22 stroke-opacity=%22.6%22 stroke-width=%223%22/%3E%3Crect x=%2236%22 y=%22268%22 width=%22208%22 height=%22208%22 rx=%2222%22 fill=%22url%28%23d%29%22 stroke=%22%23969eb2%22 stroke-opacity=%22.6%22 stroke-width=%223%22/%3E%3Crect x=%22268%22 y=%22268%22 width=%22208%22 height=%22208%22 rx=%2222%22 fill=%22url%28%23y%29%22/%3E%3C/svg%3E">
 <style>
@@ -183,6 +184,13 @@ details.section > *:not(summary){margin-left:2px}
 [data-theme="light"] .switch{background:#aab3c7}
 [data-theme="light"] .switch.on{background:#f0b020}
 header .themebtn{margin-left:auto}
+header .topright{margin-left:auto;display:flex;flex-direction:column;align-items:stretch;gap:30px}
+header .langrow{display:flex;align-items:center;gap:8px;font-size:.85em;color:var(--muted);white-space:nowrap}
+header .langrow .langsel{flex:1}
+header .topright .themebtn{margin-left:0}
+.langsel{font:inherit;font-size:.85em;color:var(--text);background:transparent;border:1px solid #ffffff33;border-radius:10px;padding:5px 8px;cursor:pointer}
+.langsel option{color:#161b26;background:#ffffff}
+[data-theme="light"] .langsel{border-color:#00000033}
 summary .n{margin-left:10px;color:var(--muted);font-weight:500;font-size:.85em}
 .section .section{margin:12px 0 14px}
 /* bulk changes */
@@ -211,6 +219,7 @@ summary .n{margin-left:10px;color:var(--muted);font-weight:500;font-size:.85em}
 .field{margin:16px 0}
 .field .lbl{color:var(--muted);font-size:.85em;margin-bottom:8px}
 .sw{width:48px;height:48px;min-height:48px;border-radius:50%;padding:0;border:3px solid transparent;margin-right:6px}
+.sw.ps5{background:linear-gradient(160deg,#d5ada2,#a28696 50%,#6e738a)!important}
 .sw.on{border-color:#fabd3c}
 .sw.none{background-color:#d9dde6;background-image:linear-gradient(45deg,#8a92a3 25%,transparent 25%,transparent 75%,#8a92a3 75%),
   linear-gradient(45deg,#8a92a3 25%,transparent 25%,transparent 75%,#8a92a3 75%);background-size:16px 16px;background-position:0 0,8px 8px}
@@ -222,6 +231,12 @@ summary .n{margin-left:10px;color:var(--muted);font-weight:500;font-size:.85em}
 .fm-icon > *{margin:0 14px 8px 0}
 .fm-icon img{width:120px;height:120px;border-radius:16px;background:var(--surface2);object-fit:cover}
 .fm-icon img:not([src]){border:2px dashed var(--line)}
+/* the x on a picture that was chosen but isn't saved or used yet: takes the choice back */
+.pvwrap{position:relative;display:inline-block}
+.pvx{position:absolute;top:-10px;right:-10px;width:30px;height:30px;min-height:0;padding:0;border-radius:50%;font-size:20px;line-height:1;
+  display:flex;align-items:center;justify-content:center;background:var(--surface);color:var(--text);border:1px solid var(--line);box-shadow:0 2px 6px #0006;z-index:2}
+.bgframe.pvwrap{display:block;overflow:visible}
+.bgframe.pvwrap img{border-radius:12px}
 .pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));grid-gap:10px;gap:10px;padding:4px}
 .pickc{position:relative;display:block;width:100%;background:var(--surface2);
   border:3px solid var(--line);border-radius:14px;padding:10px;min-height:0;white-space:normal;font-weight:500;color:var(--text)}
@@ -230,10 +245,28 @@ summary .n{margin-left:10px;color:var(--muted);font-weight:500;font-size:.85em}
 .pickc:hover{background:var(--surface2)}
 .pickc.sel{border-color:#fabd3c;background:rgba(250,189,60,.14)}
 .pickc .icon{width:96px;height:96px}
+.pickw{position:relative}
+.pickw .ord{position:absolute;top:8px;left:8px;z-index:1}
+.pickbrk{grid-column:1/-1;height:0;border-top:1px dashed var(--line);margin:4px 0}
 .avpool{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
 .avp{position:relative;display:inline-block}
 .avp img{width:64px;height:64px;border-radius:50%;object-fit:cover;display:block;border:2px solid var(--line)}
 .avp .avx{position:absolute;top:-6px;right:-6px;min-height:0;width:22px;height:22px;padding:0;border-radius:50%;font-size:1em;line-height:1}
+.accrow{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--line);border-radius:16px;padding:12px;margin:12px 0;background:var(--surface)}
+.accrow .avusers{margin:0}
+.accrow .pickc{cursor:default}
+.acccol{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px}
+.accbox{position:relative;border:2px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--surface2)}
+.accbox.on{border-color:#fabd3c;background:rgba(250,189,60,.14)}
+[data-theme="light"] .accbox.on{background:#fff1cf;border-color:#d99a14}
+.acctick{position:absolute;top:8px;right:8px;display:flex;align-items:center;gap:8px}
+.acctick .tk{width:28px;height:28px;border-radius:50%;background:#fabd3c;color:#2a1f05;display:flex;align-items:center;justify-content:center;font-weight:700}
+.accbox .inline{margin-top:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.accbox input.ro{color:var(--muted);cursor:default}
+.rdno{display:inline-block;margin-top:6px;padding:6px 10px;border:1.5px solid #fabd3c;border-radius:8px}
+.rdbox{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:10px 0;background:var(--surface2)}
+.rdbox > b{display:block;margin-bottom:6px}
+.rdbox.off{opacity:.45}
 .avusers{display:grid;grid-template-columns:repeat(auto-fill,176px);gap:10px;margin:8px 0}
 .avusers .pickc{width:176px;height:176px;padding:8px;border-width:2px;border-radius:16px;overflow:hidden}
 .avusers .pickc .pin > *{margin-top:6px}
@@ -296,7 +329,15 @@ summary .n{margin-left:10px;color:var(--muted);font-weight:500;font-size:.85em}
   <header>
     <div class="logo"><svg viewBox="0 0 512 512"><defs><linearGradient id="lg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5b6378"/><stop offset="1" stop-color="#161922"/></linearGradient><linearGradient id="ld" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3c414f"/><stop offset="1" stop-color="#333743"/></linearGradient><linearGradient id="ly" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd36e"/><stop offset="1" stop-color="#fabd3c"/></linearGradient></defs><rect width="512" height="512" rx="96" fill="url(#lg)"/><rect x="36" y="36" width="208" height="208" rx="22" fill="url(#ld)" stroke="#969eb2" stroke-opacity=".6" stroke-width="3"/><rect x="268" y="36" width="208" height="208" rx="22" fill="url(#ld)" stroke="#969eb2" stroke-opacity=".6" stroke-width="3"/><rect x="36" y="268" width="208" height="208" rx="22" fill="url(#ld)" stroke="#969eb2" stroke-opacity=".6" stroke-width="3"/><rect x="268" y="268" width="208" height="208" rx="22" fill="url(#ly)"/></svg></div>
     <h1>Home Screen Manager<span class="ver" id="ver"></span></h1>
-    <button class="ghost small themebtn" id="themeBtn" onclick="toggleTheme()">Light mode</button>
+    <div class="topright">
+      <button class="ghost small themebtn" id="themeBtn" onclick="toggleTheme()">Light mode</button>
+      <label class="langrow"><span>Language:</span>
+      <select class="langsel" id="langSel" data-notr aria-label="Language" onchange="setLang(this.value)">
+        <option value="auto">Same as the console</option><option value="de">Deutsch</option><option value="en">English</option>
+        <option value="es">Español</option><option value="fr">Français</option><option value="it">Italiano</option>
+        <option value="pt">Português</option><option value="tr">Türkçe</option>
+      </select></label>
+    </div>
   </header>
   <p class="sub">It only does everything you want with your PS5 home screen.</p>
   <p class="welcome" id="welcome"></p>
@@ -355,6 +396,14 @@ summary .n{margin-left:10px;color:var(--muted);font-weight:500;font-size:.85em}
       <div class="txt">Show a running game<div class="hint">While a game that is hidden (for example one inside a folder) is running, its tile stays on the home screen, in front of the folders, so you can close it from the home row. It is hidden again after you close the game. Turn off to hide it straight away.</div></div>
       <button class="switch" id="sw_run" aria-label="Show a running game" onclick="toggleSetting('show_running')"></button>
     </div>
+  </details>
+
+  <details class="section" id="rdSec" ontoggle="if(this.open)rdLoad()">
+    <summary><span class="sumh">PS Store, PS+ and Welcome Hub Tiles</span></summary>
+    <p class="hint">Show the PS Plus or Welcome tile, or make the PS Store, PS Plus or Welcome tile open something else. Pick a link from the list or choose a web address (https://...). A web address opens that page in the console's web browser through the tile. The console's own link is saved and can be restored.</p>
+    <div class="attn"><b>!ATTENTION!</b> This changes the console's own database. After saving, the home screen refreshes automatically to show the change. If a tile doesn't open any more, use the original.</div>
+    <div id="rdList"></div>
+    <div class="fm-msg" id="rdMsg"></div>
   </details>
 
   <details class="section" id="bgSec">
@@ -474,7 +523,7 @@ summary .n{margin-left:10px;color:var(--muted);font-weight:500;font-size:.85em}
       <div class="actions">
         <button class="ghost" onclick="ftUsbLoad(this)">Choose from PS5 USB Drive</button>
         <span><input type="file" id="ftFile" accept=".ttf,.otf,font/ttf,font/otf" onchange="ftPickFile()"></span>
-        <a class="btn ghost" id="ftDownload" href="https://github.com/lazyboy6791/PS5HomeScreenManager/raw/refs/heads/main/font_collection.zip" target="_blank" rel="noopener">Download a Font Collection</a>
+        <a class="btn ghost" id="ftDownload" href="https://raw.githubusercontent.com/lazyboy6791/PS5HomeScreenManager/main/assets/font_collection.zip" target="_blank" rel="noopener">Download a Font Collection</a>
       </div>
       <div class="hint" id="ftUsbHint"></div>
       <div id="ftUsbList"></div>
@@ -522,14 +571,6 @@ summary .n{margin-left:10px;color:var(--muted);font-weight:500;font-size:.85em}
       <label class="check" style="margin-top:0"><input type="checkbox" id="nmHand" onchange="nmUndoInfo()">&nbsp; Also names I changed by hand</label>
     </div>
     <div class="fm-msg" id="nmMsg"></div>
-  </details>
-
-  <details class="section" id="rdSec" ontoggle="if(this.open)rdLoad()">
-    <summary><span class="sumh">Redirect Where System Tiles Open</span></summary>
-    <p class="hint">Make the PS Store, PS Plus or Welcome tile open something else. Pick a link from the list or choose a web address (https://...). A web address opens that page in the console's web browser through the tile. The console's own link is saved and can be restored.</p>
-    <div class="attn"><b>!ATTENTION!</b> This changes the console's own database. After saving, the home screen refreshes automatically to show the change. If a tile doesn't open any more, use the original.</div>
-    <div id="rdList"></div>
-    <div class="fm-msg" id="rdMsg"></div>
   </details>
 
   <details class="section" id="startOpts">
@@ -591,13 +632,19 @@ summary .n{margin-left:10px;color:var(--muted);font-weight:500;font-size:.85em}
     <p class="hint">Import adds the backup's folders next to the ones you have, hides the tiles it lists and restores the custom names, pictures and backgrounds. It replaces your saved home screen order and your settings with the backup's. Games that aren't installed on this console are skipped.</p>
   </details>
 
-  <details class="section" id="adv">
-    <summary><span class="sumh">Troubleshooting &amp; More</span></summary>
+  <details class="section" id="adv" ontoggle="if(this.open)accLoad()">
+    <summary><span class="sumh">Advanced Settings</span></summary>
+    <div id="accSec" style="display:none;margin-top:22px;margin-bottom:22px;padding-bottom:18px;border-bottom:2px solid var(--line)">
+    <h3 class="avh">Offline Account Activation</h3>
+    <p class="hint">Activate user accounts that have never been signed in to PSN. Some games and apps then treat it as an activated profile. The fake sign-in needs the user account to be activated first. A fake sign-in is needed if you want the Welcome Hub to show the widgets, for instance. You will have to restart the console after the fake sign-in for it to take effect. All of it can of course be undone as well.</p>
+    <div class="attn"><b>!ATTENTION!</b> Activating a user account changes the Account ID, and game saves, especially PS4 saves, could become unusable with this new ID. If that is the case for you, simply deactivate the user account again and the original ID will be put back, or use a save tool to rewrite your saves to the new ID.</div>
+    <div id="accList"></div>
+    </div>
     <div class="actions">
       <button class="ghost" onclick="reloadShell(this)">Refresh home screen now</button>
       <button class="ghost" onclick="unhideAll(this)">Show everything I hid</button>
       <button class="ghost" onclick="diag(this)">Diagnostics</button>
-      <button class="ghost" onclick="copyLog(this)">Copy log</button>
+      <a class="btn ghost" href="/api/log?download=1" id="dlLog">Download the log</a>
       <a class="btn ghost" href="/api/backup" id="dl">Download original backup</a>
     </div>
     <pre id="diag"></pre>
@@ -623,26 +670,33 @@ summary .n{margin-left:10px;color:var(--muted);font-weight:500;font-size:.85em}
     <div class="field" id="fmTabField"><div class="lbl">Show the folder on</div>
       <div class="chips" id="fmTab"></div></div>
     <div class="field"><div class="lbl">Games in this folder: <b id="fmCount">0</b> <span class="hint">(they're hidden from the home screen and shown inside the folder)</span></div>
+      <div class="hint">The games in the folder come first, in their Custom order: move them with the ▲▼ arrows (the folder page shows this order with Sort by: Custom, and an automatic cover uses the first ones). The other games follow.</div>
       <div class="toolbar"><input class="search" id="fmQ" type="search" placeholder="Search" oninput="renderPicker()" autocomplete="off">
         <div class="chips" id="fmChips"></div></div>
       <div class="pick" id="fmPick"></div></div>
-    <div class="field"><div class="lbl">Colour</div><div id="fmColors"></div></div>
+    <div class="field"><div class="lbl">Colour</div><div id="fmColors"></div>
+      <label class="check" id="fmTintRow" style="margin-top:8px"><input type="checkbox" id="fmTint" onchange="fm.tint=this.checked;if(!this.checked)fm.tintRand=false;renderFm()">&nbsp; Also use this color as background color inside this folder</label></div>
     <div class="field"><div class="lbl">Folder picture</div>
-      <div class="fm-icon"><img id="fmIcon" alt="">
+      <div class="fm-icon"><span class="pvwrap"><img id="fmIcon" alt=""><button class="pvx" id="fmIconX" aria-label="Remove" onclick="fmClearPic()" style="display:none">&times;</button></span>
         <div><div class="hint" id="fmIconHint">The first four games make up the picture.</div>
           <div class="chips" id="fmStyles" style="margin:6px 0"></div>
-          <div class="inline">
-            <button class="ghost small" id="fmUsbBtn" onclick="toggleUsbPics(this)">Choose from PS5 USB Drive</button>
-            <button class="ghost small" id="fmCollage" onclick="useCollage(this)">Use game pictures</button></div>
-          <div class="inline" id="fmFileRow"><span class="hint">From this phone or PC:</span>
-            <input type="file" id="fmFile" accept="image/*" onchange="pickPicture()"></div></div></div>
+          <div id="fmCover" style="margin:6px 0"><label class="check"><input type="checkbox" id="fmCoverOn" onchange="fm.coverRandom=this.checked;renderFm()">&nbsp; Show random games on the folder cover</label>
+            <label class="check"><input type="checkbox" id="fmCoverColor" onchange="fm.coverColor=this.checked;renderFm()">&nbsp; Random colour</label>
+            <label class="check" id="fmTintRandRow" style="margin-left:28px;display:none"><input type="checkbox" id="fmTintRand" onchange="fm.tintRand=this.checked">&nbsp; Also use the random colour inside this folder</label>
+            <label class="check"><input type="checkbox" id="fmCoverStyle" onchange="fm.coverStyle=this.checked;renderFm()">&nbsp; Random layout</label>
+            <div class="inline" id="fmCoverEveryRow" style="margin-top:6px"><span>Change every</span>
+              <select id="fmCoverEvery" onchange="fm.coverEvery=+this.value"></select></div></div>
+          <div class="actions">
+            <button class="ghost" id="fmUsbBtn" onclick="toggleUsbPics(this)">Choose from PS5 USB Drive</button>
+            <span id="fmFileRow"><input type="file" id="fmFile" accept="image/*" onchange="pickPicture()"></span>
+            <button class="ghost" id="fmCollage" onclick="useCollage(this)">Use game pictures</button></div></div></div>
       <div id="fmUsbHome"><div id="usbPics" style="display:none">
         <div class="inline"><span class="hint" id="usbHint"></span>
           <button class="ghost small" onclick="loadUsbPics()">Refresh</button></div>
         <div class="pick" id="usbGrid"></div></div></div>
       <div class="hint">GIFs use their first frame: home screen tiles can't play animation.</div></div>
     <div class="field"><div class="lbl">Background on the home screen <span class="hint">(shown behind the home screen when the folder tile is selected)</span></div>
-      <div class="fm-icon"><img id="fmBg" class="bgprev" alt="">
+      <div class="fm-icon"><span class="pvwrap"><img id="fmBg" class="bgprev" alt=""><button class="pvx" id="fmBgX" aria-label="Remove" onclick="fmClearBg()" style="display:none">&times;</button></span>
         <div><div class="hint" id="fmBgHint"></div>
           <div class="inline">
             <button class="ghost small" onclick="toggleUsbPics(this,'folderbg')">Choose from PS5 USB Drive</button>
@@ -668,7 +722,7 @@ summary .n{margin-left:10px;color:var(--muted);font-weight:500;font-size:.85em}
       <div class="inline"><span class="hint" id="teOrig"></span>
         <button class="ghost small" id="teOrigName" onclick="teOriginalName()">Use the original name</button></div></div>
     <div class="field" id="tePicField"><div class="lbl">Picture</div>
-      <div class="fm-icon"><img id="teIcon" alt="">
+      <div class="fm-icon"><span class="pvwrap"><img id="teIcon" alt=""><button class="pvx" id="teIconX" aria-label="Remove" onclick="teClearPic()" style="display:none">&times;</button></span>
         <div><div class="hint" id="teIconHint"></div>
           <div class="inline">
             <button class="ghost small" onclick="toggleUsbPics(this,'tile')">Choose from PS5 USB Drive</button>
@@ -679,7 +733,7 @@ summary .n{margin-left:10px;color:var(--muted);font-weight:500;font-size:.85em}
       <label class="check"><input type="checkbox" id="teClear"> Keep see-through parts transparent (no background colour)</label>
       <div class="hint">GIFs use their first frame: home screen tiles can't play animation.</div></div>
     <div class="field" id="teBgField"><div class="lbl">Background on the home screen <span class="hint">(shown behind the home screen when this tile is selected)</span></div>
-      <div class="fm-icon"><img id="teBg" class="bgprev" alt="">
+      <div class="fm-icon"><span class="pvwrap"><img id="teBg" class="bgprev" alt=""><button class="pvx" id="teBgX" aria-label="Remove" onclick="teClearBg()" style="display:none">&times;</button></span>
         <div><div class="hint" id="teBgHint"></div>
           <div class="inline">
             <button class="ghost small" onclick="toggleUsbPics(this,'tilebg')">Choose from PS5 USB Drive</button>
@@ -913,7 +967,7 @@ function renderStatus() {
     ? 'Also open this menu from a phone or PC: <b>http://' + esc(s.ip) + ':' + s.port + '</b>' : '';
   if (!s.db.ok) {
     bar('err', '<b>Can\'t read the home screen database.</b> ' + esc(s.db.error) +
-      ' Open <b>Troubleshooting &amp; More &gt; Diagnostics</b> and share the output.');
+      ' Open <b>Advanced Settings &gt; Diagnostics</b> and share the output.');
   } else if (!state._told) {
     state._told = true;
     var notes = [];
@@ -1021,6 +1075,7 @@ function card(t, move) {
   if (t.kind === 'system') badge += ' <span class="badge b-sys">System</span>';
   var main = t.hidden
     ? '<button class="ghost" onclick="toggle(\'' + t.id + '\',0,this)">Show</button>'
+    : (t.id === 'NPXS40037' || t.id === 'NPXS40063') ? '' /* PS+ and Welcome: shown or taken away only in PS Store, PS+ and Welcome Hub Tiles */
     : '<button class="violet" onclick="toggle(\'' + t.id + '\',1,this)">Hide</button>';
 
   if (t.folder) {
@@ -1044,7 +1099,7 @@ function card(t, move) {
   var off = (t.hidden || t.folder) ? ' off' : '';
   return '<div class="card' + (t.hidden ? ' hidden' : '') + off + '">' + (move || '') +
     '<div class="icon" data-id="' + t.id + '">' + fallback + '</div>' +
-    '<div class="info"><div class="name">' + esc(t.name) + '</div>' +
+    '<div class="info"><div class="name">' + (t.rd_own ? esc(t.rd_own) + ' (opens ' + esc(t.name) + ')' : esc(t.name)) + '</div>' +
     '<div class="meta">' + esc(t.id) + '</div>' + badge + '</div>' +
     '<div class="btns">' + edit + main + open + '</div></div>';
 }
@@ -1415,6 +1470,10 @@ function ask(html, yesLabel, onYes) {
   document.getElementById('askYes').textContent = yesLabel;
   document.getElementById('askYes').onclick = function () { box.className = 'askbox'; onYes(); };
   document.getElementById('askNo').onclick = function () { box.className = 'askbox'; };
+  document.getElementById('askNo').style.display = '';
+  document.getElementById('askYes').parentNode.style.justifyContent = '';
+  document.getElementById('askYes').style.minWidth = '';
+  document.getElementById('askYes').style.margin = '';
   box.className = 'askbox show';
   document.getElementById('askYes').focus();
 }
@@ -1439,46 +1498,6 @@ function toast(msg, ms, kind, action) {
   el.className = 'show' + (kind ? ' ' + kind : '') + (action ? ' act' : '');
   if (toastTimer) clearTimeout(toastTimer);
   toastTimer = setTimeout(function () { el.className = ''; toastTimer = null; }, ms || 3000);
-}
-
-function copyText(t, cb) {
-  var fallback = function () {
-    var ta = document.createElement('textarea');
-    ta.value = t;
-    ta.setAttribute('readonly', '');
-    ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;';
-    document.body.appendChild(ta);
-    ta.select();
-    try { ta.setSelectionRange(0, t.length); } catch (e) {}
-    var ok = false;
-    try { ok = document.execCommand('copy'); } catch (e) {}
-    document.body.removeChild(ta);
-    cb(ok);
-  };
-  if (navigator.clipboard && window.isSecureContext && navigator.clipboard.writeText)
-    navigator.clipboard.writeText(t).then(function () { cb(true); }, fallback);
-  else fallback();
-}
-
-function copyLog(btn) {
-  busy(btn, true);
-  var x = new XMLHttpRequest();
-  x.open('GET', '/api/log', true);
-  x.onload = function () {
-    busy(btn, false);
-    var text = x.responseText || '';
-    if (x.status !== 200 || !text) { toast('The log is empty or could not be read.', 5000); return; }
-    var lines = text.split('\n').length - (text.charAt(text.length - 1) === '\n' ? 1 : 0);
-    copyText(text, function (ok) {
-      if (ok) { toast('Log copied (' + lines + ' lines)'); return; }
-      var p = document.getElementById('diag');
-      p.textContent = text;
-      p.className = 'show';
-      toast('Couldn\'t copy automatically. The log is shown below the buttons: select it and copy it by hand.', 8000);
-    });
-  };
-  x.onerror = function () { busy(btn, false); toast('Could not load the log.', 5000); };
-  x.send(null);
 }
 
 /* ---- Export & Import ---- */
@@ -1626,6 +1645,22 @@ function applyTheme(t) {
   var b = document.getElementById('themeBtn');
   if (b) b.textContent = t === 'light' ? 'Dark mode' : 'Light mode';
 }
+/* Language: "Same as the console" or one of the lists; the page is loaded again in the new language */
+var LANG_AUTO = {en: 'Same as the console', de: 'Wie die Konsole', fr: 'Comme la console', es: 'Igual que la consola',
+  pt: 'Igual ao console', it: 'Come la console', tr: 'Konsolla aynı'};
+function showLang() {
+  var sel = document.getElementById('langSel');
+  if (!sel || !window.HSM_LANG) return;
+  sel.value = HSM_LANG.setting || 'auto';
+  sel.options[0].textContent = LANG_AUTO[HSM_LANG.code] || LANG_AUTO.en;
+}
+function setLang(v) {
+  req('POST', '/api/settings?lang=' + v, function (j) {
+    if (!j.ok) { notice('err', esc(j.error)); return; }
+    location.reload();
+  });
+}
+document.addEventListener('DOMContentLoaded', showLang);
 function toggleTheme() {
   var t = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
   applyTheme(t);
@@ -1743,12 +1778,22 @@ function bgPrepare(url, file) {
     var w = [];
     if (j.width < 3840 || j.height < 2160) w.push('Smaller than 3840&times;2160: it will be enlarged and may look soft.');
     if (Math.abs(j.width / j.height - 16 / 9) > 0.02) w.push('Not 16:9: the top and bottom (or the sides) are cut away, from the middle.');
-    el('bgPrev').innerHTML = '<div class="bgframe"><img alt="" src="/api/bulk/bg/preview?t=' + Date.now() + '"></div>' +
+    el('bgPrev').innerHTML = '<div class="bgframe pvwrap"><img alt="" src="/api/bulk/bg/preview?t=' + Date.now() + '">' +
+      '<button class="pvx" aria-label="Remove" onclick="bgClearPic()">&times;</button></div>' +
       '<div class="hint">' + j.width + '&times;' + j.height + ' &middot; prepared as 3840&times;2160 (' + mb(j.bytes) + ')</div>' +
       (w.length ? '<div class="hint" style="color:var(--warn)">' + w.join('<br>') + '</div>' : '');
     bulkLoad(function () { bgRenderTiles(); });
   });
 }
+/* the x on the chosen picture: nothing is chosen any more (Apply waits for a new one) */
+function bgClearPic() {
+  bgState = null;
+  el('bgPrev').innerHTML = '';
+  var sel = document.querySelectorAll('#bgUsbGrid .sel');
+  for (var k = 0; k < sel.length; k++) sel[k].className = sel[k].className.replace(/\s*\bsel\b/, '');
+  bgCount();
+}
+
 function bgGroups() {
   var g = { games: [], others: [], media: [], none: [], folders: [], system: [] }, i;
   for (i = 0; i < bulk.tiles.length; i++) {
@@ -2412,14 +2457,15 @@ document.getElementById('ftDownload').style.display = IS_PS5 ? 'none' : ''; /* t
 Array.prototype.forEach.call(document.querySelectorAll('input[type=file]'), function (inp) {
   var b = document.createElement('button');
   b.type = 'button';
-  b.className = 'ghost' + (/^(fm|te)/.test(inp.id) ? ' small' : '');
+  b.className = 'ghost' + (/^(fm|te)/.test(inp.id) && inp.id !== 'fmFile' ? ' small' : '');
   b.textContent = 'Browse this Device…';
   b.onclick = function () { inp.click(); };
   inp.parentNode.insertBefore(b, inp);
   inp.style.display = 'none';
 });
-var COLORS = [['none', ''], ['blue', '#2f6df5'], ['purple', '#864bf2'], ['red', '#e5484d'], ['orange', '#f08c2e'],
-  ['green', '#2fb36b'], ['teal', '#1fb5c4'], ['gray', '#5b6378'], ['darkgray', '#3c414f'], ['black', '#1f2127']];
+var COLORS = [['none', ''], ['ps5', '#d5ada2'], ['white', '#ffffff'], ['gold', '#fabd3c'], ['psblue', '#0070d1'], ['blue', '#2f6df5'],
+  ['purple', '#864bf2'], ['red', '#e5484d'], ['orange', '#f08c2e'], ['green', '#2fb36b'], ['teal', '#1fb5c4'], ['gray', '#5b6378'],
+  ['darkgray', '#3c414f'], ['black', '#1f2127']];
 
 function folderName(id) {
   for (var i = 0; i < folders.length; i++) if (folders[i].id === id) return folders[i].name;
@@ -2453,8 +2499,12 @@ var ATTN_EDIT = '<b>!ATTENTION!</b> Editing a folder can take up to 90 seconds d
 function editFolder(id) {
   var f = null;
   for (var i = 0; i < folders.length; i++) if (folders[i].id === id) f = folders[i];
-  fm = f ? { id: f.id, name: f.name, tab: f.tab, color: f.color, style: f.style || 0, custom: f.custom_icon, customBg: f.custom_bg, items: f.items.map(function (x) { return x.id; }) }
-         : { id: '', name: '', tab: 'games', color: 'blue', style: 0, custom: false, customBg: false, items: [] };
+  fm = f ? { id: f.id, name: f.name, tab: f.tab, color: f.color, style: f.style || 0, custom: f.custom_icon, customBg: f.custom_bg, items: f.items.map(function (x) { return x.id; }),
+             coverRandom: !!f.cover_random, coverColor: !!f.cover_color, coverStyle: !!f.cover_style, coverEvery: f.cover_every || 0,
+             tint: !!(f.page_own && f.page_own.tint), tintRand: !!(f.page_own && f.page_own.tint_rand), sort: (f.page_own && f.page_own.sort) || '' }
+         : { id: '', name: '', tab: 'games', color: 'blue', style: 0, custom: false, customBg: false, items: [], coverRandom: false, coverColor: false, coverStyle: false, coverEvery: 0,
+             tint: false, tintRand: false, sort: '' };
+  fm.tintWas = fm.tint; fm.tintRandWas = fm.tintRand; fm.orderMoved = false;
   fm.bgUsb = null; fm.bgFile = null; fm.bgReset = false;
   fmFilter = 'all';
   fmPendingFile = null;
@@ -2486,6 +2536,10 @@ function fmMsg(html, ok) {
   if (html && el.scrollIntoView) el.scrollIntoView(false);
 }
 
+/* the x on a chosen picture or background that isn't saved yet: back to what was there before choosing */
+function fmClearPic() { fmPendingFile = null; fmPendingUsb = null; markUsbPick(-1); renderFm(); }
+function fmClearBg() { fm.bgUsb = null; fm.bgFile = null; markUsbPick(-1); renderFm(); }
+
 function closeFolder() {
   document.getElementById('mainSec').open = true; /* back to the list */
   document.getElementById('editorView').style.display = 'none';
@@ -2503,11 +2557,16 @@ function renderFm() {
   document.getElementById('fmTabField').style.display = fm.id ? 'none' : ''; /* a folder stays in the tab it was made in */
   h = '';
   for (var c = 0; c < COLORS.length; c++)
-    h += '<button class="sw' + (COLORS[c][0] === 'none' ? ' none' : '') + (fm.color === COLORS[c][0] ? ' on' : '') +
-      '" aria-label="' + (COLORS[c][0] === 'none' ? 'no colour (see-through)' : COLORS[c][0]) + '"' +
+    h += '<button class="sw' + (COLORS[c][0] === 'none' ? ' none' : COLORS[c][0] === 'ps5' ? ' ps5' : '') + (fm.color === COLORS[c][0] ? ' on' : '') +
+      '" aria-label="' + (COLORS[c][0] === 'none' ? 'no colour (see-through)' : COLORS[c][0] === 'ps5' ? 'PS5 style' : COLORS[c][0]) + '"' +
       (COLORS[c][1] ? ' style="background:' + COLORS[c][1] + '"' : '') +
       ' onclick="fm.color=\'' + COLORS[c][0] + '\';renderFm()"></button>';
   document.getElementById('fmColors').innerHTML = h;
+  /* the colour inside the folder: a plain colour (not PS5 style, not no colour), or Random colour on the automatic picture */
+  var tintOk = (fm.color !== 'ps5' && fm.color !== 'none') || (fm.coverColor && !(fm.custom || fmPendingFile || fmPendingUsb)),
+    tcb = document.getElementById('fmTint');
+  tcb.checked = !!fm.tint; tcb.disabled = !tintOk;
+  document.getElementById('fmTintRow').style.opacity = tintOk ? '' : '.45';
   var img = document.getElementById('fmIcon');
   if (fmPendingUsb) img.src = '/api/usb_thumb?path=' + encodeURIComponent(fmPendingUsb);
   else if (fmPendingFile && window.URL && URL.createObjectURL) img.src = URL.createObjectURL(fmPendingFile);
@@ -2522,6 +2581,27 @@ function renderFm() {
     sty += '<button class="chip' + (fm.style === STYV[si] ? ' on' : '') + '" onclick="fm.style=' + STYV[si] + ';renderFm()">' + STY[si] + '</button>';
   document.getElementById('fmStyles').innerHTML = sty;
   document.getElementById('fmStyles').style.display = own ? 'none' : '';
+  /* random games on the cover: only for the automatic picture. With an own picture the tick is taken off and both are
+     greyed out until the game pictures are used again. */
+  if (own) { fm.coverRandom = false; fm.coverColor = false; fm.coverStyle = false; }
+  [['fmCoverOn', 'coverRandom'], ['fmCoverColor', 'coverColor'], ['fmCoverStyle', 'coverStyle']].forEach(function (c) {
+    var cb = document.getElementById(c[0]);
+    cb.checked = !!fm[c[1]];
+    cb.disabled = own;
+  });
+  document.getElementById('fmCover').style.opacity = own ? '0.45' : '';
+  /* "Also use the random colour inside this folder" shows only while Random colour is ticked,
+     greyed out until "Also use this color as background color inside this folder" is ticked */
+  document.getElementById('fmTintRandRow').style.display = fm.coverColor && !own ? '' : 'none';
+  var trOk = !!fm.tint && tintOk, trcb = document.getElementById('fmTintRand');
+  if (!trOk) fm.tintRand = false;
+  trcb.checked = !!fm.tintRand; trcb.disabled = !trOk;
+  document.getElementById('fmTintRandRow').style.opacity = trOk ? '' : '.45';
+  document.getElementById('fmCoverEveryRow').style.display = fm.coverRandom || fm.coverColor || fm.coverStyle || own ? '' : 'none';
+  var ce = document.getElementById('fmCoverEvery');
+  ce.disabled = own;
+  if (!ce.options.length) [0, 5, 10, 15, 30, 60, 90, 120].forEach(function (m) { var op = document.createElement('option'); op.value = m; op.textContent = m === 0 ? 'Default' : m + ' minutes'; ce.appendChild(op); });
+  ce.value = String(fm.coverEvery || 0);
   document.getElementById('fmIconHint').textContent = fmPendingUsb || fmPendingFile ? 'This picture is used when you save.'
     : fm.custom ? 'Using your own picture.' : 'Made from the games in the folder, on the colour you pick. Choose how they are laid out:';
   document.getElementById('fmCollage').style.display = fm.custom || fmPendingFile || fmPendingUsb ? '' : 'none';
@@ -2534,6 +2614,8 @@ function renderFm() {
     : fm.bgReset ? 'The background is removed when you save.'
     : fm.customBg ? 'Using your background.' : 'No background yet.';
   document.getElementById('fmBgNone').style.display = fm.customBg || fm.bgUsb || fm.bgFile ? '' : 'none';
+  document.getElementById('fmIconX').style.display = fmPendingFile || fmPendingUsb ? '' : 'none';
+  document.getElementById('fmBgX').style.display = fm.bgUsb || fm.bgFile ? '' : 'none';
   document.getElementById('fmBgFileRow').style.display = IS_PS5 ? 'none' : '';
   renderPicker();
 }
@@ -2553,6 +2635,13 @@ function renderPicker() {
     h += '<button class="chip' + (fmFilter === F[i][0] ? ' on' : '') + '" onclick="fmFilter=\'' + F[i][0] + '\';renderPicker()">' + F[i][1] + '</button>';
   document.getElementById('fmChips').innerHTML = h;
   h = '';
+  /* the folder's games first, in their order (xyzroe's pull request #18), the other games after them on a new row */
+  var byId = {}, ord = [], rest = [];
+  for (var b = 0; b < list.length; b++) byId[list[b].id] = list[b];
+  for (var c = 0; c < fm.items.length; c++) if (byId[fm.items[c]]) ord.push(byId[fm.items[c]]);
+  for (var e = 0; e < list.length; e++) if (fm.items.indexOf(list[e].id) < 0) rest.push(list[e]);
+  list = ord.concat(rest);
+  var brk = false;
   for (var k = 0; k < list.length; k++) {
     var t = list[k], sel = fm.items.indexOf(t.id) >= 0;
     if (fmFilter === 'sel' && !sel) continue;
@@ -2560,13 +2649,36 @@ function renderPicker() {
     if (q && t.name.toLowerCase().indexOf(q) < 0 && t.id.toLowerCase().indexOf(q) < 0) continue;
     var elsewhere = (t.folders || []).filter(function (x) { return x !== fm.id; }).map(folderName);
     var other = elsewhere.length ? '<span class="other">Also in ' + esc(elsewhere.join(', ')) + '</span>' : '';
-    h += '<button class="pickc' + (sel ? ' sel' : '') + '" onclick="togglePick(\'' + t.id + '\')">' +
+    if (!sel && !brk) { brk = true; if (h) h += '<div class="pickbrk"></div>'; } /* the other games start on a new row */
+    var card = '<button class="pickc' + (sel ? ' sel' : '') + '" onclick="togglePick(\'' + t.id + '\')">' +
       '<span class="chk">&#10003;</span><span class="pin"><span class="icon" data-id="' + t.id + '">' + svg(GAME_ICON) + '</span>' +
       '<span class="pn">' + esc(t.name) + '</span>' + other + '</span></button>';
+    h += sel ? '<div class="pickw">' + fmOrdCtrl(fm.items.indexOf(t.id)) + card + '</div>' : card;
   }
   document.getElementById('fmPick').innerHTML = h || '<div class="empty">Nothing here.</div>';
   document.getElementById('fmCount').textContent = fm.items.length;
   loadIcons();
+}
+
+/* ▲▼ on the cards of the folder's games (the same controls as the home screen order); they set the Custom order */
+function fmOrdCtrl(idx) {
+  return '<span class="ord">' +
+    '<button class="ghost"' + (idx === 0 ? ' disabled' : '') + ' title="Move earlier" onclick="moveFmItem(' + idx + ',-1)">▲</button>' +
+    '<button class="ghost"' + (idx === fm.items.length - 1 ? ' disabled' : '') + ' title="Move later" onclick="moveFmItem(' + idx + ',1)">▼</button></span>';
+}
+function moveFmItem(i, d) {
+  var j = i + d;
+  if (j < 0 || j >= fm.items.length) return;
+  var t = fm.items[i]; fm.items[i] = fm.items[j]; fm.items[j] = t;
+  fm.orderMoved = true; /* saving switches the folder page to Sort by: Custom */
+  var box = document.getElementById('fmPick'), scroll = box.scrollTop;
+  renderPicker();
+  box.scrollTop = scroll;
+  var w = box.querySelector('.icon[data-id="' + t + '"]');
+  while (w && !(w.classList && w.classList.contains('pickw'))) w = w.parentNode;
+  var bs = w ? w.querySelectorAll('.ord button') : [];
+  var f = bs[d > 0 ? 1 : 0]; if (f && f.disabled) f = bs[d > 0 ? 0 : 1];
+  if (f && f.focus) f.focus();
 }
 
 function togglePick(id) {
@@ -2972,7 +3084,7 @@ function folderJob(job, cb, tries) {
       return;
     }
     if (tries >= 400) { /* about 10 minutes */
-      cb({ ok: false, error: 'Home Screen Manager is taking too long. Check the folder list in a minute. If the folder is missing, open Troubleshooting & More > Diagnostics.' });
+      cb({ ok: false, error: 'Home Screen Manager is taking too long. Check the folder list in a minute. If the folder is missing, open Advanced Settings > Diagnostics.' });
       return;
     }
     setTimeout(function () { folderJob(job, cb, tries + 1); }, 1500);
@@ -3012,7 +3124,9 @@ function saveFolder(btn) {
   var hasPic = !!(fmPendingUsb || fmPendingFile);
   var hasBg = !!(fm.bgUsb || fm.bgFile || fm.bgReset);
   var body = 'id=' + encodeURIComponent(fm.id) + '&name=' + encodeURIComponent(fm.name) + '&tab=' + fm.tab +
-    '&color=' + fm.color + '&style=' + fm.style + '&items=' + encodeURIComponent(fm.items.join(','));
+    '&color=' + fm.color + '&style=' + fm.style + '&items=' + encodeURIComponent(fm.items.join(',')) +
+    '&cover_on=' + (fm.coverRandom ? 1 : 0) + '&cover_color=' + (fm.coverColor ? 1 : 0) + '&cover_style=' + (fm.coverStyle ? 1 : 0) +
+    '&cover_every=' + (fm.coverEvery || 0);
   var x = new XMLHttpRequest();
   /* "later=1": only the files are written; the last step (picture or background) installs the tile, once */
   x.open('POST', '/api/folders/save?async=1' + (hasPic || hasBg ? '&later=1' : '&refresh=1'), true);
@@ -3020,6 +3134,12 @@ function saveFolder(btn) {
   x.timeout = 30000;
   var afterSave = function (j) {
     if (!j.ok) { stopSaveTimer(); busy(btn, false); fmMsg('Couldn\'t save the folder: ' + esc(j.error)); return; }
+    /* the folder page's own settings: a new order by hand means Sort by: Custom; the colour inside the folder */
+    if (fm.orderMoved && fm.sort !== 'custom') post('/api/folders/page?id=' + j.id + '&key=sort&value=custom', null, function () {});
+    var tintNow = fm.tint && fm.color !== 'ps5' && fm.color !== 'none';
+    if (tintNow !== fm.tintWas) post('/api/folders/page?id=' + j.id + '&key=tint&value=' + (tintNow ? 1 : ''), null, function () {});
+    var randNow = !!(fm.tintRand && fm.coverColor && !(fm.custom || fmPendingUsb || fmPendingFile));
+    if (randNow !== fm.tintRandWas) post('/api/folders/page?id=' + j.id + '&key=tint_rand&value=' + (randNow ? 1 : ''), null, function () {});
     var nothing = j.changed === false && !hasPic && !hasBg;
     var done = function (extra) {
       stopSaveTimer();
@@ -3060,7 +3180,7 @@ function saveFolder(btn) {
     stopSaveTimer();
     busy(btn, false);
     fmMsg('Home Screen Manager stopped responding while saving. Start it again from Payload Manager, then open ' +
-      '<b>Troubleshooting &amp; More &gt; Diagnostics</b> and send the log at the bottom.');
+      '<b>Advanced Settings &gt; Diagnostics</b> and send the log at the bottom.');
   };
   x.send(body);
 }
@@ -3084,11 +3204,11 @@ function editTile(id) {
     document.getElementById('usbPics').style.display = 'none';
     document.getElementById('teFileRow').style.display = IS_PS5 ? 'none' : '';
     document.getElementById('teFile').value = '';
-    var nm = document.getElementById('teName');
+    var nm = document.getElementById('teName'), rdt = RD_TILES.indexOf(te.id) >= 0;
     nm.value = te.name;
-    nm.disabled = !te.can_rename;
-    document.getElementById('teOrig').textContent = te.can_rename
-      ? (te.renamed ? 'Original name: ' + te.orig_name : '')
+    nm.disabled = !te.can_rename || rdt; /* PS Store, PS+ and Welcome: their name comes from their own section */
+    document.getElementById('teOrig').textContent = rdt ? 'This tile\'s name comes from PS Store, PS+ and Welcome Hub Tiles.'
+      : te.can_rename ? (te.renamed ? 'Original name: ' + te.orig_name : '')
       : 'This tile\'s name isn\'t stored where Home Screen Manager can change it.';
     document.getElementById('teOrigName').style.display = te.renamed ? '' : 'none';
     document.getElementById('tePicField').style.display = te.can_icon ? '' : 'none';
@@ -3100,9 +3220,10 @@ function editTile(id) {
     document.getElementById('editorView').style.display = 'none';
     document.getElementById('tileView').style.display = '';
     window.scrollTo(0, 0);
-    if (te.can_rename) nm.focus();
+    if (te.can_rename && !rdt) nm.focus();
   });
 }
+var RD_TILES = ['NPXS40047', 'NPXS40037', 'NPXS40063']; /* PS Store, PS+ and Welcome: only picture and background here */
 
 /* pull the tile's current tab / folder / locked state from the loaded list */
 function teSyncInfo() {
@@ -3118,6 +3239,7 @@ function teSyncInfo() {
 function renderTeMove() {
   var box = document.getElementById('teMove');
   if (!box) return;
+  document.getElementById('teMoveField').style.display = RD_TILES.indexOf(te.id) >= 0 ? 'none' : ''; /* no tab move for these three */
   if (te._folder) {
     var tf = te._folders, tn = [], tb = '';
     for (var i = 0; i < tf.length; i++) {
@@ -3125,8 +3247,9 @@ function renderTeMove() {
       tb += '<button class="ghost" onclick="teTakeOut(this,\'' + tf[i] + '\')">Take out of ' +
         (tf.length > 1 ? esc(folderName(tf[i])) : 'folder') + '</button>';
     }
-    box.innerHTML = '<div class="hint">This app is inside ' + (tf.length > 1 ? 'the folders ' : 'the folder ') + tn.join(', ') +
-      '. Take it out ' + (tf.length > 1 ? 'of all of them ' : '') + 'to put it back on its own tab, then you can move it.</div>' + tb;
+    box.innerHTML = '<div class="hint">' + (tf.length > 1 ?
+      'This app is inside the folders ' + tn.join(', ') + '. Take it out of all of them to put it back on its own tab, then you can move it.' :
+      'This app is inside the folder ' + tn.join(', ') + '. Take it out to put it back on its own tab, then you can move it.') + '</div>' + tb;
     return;
   }
   if (te._locked) {
@@ -3195,6 +3318,8 @@ function renderTe() {
     : te.bgReset ? 'The original background comes back when you save.'
     : te.custom_bg ? 'Using your background.' : 'The original background.';
   document.getElementById('teOrigBg').style.display = te.custom_bg || te.bgUsb || te.bgFile ? '' : 'none';
+  document.getElementById('teIconX').style.display = te.usb || te.file ? '' : 'none';
+  document.getElementById('teBgX').style.display = te.bgUsb || te.bgFile ? '' : 'none';
 }
 
 function teOriginalBg() {
@@ -3217,6 +3342,10 @@ function tePickBgFile() {
 }
 
 function teOriginalName() { document.getElementById('teName').value = te.orig_name; }
+
+/* the x on a chosen picture or background that isn't saved yet: back to what the tile shows now */
+function teClearPic() { te.usb = null; te.file = null; markUsbPick(-1); renderTe(); }
+function teClearBg() { te.bgUsb = null; te.bgFile = null; markUsbPick(-1); renderTe(); }
 
 function teOriginalPic() {
   te.usb = null; te.file = null;
@@ -3342,11 +3471,11 @@ loadTabs();
 loadUpd();
 setTimeout(loadUpd, 3000);
 /* ----- where the system tiles open ----- */
-var rdTiles = [], rdPresets = [];
+var rdTiles = [], rdPresets = [], rdAccounts = [];
 function rdLoad() {
   req('GET', '/api/redirect', function (j) {
     if (!j.ok) { el('rdList').textContent = j.error || 'Could not read the tiles.'; return; }
-    rdTiles = j.tiles; rdPresets = j.presets || []; rdDraw();
+    rdTiles = j.tiles; rdPresets = j.presets || []; rdAccounts = j.accounts || []; rdDraw();
   });
 }
 function rdName(t) { /* what the tile opens, as a name from the list */
@@ -3372,48 +3501,171 @@ function rdAppTile(t) { /* the installed game or app a tile's link opens, or nul
 function rdDraw() {
   var h = '', inst = rdInstalled();
   rdTiles.forEach(function (t, i) {
-    h += '<div class="row"><div class="txt"><b>' + esc(t.name) + '</b><div class="hint">';
-    if (!t.available) h += 'This console has no launch link for this tile, so it can\'t be changed.</div></div></div>';
-    else {
-      var at = rdAppTile(t), nm = at ? at.name : rdName(t);
-      h += (at ? 'Opens <b>' + esc(at.name) + '</b>.' : nm === 'normal' ? 'Opens as <b>' + esc(t.name) + '</b>.' : nm ? 'Opens as <b>' + esc(nm) + '</b>.' : 'Opens the website <b>' + esc(t.url) + '</b>.') + '</div>';
-      h += '<select id="rdSel' + i + '" onchange="rdPick(' + i + ')"><option value="">Choose a link…</option>';
-      rdPresets.forEach(function (p, k) { h += '<option value="' + k + '"' + (!at && nm === p.name ? ' selected' : '') + '>' + esc(p.name) + '</option>'; });
-      h += '<option value="app"' + (at ? ' selected' : '') + '>Open any App or Game Installed on Your Console</option>';
-      h += '<option value="web"' + (nm === null ? ' selected' : '') + '>Open Website</option></select> ' +
-        '<select id="rdApp' + i + '" style="max-width:100%;' + (at ? '' : 'display:none') + '"><option value="">Choose an app or game…</option>' +
-        inst.map(function (g) { return '<option value="' + esc(g.id) + '"' + (at && at.id === g.id ? ' selected' : '') + '>' + esc(g.name) + '</option>'; }).join('') + '</select> ' +
-        '<label class="check" id="rdPicL' + i + '" style="display:' + (at ? 'inline-flex' : 'none') + ';margin:0 0 0 6px;vertical-align:middle"><input type="checkbox" id="rdPic' + i + '"' + (!at || t.pic ? ' checked' : '') + '>&nbsp; Also use its picture</label> ' +
-        '<input type="text" id="rdUrl' + i + '" placeholder="https://example.com" style="width:100%;max-width:420px;' + (nm === null ? '' : 'display:none') + '" value="' + esc(nm === null ? t.url : '') + '">' +
-        (t.id === 'NPXS40047' ? '<label class="check"><input type="checkbox" id="rdClean"' + (t.clean ? ' checked' : '') + '>&nbsp; Clean up Playstation Store background. This removes the "You\'re not signed in" and the sign in button from the screen.</label>' : '') +
-        '<div class="actions"><button onclick="rdSet(' + i + ',this)">Use this link</button>' +
-        (t.custom ? '<button class="ghost" onclick="rdUndo(' + i + ',this)">Use the original</button>' : '') + '</div></div></div>';
+    var isW = t.id === 'NPXS40063';
+    h += '<div class="row"><div class="txt"><b>' + esc(t.name) + '</b>';
+    if (!t.available && t.users) { /* PS+ and Welcome without a launch link on this console */
+      h += '<div><span class="rdno">This tile cannot be shown on your console</span></div>';
+      if (t.shownOurs) h += '<div class="actions"><button class="ghost" onclick="rdUndo(' + i + ',this)">Use the original</button></div>';
+      h += '</div></div>';
+      return;
     }
+    if (isW) h += '<div class="hint">There are 2 options how the Welcome tile can be used. It can be redirected like the PS Store and PS+ tiles or it can display the Welcome Hub widgets. Both together are not possible. For the widgets to be displayed you need an activated user ID and be signed in. Both can be done from the Advanced Settings.</div>';
+    if (rdShowBox(t)) { /* PS+ and Welcome: shown on the home screen or not, for every user that has the tile */
+      var rows = rdRows(t);
+      h += '<label class="check"><input type="checkbox" id="rdShow' + i + '"' + (rdShownAll(t) ? ' checked' : '') + (rows.length ? '' : ' disabled') + '>&nbsp; Show this tile on the home screen</label>';
+    }
+    if (!t.available) {
+      h += '<div class="hint">This console has no launch link for this tile, so it can\'t be changed.</div></div></div>';
+      return;
+    }
+    var at = rdAppTile(t), nm = at ? at.name : rdName(t);
+    var opens = '<div class="hint">' + (at ? 'Opens <b>' + esc(at.name) + '</b>.' : nm === 'normal' ? 'Opens as <b>' + esc(t.name) + '</b>.' : nm ? 'Opens as <b>' + esc(nm) + '</b>.' : 'Opens the website <b>' + esc(t.url) + '</b>.') + '</div>';
+    var c = '<select id="rdSel' + i + '" onchange="rdPick(' + i + ')"><option value="">Choose a link…</option>';
+    rdPresets.forEach(function (p, k) { c += '<option value="' + k + '"' + (!at && nm === p.name ? ' selected' : '') + '>' + esc(p.name) + '</option>'; });
+    c += '<option value="app"' + (at ? ' selected' : '') + '>Open any App or Game Installed on Your Console</option>';
+    c += '<option value="web"' + (nm === null ? ' selected' : '') + '>Open Website</option></select> ' +
+      '<select id="rdApp' + i + '" style="max-width:100%;' + (at ? '' : 'display:none') + '"><option value="">Choose an app or game…</option>' +
+      inst.map(function (g) { return '<option value="' + esc(g.id) + '"' + (at && at.id === g.id ? ' selected' : '') + '>' + esc(g.name) + '</option>'; }).join('') + '</select> ' +
+      '<label class="check" id="rdPicL' + i + '" style="display:' + (at ? 'inline-flex' : 'none') + ';margin:0 0 0 6px;vertical-align:middle"><input type="checkbox" id="rdPic' + i + '"' + (!at || t.pic ? ' checked' : '') + '>&nbsp; Also use its picture</label> ' +
+      '<input type="text" id="rdUrl' + i + '" placeholder="https://example.com" style="width:100%;max-width:420px;' + (nm === null ? '' : 'display:none') + '" value="' + esc(nm === null ? t.url : '') + '">' +
+      '<label class="check"><input type="checkbox" id="rdClean' + i + '"' + (t.clean ? ' checked' : '') + '>&nbsp; ' + (t.id === 'NPXS40047' ? 'Clean up the Playstation Store background. This removes the "You\'re not signed in" and the sign in button from the screen.'
+        : t.id === 'NPXS40037' ? 'Clean up the Playstation Plus background. This removes the "Go online to discover PS+" and the sign in button from the screen.'
+        : 'Clean up the Welcome Hub background. This removes the "You\'re not signed in" and the sign in button from the screen.') + '</label>';
+    if (isW) {
+      var wOn = rdWidgetsOn(t), ready = rdReady();
+      h += '<div class="rdbox" id="rdRed' + i + '"><b>Redirect Tile</b>' + opens + c + '</div>' +
+        '<div class="rdbox" id="rdWid' + i + '"><b>Welcome Hub Widgets (FW 10.00 and up)</b><label class="check"><input type="checkbox" id="rdWidget' + i + '"' + (wOn ? ' checked' : '') +
+        ' onchange="rdSync(' + i + ')">&nbsp; <span id="rdWidT' + i + '">' + (ready || wOn ? 'Display Welcome Hub Widgets' : 'Display Welcome Hub Widgets (needs an activated and signed in user. Please do so in the Advanced Settings)') + '</span></label></div>';
+    } else h += opens + c;
+    h += '<div class="actions"><button onclick="rdSet(' + i + ',this)">Apply</button>' +
+      (t.custom || t.clean || t.shownOurs ? '<button class="ghost" onclick="rdUndo(' + i + ',this)">Use the original</button>' : '') + '</div></div></div>';
   });
   el('rdList').innerHTML = h;
+  rdTiles.forEach(function (t, i) { if (el('rdWidget' + i)) rdSync(i, true); });
 }
+/* Welcome: the widgets are on when HSM shows the tile without a link */
+function rdWidgetsOn(t) { return !t.custom && rdShownAll(t); }
+/* the widgets need a user that is activated and signed in (a real or a fake sign-in) */
+function rdReady() { return rdAccounts.some(function (a) { return a.active && a.signedin; }); }
+/* a chosen link ticks Show by itself (back to no link: as it was); Welcome: a link or the widgets, never both */
+function rdSync(i, first) {
+  var t = rdTiles[i], sb = el('rdShow' + i), sel = el('rdSel' + i), w = el('rdWidget' + i), v = sel ? sel.value : '';
+  var linkNow = v !== '';
+  if (w) {
+    if (v !== '' && w.checked && !first) w.checked = false;
+    var ready = rdReady();
+    w.disabled = v !== '' || !sb || (!ready && !w.checked);
+    el('rdWid' + i).className = 'rdbox' + (w.disabled ? ' off' : '');
+    el('rdWidT' + i).textContent = T(ready || w.checked ? 'Display Welcome Hub Widgets' : 'Display Welcome Hub Widgets (needs an activated and signed in user. Please do so in the Advanced Settings)');
+    var off = w.checked;
+    el('rdRed' + i).className = 'rdbox' + (off ? ' off' : '');
+    el('rdRed' + i).querySelectorAll('select,input').forEach(function (x) { x.disabled = off; });
+  }
+  if (sb && !first) sb.checked = linkNow || (w && w.checked) || (w ? !!t.custom && rdShownAll(t) : rdShownAll(t)); /* back to no link: as it was */
+}
+/* ----- Advanced Settings: offline account activation and fake sign-in, one box per user ----- */
+var accPics = [];
+function accLoad() {
+  req('GET', '/api/redirect', function (j) {
+    if (!j.ok) return;
+    rdAccounts = j.accounts || [];
+    req('GET', '/api/avatar', function (k) { accPics = (k && k.profiles) || []; accDraw(); });
+  });
+}
+function accPic(a, k) { /* the user's profile picture, or the first letter of the name */
+  var n = parseInt(a.id, 10);
+  for (var i = 0; i < accPics.length; i++)
+    if (parseInt(accPics[i].id.slice(2), 16) === n && accPics[i].has_picture)
+      return '<img alt="" style="border-radius:50%" src="/api/avatar/picture?id=' + encodeURIComponent(accPics[i].id) + '&t=' + Date.now() + '">';
+  return '<span class="avph">' + esc((a.name || String(k + 1)).charAt(0).toUpperCase()) + '</span>';
+}
+function accDraw() {
+  el('accSec').style.display = rdAccounts.length ? '' : 'none';
+  var h = '';
+  rdAccounts.forEach(function (a, k) {
+    var nm = a.name || a.id, on = !!a.active, own = on && !a.ours, son = !!(a.signedin || a.signinOurs); /* signed in: the console reports it, or HSM has a fake sign-in on record */
+    var deact = own || a.signinOurs || !a.found, fake = !a.found || !on || (son && !a.signinOurs); /* the fake sign-in: any active account (also one HSM didn't activate) */
+    h += '<div class="accrow"><div class="avusers"><div class="pickc"><span class="pin"><span class="icon">' + accPic(a, k) + '</span><span class="pn" title="' + esc(nm) + '">' + esc(nm) + '</span></span></div></div><div class="acccol">' +
+      '<div class="accbox' + (on ? ' on' : '') + '">' + (on ? '<span class="acctick"><b>Account Active</b><span class="tk">&#10003;</span></span>' : '') +
+      '<label class="check"><input type="checkbox" id="accOn' + k + '"' + (on ? ' checked disabled' : '') + (!a.found ? ' disabled' : '') + ' onchange="accOnToggle(' + k + ', this.checked)">&nbsp; Activate Account</label>' +
+      '<div class="inline" id="accIdRow' + k + '" style="display:' + (on ? '' : 'none') + '"><span>Account ID:</span><input type="text" id="accId' + k + '" maxlength="16" spellcheck="false" class="search' + (on ? ' ro' : '') + '" style="flex:0 0 240px;min-height:44px;padding:8px 14px;font-family:monospace" value="' + esc(a.account || '') + '" data-sg="' + esc(a.account || '') + '"' + (on ? ' readonly' : '') + '>' +
+      '<button onclick="accAct(' + k + ',this)"' + (on && deact ? ' disabled' : '') + '>' + (on ? 'Deactivate' : 'Activate') + '</button></div></div>' +
+      '<div class="accbox' + (son ? ' on' : '') + '">' + (son ? '<span class="acctick"><b>Signed In</b><span class="tk">&#10003;</span></span>' : '') +
+      '<button onclick="accSign(' + k + ',this)"' + (fake ? ' disabled' : '') + '>' + (a.signinOurs ? 'Undo Fake Sign-In' : 'Fake Sign-In') + '</button></div>' +
+      '</div></div>';
+  });
+  el('accList').innerHTML = h;
+}
+function accDone(j, msg, btn) {
+  btn.disabled = false;
+  if (!j.ok) { toast(j.error || 'That did not work.', 6000, 'err'); return; }
+  rdAccounts = j.accounts || rdAccounts; rdTiles = j.tiles || rdTiles;
+  accDraw();
+  if (el('rdList').innerHTML) rdDraw(); /* the Welcome Hub Widgets box follows the users */
+  infoBox(msg);
+}
+function accOnToggle(k, on) { /* ticking Activate Account shows the row and puts the suggested ID back (so a wrong one you typed is cleared) */
+  el('accIdRow' + k).style.display = on ? '' : 'none';
+  if (on) { var f = el('accId' + k); f.value = f.getAttribute('data-sg') || ''; }
+}
+function accAct(k, btn) { /* Activate, or Deactivate once active */
+  var a = rdAccounts[k], nm = esc(a.name || a.id);
+  if (a.active) {
+    btn.disabled = true;
+    req('POST', '/api/redirect/account?users=' + encodeURIComponent(a.id + ':0'), function (j) { accDone(j, nm + '\'s account has been deactivated.', btn); });
+    return;
+  }
+  var id = el('accId' + k).value.trim();
+  if (!/^[0-9a-fA-F]{16}$/.test(id)) { toast('The Account ID needs 16 characters (0-9, a-f).', 6000, 'err'); return; }
+  btn.disabled = true;
+  req('POST', '/api/redirect/account?users=' + encodeURIComponent(a.id + ':1:' + id.toLowerCase()), function (j) { accDone(j, nm + '\'s account has been activated.', btn); });
+}
+function accSign(k, btn) { /* Fake Sign-In, or Undo Fake Sign-In */
+  var a = rdAccounts[k], nm = esc(a.name || a.id), on = !a.signinOurs;
+  btn.disabled = true;
+  req('POST', '/api/redirect/signin?users=' + encodeURIComponent(a.id + ':' + (on ? 1 : 0)), function (j) {
+    accDone(j, on ? nm + ' is fake signed in. Restart the console for it to take effect.' : nm + '\'s fake sign-in has been taken back.', btn);
+  });
+}
+function rdAccUndo(btn) {
+  btn.disabled = true;
+  req('POST', '/api/redirect/account_reset', function (j) { rdDone(j, 'The original values are back.', btn); });
+}
+function infoBox(html) { /* the same box with only an OK button */
+  ask(html, 'OK', function () {});
+  document.getElementById('askNo').style.display = 'none';
+  document.getElementById('askYes').parentNode.style.justifyContent = 'center';
+  document.getElementById('askYes').style.minWidth = '160px';
+  document.getElementById('askYes').style.margin = '0';
+}
+function rdRows(t) { return (t.users || []).filter(function (u) { return u.row; }); } /* the users the console has the tile for */
+/* no Show box when every user already has the tile from the console itself (it works like the Store tile then) */
+function rdShowBox(t) { var r = rdRows(t); return !!t.users && r.length > 0 && !r.every(function (u) { return u.shown && u.own; }); } /* and none when the console has no such tile */
+function rdShownAll(t) { var r = rdRows(t); return r.length > 0 && r.every(function (u) { return u.shown; }); }
 function rdPick(i) { /* the address box is only there for "Open Website" */
   var v = el('rdSel' + i).value, box = el('rdUrl' + i);
   box.style.display = v === 'web' ? '' : 'none';
   if (v !== 'web') box.value = '';
   el('rdApp' + i).style.display = v === 'app' ? '' : 'none';
   el('rdPicL' + i).style.display = v === 'app' ? 'inline-flex' : 'none';
+  rdSync(i);
 }
 function rdDone(j, ok, btn) {
   if (btn) btn.disabled = false;
   if (!j.ok) { toast(j.error || 'That did not work.', 6000, 'err'); return; }
-  rdTiles = j.tiles; rdDraw();
+  rdTiles = j.tiles; if (j.accounts) rdAccounts = j.accounts; rdDraw();
+  loadList(); /* a tile shown or taken away shows in Folders and Tiles at once */
   toast(ok, 5000);
 }
 function rdSet(i, btn) {
-  var v = el('rdSel' + i).value, url = '', name = '';
+  var sel = el('rdSel' + i), v = sel ? sel.value : '', url = '', name = '';
   if (v === 'web') { url = el('rdUrl' + i).value.trim(); name = 'Website'; }
   else if (v === 'app') {
     var gid = el('rdApp' + i).value;
     if (gid) { url = 'psgm:play?id=' + gid; var g = rdInstalled().filter(function (x) { return x.id === gid; })[0]; name = g ? g.name : ''; }
   } else if (v !== '') { url = rdPresets[+v].url; name = rdPresets[+v].tileName || rdPresets[+v].name; }
   /* the Store tile's clean-up box: applied with this button, with or without a link */
-  var cb = rdTiles[i].id === 'NPXS40047' ? el('rdClean') : null;
+  var cb = el('rdClean' + i);
   var cleanChange = cb && cb.checked !== !!rdTiles[i].clean;
   /* the clean-up takes the tile's own launch away, so it only goes on together with a link
      (one chosen now, or one the tile already has); turning it off always works */
@@ -3421,7 +3673,36 @@ function rdSet(i, btn) {
     toast('Choose a link first.', 4000, 'err');
     return;
   }
+  /* PS+ and Welcome: the users whose checkmark changed, applied with this button too */
+  /* PS+ and Welcome: the Show box, applied with this button too (every user the console has the tile for) */
+  var t = rdTiles[i], sb = el('rdShow' + i), shows = [];
+  var showOn = sb ? sb.checked : false, showChange = sb && !sb.disabled && sb.checked !== rdShownAll(t);
+  if (showChange) rdRows(t).forEach(function (u) { if (showOn ? !u.shown : true) shows.push(u.id + ':' + (showOn ? '1' : 'o')); });
+  var show = function (after) {
+    if (!shows.length) { after(); return; }
+    req('POST', '/api/redirect/show?id=' + encodeURIComponent(t.id) + '&users=' + encodeURIComponent(shows.join(',')), function (j) {
+      if (!j.ok) { rdDone(j, '', btn); return; }
+      after(j);
+    });
+  };
+  /* the tile is only shown together with a link (one chosen now, or one it already has) */
+  var wg = el('rdWidget' + i), widgets = !!(wg && wg.checked);
+  if (showChange && showOn && !url && !t.custom && !widgets) {
+    toast(wg ? 'Choose a link or tick Display Welcome Hub Widgets first.' : 'Choose a link first.', 5000, 'err');
+    return;
+  }
+  /* a link or the clean-up only goes together with the tile shown; taking it away needs Use the original first */
+  if (sb && !showOn && (url || (cb && cb.checked && (cleanChange || t.clean)) || t.custom)) {
+    toast(url || (cleanChange && cb.checked) ? 'Tick Show this tile on the home screen first.' : 'Press Use the original first: the link and the clean-up only go with the tile shown.', 6000, 'err');
+    return;
+  }
+  if (!url && !cleanChange && shows.length) {
+    btn.disabled = true;
+    show(function (j) { rdDone(j, 'Saved. The home screen refreshes now.', btn); });
+    return;
+  }
   if (!url && !cleanChange) {
+    if (!sel || widgets) { toast('Nothing to change.', 4000); return; }
     if (cb && cb.checked && v === '') { toast('The clean-up is already on.', 4000); return; }
     toast(v === 'web' ? 'Type the web address first.' : v === 'app' ? 'Choose the app or game first.' : 'Choose a link first.', 4000, 'err');
     return;
@@ -3429,26 +3710,26 @@ function rdSet(i, btn) {
   btn.disabled = true;
   var clean = function (after) {
     if (!cleanChange) { after(); return; }
-    req('POST', '/api/redirect/clean?on=' + (cb.checked ? 1 : 0), function (j) {
+    req('POST', '/api/redirect/clean?id=' + encodeURIComponent(rdTiles[i].id) + '&on=' + (cb.checked ? 1 : 0), function (j) {
       if (!j.ok) { btn.disabled = false; rdDone(j, '', btn); return; }
       after(j);
     });
   };
   if (!url) {
-    clean(function (j) { rdDone(j, 'Saved. The home screen refreshes now.', btn); });
+    clean(function (j) { show(function (k) { rdDone(k || j, 'Saved. The home screen refreshes now.', btn); }); });
     return;
   }
   var pic = v === 'app' && el('rdPic' + i).checked ? '&pic=1' : '';
   req('POST', '/api/redirect/set?id=' + encodeURIComponent(rdTiles[i].id) + '&url=' + encodeURIComponent(url) + '&name=' + encodeURIComponent(name) + pic,
     function (j) {
       if (!j.ok) { rdDone(j, '', btn); return; }
-      clean(function (k) { rdDone(k || j, 'Saved. The home screen refreshes now.', btn); });
+      clean(function (k) { show(function (m) { rdDone(m || k || j, 'Saved. The home screen refreshes now.', btn); }); });
     });
 }
 function rdUndo(i, btn) {
   btn.disabled = true;
   req('POST', '/api/redirect/reset?id=' + encodeURIComponent(rdTiles[i].id),
-    function (j) { rdDone(j, 'The original link is back. The home screen refreshes now.', btn); });
+    function (j) { rdDone(j, 'The original is back. The home screen refreshes now.', btn); });
 }
 /* ----- profile picture (one picture) and profile pictures list (several) ----- */
 var AVI = {};
@@ -3492,13 +3773,15 @@ function AvUI(p, multi) {
     else if (I.usb) src = '/api/usb_thumb?path=' + encodeURIComponent(I.usb);
     if (src) {
       var dis = I.sel ? '' : ' disabled';
-      h = '<div class="hint">Your new profile picture</div><div class="avrow"><img alt="" src="' + src + '" style="width:128px;height:128px;border-radius:50%;object-fit:cover;display:block">' +
+      h = '<div class="hint">Your new profile picture</div><div class="avrow"><span class="pvwrap"><img alt="" src="' + src + '" style="width:128px;height:128px;border-radius:50%;object-fit:cover;display:block">' +
+        (multi ? '' : '<button class="pvx" style="top:-4px;right:-4px" aria-label="Remove" onclick="' + me + '.clear()">&times;</button>') + '</span>' +
         '<div class="actions">' + (multi ? '<button class="ghost" onclick="' + me + '.add(this)"' + dis + '>Add to the list</button>'
           : '<button onclick="' + me + '.save(this)"' + dis + '>Use this picture</button>') + '</div></div>' +
         (I.sel ? '' : '<div class="hint">Choose whose picture it is, above.</div>');
     }
     E('Chosen').innerHTML = h;
   };
+  I.clear = function () { I.file = null; I.usb = null; I.drawChosen(); };
   I.pickFile = function () {
     var f = E('File').files[0];
     if (!f) return;

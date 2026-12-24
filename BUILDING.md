@@ -152,6 +152,15 @@ The file is a ZIP whose entries are stored, not compressed: `manifest.json` (for
 
 A bulk background converts the picture once for each file format (`custom_bulk_begin` / `custom_bulk_end` in `src/custom.c`) and links the converted file into every tile (a hard link, or a copy if the drive can't link; the log line counts both). The cell locations of a tile's name, icon and background are found once and kept until the database's schema version changes, which also makes every single-tile change faster.
 
+## Languages
+
+The pages stay written in English. `web/i18n.js` (served as `/i18n.js`, loaded first by both pages) asks `/api/lang` for the list of the language in use and swaps every text the page shows, also texts added later, by looking it up in that list. A text with changing parts is listed with `{1}`, `{2}` in their place.
+
+- `web/lang/en.json` is the list of every English text. `python3 tools/lang_en.py .` makes it from the pages, their scripts and the messages in `src/*.c`; `tools/i18n_extra.json` holds the few it can't find by itself.
+- `web/lang/<code>.json` (de, fr, es, pt, it, tr) maps each English text to its translation. A text missing there shows in English.
+- The notifications on the console are in `src/notify_text.c`.
+- `make test` fails when `en.json` is out of date or a language misses a text, has one the menu no longer uses, or loses markup or a `{n}` part. After changing an English text: run `tools/lang_en.py`, then add the new text to every language.
+
 ## Publishing a release
 
 The updater looks at the latest release of the repository set in **Update settings** (the default is `lazyboy6791/PS5HomeScreenManager`). It offers a release when its tag is a higher version than the one running, and it needs a `.elf` file attached. This is the whole routine:
