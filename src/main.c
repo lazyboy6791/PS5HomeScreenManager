@@ -1392,6 +1392,8 @@ static void cover_after(hh_t *h, const char *id_sent, const char *out_id, int on
   }
 }
 
+static int create_big_thread(pthread_t *th, void *(*fn)(void *), void *arg);
+
 static void *folder_job_worker(void *arg) {
   fjob_args_t *a = arg;
   strbuf_t sb;
@@ -1467,7 +1469,7 @@ static int folder_job_start(const char *id, const char *name, const char *tab, c
   a->cover_style = cover_style;
   a->cover_every = cover_every;
   pthread_t t;
-  if (pthread_create(&t, NULL, folder_job_worker, a) != 0) {
+  if (create_big_thread(&t, folder_job_worker, a) != 0) { /* a folder's tile is drawn there: big layout tables */
     free(a->items);
     free(a);
     pthread_mutex_unlock(&FJ.mx);
@@ -2170,8 +2172,6 @@ static int import_settings(const char *text, size_t len) {
   upd_set_repo(g_cfg.repo);
   return 0;
 }
-
-static int create_big_thread(pthread_t *th, void *(*fn)(void *), void *arg);
 
 static void *import_worker(void *arg) {
   backup_t *b = arg;
@@ -5560,7 +5560,9 @@ int main(void) {
   /* keep the home screen de-cluttered after games are played */
   {
     pthread_t wd;
-    if (pthread_create(&wd, NULL, rehide_watchdog, NULL) == 0) pthread_detach(wd);
+    /* it also puts custom backgrounds back (custom_reapply, custom_try_bg, find_slots): about 63 KB of tables before
+     * SQLite, too much for the console's default thread stack of 64 KB */
+    if (create_big_thread(&wd, rehide_watchdog, NULL) == 0) pthread_detach(wd);
     pthread_t sm;
     if (pthread_create(&sm, NULL, stall_monitor, NULL) == 0) pthread_detach(sm);
   }
