@@ -1,0 +1,30 @@
+Home Screen Manager Video Conversion Instructions (Linux)
+
+
+You will need ffmpeg 4.4 or newer to convert your videos. Many Linux distributions don't have ffmpeg installed yet.
+
+
+1. If you are not sure ffmpeg is installed, open a terminal and run the line for your Linux distribution:
+
+   Debian / Ubuntu / elementary OS / Mint:  sudo apt install ffmpeg
+   Arch:                                    sudo pacman -S ffmpeg
+   Fedora (Fedora's own ffmpeg can't make H.264 videos, so turn on RPM Fusion first and swap to its full ffmpeg):
+                                            sudo dnf install https://mirrors.rpmfusion.org/free/fedora/rpmfusion-free-release-$(rpm -E %fedora).noarch.rpm
+                                            sudo dnf swap ffmpeg-free ffmpeg --allowerasing
+
+2. In the terminal go to the folder your video is in and run: (replace "myvideo.mp4" with your video's file name) (.mkv, .mov, .avi, .webm, .mp4 in 10-bit, HDR, 120 fps, 2K, 4K... accepted)
+
+ffmpeg -hide_banner -loglevel error -stats -y -i "myvideo.mp4" -vf "scale=w=1920:h=1080:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos,pad=w=1920:h=1080:x=(ow-iw)/2:y=(oh-ih)/2,format=yuv420p" -fpsmax 60 -c:v libx264 -preset slow -profile:v high -level:v 4.2 -crf 17 -maxrate 40M -bufsize 60M -x264-params "keyint=60:min-keyint=30:scenecut=0:open-gop=0:ref=4" -colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv -c:a aac -b:a 192k -ar 48000 -ac 2 -movflags +faststart "myvideo_ps5.mp4"
+
+3. You will get a converted <your_video_name>_ps5.mp4 that is ready for upload. Only check the size, since a converted video over 300 MB is refused by Home Screen Manager.
+
+4. Upload the newly created _ps5.mp4 video from your PC to Home Screen Manager's Animated Backgrounds at http://Your.PS5.IP.Here:9797, or copy it to a USB drive, connect it to your PS5 and upload it that way.
+
+5. Enjoy
+
+
+
+
+If you want to convert all the videos in the folder, run this command in step 2 instead: (.mkv, .mov, .avi, .webm, .mp4 in 10-bit, HDR, 120 fps, 2K, 4K... will be converted, also with capital endings like .MP4)
+
+for f in *.mp4 *.mkv *.mov *.webm *.avi *.MP4 *.MKV *.MOV *.WEBM *.AVI; do [ -e "$f" ] || continue; case "$f" in *_ps5.mp4) continue;; esac; ffmpeg -hide_banner -loglevel error -stats -y -i "$f" -vf "scale=w=1920:h=1080:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos,pad=w=1920:h=1080:x=(ow-iw)/2:y=(oh-ih)/2,format=yuv420p" -fpsmax 60 -c:v libx264 -preset slow -profile:v high -level:v 4.2 -crf 17 -maxrate 40M -bufsize 60M -x264-params "keyint=60:min-keyint=30:scenecut=0:open-gop=0:ref=4" -colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv -c:a aac -b:a 192k -ar 48000 -ac 2 -movflags +faststart "${f%.*}_ps5.mp4" && [ "$(stat -c %s "${f%.*}_ps5.mp4")" -gt 314572800 ] && echo "WARNING: ${f%.*}_ps5.mp4 is bigger than 300 MB. Home Screen Manager takes videos of up to 300 MB: use a shorter clip."; done
