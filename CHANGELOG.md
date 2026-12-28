@@ -2,6 +2,11 @@
 
 Every release has an entry here. `make release` copies the entry for the current version into the release note.
 
+## Unreleased
+
+- **The folder closes by itself when you start a game from it.** The game started behind the PS5 browser, and the folder had to be closed with circle. A page can't close the PS5 browser, but the console closes it when it goes to the home screen. So Home Screen Manager now does that, the way the PS button does it, and then brings the started game to the front.
+- **Leaving a folder no longer gives an empty screen.** A folder opened with the media hub's Start button from the Game Library left an empty screen when it was closed with circle. Circle now goes to the home screen in the same way. If that doesn't work, the next press closes the browser as before.
+
 ## 2.5
 
 - **Built with a newer PS5 payload SDK** that supports firmware up to 14.23.

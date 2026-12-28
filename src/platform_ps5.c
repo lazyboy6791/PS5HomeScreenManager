@@ -41,6 +41,10 @@ int sceKernelSendNotificationRequest(int device, notify_request_t *req,
                                      size_t size, int blocking);
 int sceUserServiceInitialize(void *);
 int sceSystemServiceLaunchWebBrowser(const char *uri, void *);
+/* the shell's helper library: linked (src/stubs), not loaded while running, because loading a module can hang every thread */
+typedef struct { uint32_t size, user_id; } shellui_uri_param_t;
+int sceShellUIUtilInitialize(void) __attribute__((weak));
+int sceShellUIUtilLaunchByUri(const char *uri, shellui_uri_param_t *param) __attribute__((weak));
 int sceUserServiceGetForegroundUser(int *user_id);
 int sceUserServiceGetUserName(int user_id, char *name, size_t size);
 
@@ -120,6 +124,25 @@ void plat_notify(const char *fmt, ...) {
 
 int plat_launch_browser(const char *url) {
   return sceSystemServiceLaunchWebBrowser(url, 0) == 0 ? 0 : -1;
+}
+
+/* gives the shell a link, as if the user in front had chosen it */
+static int shell_link(const char *uri) {
+  static int ready;
+  int user = -1;
+  if (!sceShellUIUtilInitialize || !sceShellUIUtilLaunchByUri) return -1;
+  if (sceUserServiceGetForegroundUser(&user) != 0 || user <= 0) return -1;
+  if (!ready) ready = sceShellUIUtilInitialize() == 0; /* failed: tried again the next time */
+  shellui_uri_param_t p = { sizeof(p), (uint32_t)user };
+  return sceShellUIUtilLaunchByUri(uri, &p);
+}
+
+int plat_go_home(void) { return shell_link("pshomeui:navigateToHome?bootCondition=psButton"); }
+
+int plat_show_game(const char *title_id) {
+  char uri[40];
+  snprintf(uri, sizeof(uri), "psgm:play?id=%s", title_id);
+  return shell_link(uri);
 }
 
 void plat_describe_mount(const char *path, char *out, size_t n) {
@@ -543,7 +566,8 @@ int plat_fw_version(char *out, size_t n) {
   return 0;
 }
 
-int plat_shellui_pid(void) {
+/* 0 when no process has this name, -1 when the list can't be read */
+static int pid_by_name(const char *name) {
   int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PROC, 0};
   size_t size = 0;
   if (sysctl(mib, 4, NULL, &size, NULL, 0) || !size) return -1;
@@ -558,12 +582,16 @@ int plat_shellui_pid(void) {
   for (char *p = buf; p + sizeof(int) <= buf + size;) {
     struct kinfo_proc *ki = (struct kinfo_proc *)p;
     if (ki->ki_structsize <= 0) break;
-    if (strcmp(ki->ki_comm, "SceShellUI") == 0) target = ki->ki_pid;
+    if (strcmp(ki->ki_comm, name) == 0) target = ki->ki_pid;
     p += ki->ki_structsize;
   }
   free(buf);
   return (int)target;
 }
+
+int plat_shellui_pid(void) { return pid_by_name("SceShellUI"); }
+
+int plat_browser_open(void) { return pid_by_name("SceNKWebProcess") != 0; }
 
 int plat_reload_shellui(void) {
   int target = plat_shellui_pid();

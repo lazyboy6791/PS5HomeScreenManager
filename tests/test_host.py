@@ -731,6 +731,12 @@ def folder_page_tests(tmp):
     fj = json.loads(zipfile.ZipFile(io.BytesIO(z)).read("folders.json"))
     check([x for x in fj if x["name"] == "Order"][0].get("page", {}).get("sort") == "name_desc" and [x for x in fj if x["name"] == "Order"][0]["page"].get("tint") == 1,
           "the backup carries each folder's page settings")
+    # circle on the console's own browser: Home Screen Manager goes to the home screen
+    check(http("GET", "/api/folders/leave")[0] == 405, "leaving a folder needs POST")
+    check(http("POST", "/api/folders/leave")[0] == 200 and wait_for(lambda: any("[home] would go" in l for l in s.out)),
+          "leaving a folder goes to the home screen")
+    check("if (!LOCAL || leaveFailed) return;" in page.split("function padKey")[1],
+          "circle leaves the folder through Home Screen Manager, only on the console")
     code, _ = http("POST", "/api/folders/delete?id=" + fid)
     sdb = [os.path.join(dp, f) for dp, _, fs in os.walk(data) for f in fs if f == "state.db"]
     check(sdb and q(sdb[0], "SELECT count(*) FROM folder_page")[0][0] == 0, "deleting the folder removes its page settings")
@@ -1194,6 +1200,14 @@ def launch_tests(tmp):
     j = launch("PPSA01325")
     check(j["result"] == "ok" and j["note"].startswith("Starting ASTRO's PLAYROOM"), "game started, named")
     check(any("would start PPSA01325" in l for l in s.out), "launcher asked")
+    check(http("POST", "/api/folders/leave?game=PPSA01325")[0] == 200 and wait_for(lambda: any("[home] would show PPSA01325" in l for l in s.out)),
+          "the folder closes and the started game comes to the front")
+    said = [l.strip() for l in s.out if "[home]" in l]
+    check(said == ["[home] would go to the home screen", "[home] would show PPSA01325"], "home screen first (it closes the browser), then the game")
+    check(http("POST", "/api/folders/leave?game=../x")[0] == 400, "not a title id: refused")
+    check(http("POST", "/api/folders/leave?game=CUSA00900")[0] == 200 and
+          wait_for(lambda: "CUSA00900 after 4000 ms (browser gone), not running" in http("GET", "/api/diag", raw=True)[1].decode()) and
+          not any("would show CUSA00900" in l for l in s.out), "a game that isn't running is not started a second time")
     j = launch("PPSA01325")
     check(j["result"] == "ok" and j["note"].startswith("Switching to"), "already running counts as started")
     j = launch("CUSA00900")
@@ -1227,7 +1241,7 @@ def launch_tests(tmp):
     check(b"launch_status" in page and b"close_running" in page and b"location.href = j.url" in page and
           b"close=1" not in page,
           "folder page polls, asks about the running game and opens web links")
-    check(b"selfClose" in page and b"window.close" in page, "folder page closes itself after a game starts")
+    check(b"startedGame = id;" in page and b"leaveFolder(); else selfClose();" in page, "folder page closes itself after a game starts")
     menu = http("GET", "/", raw=True)[1]
     check(b"launch_status" in menu and b"close_running" in menu, "menu Open does the same")
     s.stop()

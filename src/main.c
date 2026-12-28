@@ -771,6 +771,58 @@ static void handle_folder_page(int fd, const char *query) {
   hh_close(&h);
 }
 
+/* Closes the folder page. A page can't close the PS5 browser, but going to the home screen does. That is used for
+ *   - circle: when the folder was opened with the media hub's Start button from the Game Library, the browser closing by itself
+ *     leaves an empty screen;
+ *   - a game started from the folder (game=<title id>): it runs behind the browser, so it is brought to the front afterwards. */
+static int g_leaving;
+static int create_big_thread(pthread_t *th, void *(*fn)(void *), void *arg);
+
+static void *folder_leave_worker(void *arg) {
+  char *game = arg; /* "" = only to the home screen */
+  usleep(200000);   /* the page gets its answer first */
+  int rc = plat_go_home();
+  if (!game[0] || rc) {
+    hh_log("folder page: closed, home screen asked for (0x%08x)", (unsigned)rc);
+  } else {
+    int open = 1, runs = 0, ms = 0;
+    for (; ms < 4000 && (open || !runs); ms += 100) {
+      char t[64] = "";
+      uint32_t id = 0;
+      usleep(100000);
+      open = plat_browser_open();
+      runs = plat_running_game(t, sizeof(t), &id) == 0 && !strcmp(t, game);
+    }
+    /* not running (an app that closes itself right away, say): the link would start it a second time */
+    if (runs) rc = plat_show_game(game);
+    hh_log("folder page: closed for %s after %d ms (browser %s), %s (0x%08x)", game, ms, open ? "still open" : "gone",
+           runs ? "brought to the front" : "not running, left alone", (unsigned)rc);
+  }
+  free(game);
+  __atomic_store_n(&g_leaving, 0, __ATOMIC_RELEASE);
+  return NULL;
+}
+
+static void handle_folder_leave(int fd, const char *query) {
+  char game[32] = "";
+  if (!http_query_get(query, "game", game, sizeof(game)) && !hh_valid_tid(game)) {
+    send_error(fd, 400, "Missing or invalid title id.");
+    return;
+  }
+  if (!__atomic_exchange_n(&g_leaving, 1, __ATOMIC_ACQ_REL)) {
+    pthread_t th;
+    char *a = strdup(game);
+    if (!a || create_big_thread(&th, folder_leave_worker, a) != 0) {
+      free(a);
+      __atomic_store_n(&g_leaving, 0, __ATOMIC_RELEASE);
+      send_error(fd, 500, "Couldn't start the job.");
+      return;
+    }
+    pthread_detach(th);
+  }
+  send_ok(fd, "ok");
+}
+
 static void handle_folder_take_out(int fd, const char *query) {
   if (g_import_running) {
     send_error(fd, 409, "Another long job (an import or a bulk change) is running. Please wait until it has finished.");
@@ -1392,7 +1444,6 @@ static void cover_after(hh_t *h, const char *id_sent, const char *out_id, int on
   }
 }
 
-static int create_big_thread(pthread_t *th, void *(*fn)(void *), void *arg);
 
 static void *folder_job_worker(void *arg) {
   fjob_args_t *a = arg;
@@ -4353,6 +4404,8 @@ static void handle_client(int fd) {
     handle_folder_delete(fd, r.query);
   } else if (post && !strcmp(p, "/api/folders/page")) {
     handle_folder_page(fd, r.query);
+  } else if (!strcmp(p, "/api/folders/leave")) {
+    handle_folder_leave(fd, r.query);
   } else if (!strcmp(p, "/api/folders/take_out")) {
     handle_folder_take_out(fd, r.query);
   } else if (!strcmp(p, "/api/clientlog")) {

@@ -36,6 +36,20 @@ int plat_launch_browser(const char *url) {
   return 0;
 }
 
+int plat_go_home(void) {
+  printf("[home] would go to the home screen\n");
+  fflush(stdout);
+  return 0;
+}
+
+int plat_show_game(const char *title_id) {
+  printf("[home] would show %s\n", title_id);
+  fflush(stdout);
+  return 0;
+}
+
+int plat_browser_open(void) { return 0; }
+
 void plat_describe_mount(const char *path, char *out, size_t n) {
   (void)path;
   snprintf(out, n, "host build: no mount information");

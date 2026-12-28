@@ -497,7 +497,11 @@ function poll(job, id, name, tries) {
       return;
     }
     launching = false;
-    if (j.result === 'ok') { toast(j.note + '…'); selfClose(); }
+    if (j.result === 'ok') {
+      toast(j.note + '…');
+      startedGame = id;
+      if (LOCAL && !leaveFailed) leaveFolder(); else selfClose();
+    }
     else if (j.result === 'other_running') ask(j.other.name, id, name);
     else toast(j.error);
   });
@@ -599,6 +603,19 @@ function padTarget(el, code) {
   return tiles[j];
 }
 
+/* A page can't close the PS5 browser, so Home Screen Manager is asked to go to the home screen, which closes it, and then to
+ * bring the game started here to the front. Circle does the same: when the folder was opened with the media hub's Start button
+ * from the Game Library, the browser closing by itself leaves an empty screen.
+ * If that doesn't work, circle closes the browser as before. */
+var leaving = false, leaveFailed = false, startedGame = '';
+function leaveFolder() {
+  if (leaving) return; /* a held button repeats */
+  leaving = true;
+  var failed = function () { leaving = false; leaveFailed = true; };
+  setTimeout(failed, 6000); /* still here */
+  req('POST', '/api/folders/leave' + (startedGame ? '?game=' + startedGame : ''), function (j) { if (!j.ok) failed(); });
+}
+
 function padKey(e) {
   var el = document.activeElement;
   if (vmOpen()) { /* the view menu: up and down move through it, anything else closes it */
@@ -622,6 +639,12 @@ function padKey(e) {
       e.preventDefault();
       hideAsk();
     }
+    return;
+  }
+  if (e.keyCode === 27) {
+    if (!LOCAL || leaveFailed) return; /* the browser's own way */
+    e.preventDefault();
+    leaveFolder();
     return;
   }
   if (e.keyCode < 37 || e.keyCode > 40) return;

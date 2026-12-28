@@ -47,12 +47,19 @@ PS5_CC := $(PS5_PAYLOAD_SDK)/bin/prospero-clang
 PS5_STRIP := $(PS5_PAYLOAD_SDK)/bin/prospero-strip
 PS5_LIBS := -lSceSystemService -lSceUserService -lSceHttp2 -lSceSsl -lSceNet \
             -lSceAppInstUtil -lpthread
+# The SDK has no stub for the shell's helper library (plat_go_home), so one is built here.
+SHELLUI_STUB := $(BUILD)/ps5/libSceShellUIUtil.so
+PS5_LIBS += -L$(BUILD)/ps5 -lSceShellUIUtil
 
 $(BUILD)/ps5/sqlite3.o: third_party/sqlite/sqlite3.c
 	@mkdir -p $(dir $@)
 	$(PS5_CC) -Os $(SQLITE_DEFS) -c -o $@ $<
 
-$(ELF): $(SRCS) src/platform_ps5.c $(HEADERS) $(BUILD)/ps5/sqlite3.o
+$(SHELLUI_STUB): src/stubs/libSceShellUIUtil.c
+	@mkdir -p $(dir $@)
+	$(PS5_CC) -shared -fPIC -nodefaultlibs -Wl,--no-pie -Wl,-soname,libSceShellUIUtil.sprx -o $@ $<
+
+$(ELF): $(SRCS) src/platform_ps5.c $(HEADERS) $(BUILD)/ps5/sqlite3.o $(SHELLUI_STUB)
 	$(PS5_CC) -Os $(WARN) $(DEFS) -I. -o $@ $(SRCS) src/platform_ps5.c \
 	    $(BUILD)/ps5/sqlite3.o $(PS5_LIBS)
 	$(PS5_STRIP) $@

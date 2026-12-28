@@ -18,6 +18,13 @@ void plat_app_dir_state(char *out, size_t n);
 void plat_notify(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 /* Opens the PS5 web browser at url. Returns 0 on success. */
 int  plat_launch_browser(const char *url);
+/* Goes to the home screen like the PS button does; the console closes its web browser on the way. Can take a moment, so not
+ * on the menu server's thread. Returns the console's code (0 = accepted), -1 without a user or the call. */
+int  plat_go_home(void);
+/* Brings the game that is already running to the front (the link its own tile has). Returns the same as plat_go_home. */
+int  plat_show_game(const char *title_id);
+/* 0 when the console's web browser is closed. */
+int  plat_browser_open(void);
 /* one line about the filesystem a path is on (type, device, read-only or writable) for the log; "" when unknown */
 void plat_describe_mount(const char *path, char *out, size_t n);
 /* the flags of the filesystem a path is on, as a short text (hex value and the main flags); "" when unknown */
