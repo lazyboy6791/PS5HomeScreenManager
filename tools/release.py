@@ -85,7 +85,7 @@ def main(argv):
 ## Install or update
 
 - **New install:** add `{n}.elf` to Payload Manager (see the README, "Install").
-- **Update:** load the new file the way you loaded the first one (Payload Manager, or the app from `native-app/`). The menu only tells you when a newer version exists; it does not install it.
+- **Update:** load the new file the way you loaded the first one (Payload Manager, or the app from `ps5app/`). The menu only tells you when a newer version exists; it does not install it.
 
 ## Checksum (SHA-256)
 

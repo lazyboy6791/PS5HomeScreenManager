@@ -18,9 +18,9 @@ BUILD   := build
 HH_GITHUB_REPO ?= lazyboy6791/PS5HomeScreenManager
 
 SRCS    := src/main.c src/hider.c src/http.c src/strbuf.c src/updater.c src/json.c src/sha256.c \
-           src/folders.c src/icons.c src/log.c src/datadir.c src/backup.c src/usbpics.c src/launch.c src/custom.c src/texture.c src/arrange.c src/tabs.c src/sysbg.c src/sysicon.c src/atrac9.c src/audioin.c src/sysmusic.c src/sysredirect.c src/avatar.c src/font.c src/notify_text.c
+           src/folders.c src/icons.c src/log.c src/datadir.c src/backup.c src/usbpics.c src/launch.c src/custom.c src/texture.c src/arrange.c src/tabs.c src/sysbg.c src/sysicon.c src/atrac9.c src/audioin.c src/sysmusic.c src/sysredirect.c src/avatar.c src/font.c src/notify_text.c src/animbg.c
 HEADERS := src/notify_text.h src/hider.h src/datadir.h src/backup.h src/http.h src/strbuf.h src/platform.h src/updater.h src/json.h \
-           src/sha256.h src/folders.h src/icons.h src/log.h src/usbpics.h src/launch.h src/custom.h src/texture.h src/arrange.h src/tabs.h src/sysbg.h src/sysicon.h src/atrac9.h src/atrac9_tables.h src/audioin.h src/sysmusic.h src/sysredirect.h src/avatar.h src/font.h third_party/minimp3/minimp3.h third_party/stb/stb_image.h third_party/stb/stb_image_write.h src/webui_html.h src/folder_html.h src/fonts_data.h src/lang_data.h
+           src/sha256.h src/folders.h src/icons.h src/log.h src/usbpics.h src/launch.h src/custom.h src/texture.h src/arrange.h src/tabs.h src/sysbg.h src/sysicon.h src/atrac9.h src/atrac9_tables.h src/audioin.h src/sysmusic.h src/sysredirect.h src/avatar.h src/font.h src/animbg.h third_party/minimp3/minimp3.h third_party/stb/stb_image.h third_party/stb/stb_image_write.h src/webui_html.h src/folder_html.h src/fonts_data.h src/lang_data.h
 DEFS    := -DHH_DEFAULT_REPO='"$(HH_GITHUB_REPO)"'
 
 WARN    := -Wall -Wextra -Wno-unused-parameter
@@ -52,8 +52,19 @@ $(BUILD)/ps5/sqlite3.o: third_party/sqlite/sqlite3.c
 	@mkdir -p $(dir $@)
 	$(PS5_CC) -Os $(SQLITE_DEFS) -c -o $@ $<
 
-$(ELF): $(SRCS) src/platform_ps5.c $(HEADERS) $(BUILD)/ps5/sqlite3.o
-	$(PS5_CC) -Os $(WARN) $(DEFS) -I. -o $@ $(SRCS) src/platform_ps5.c \
+# Animated Backgrounds: LiveShell 1.7.0 + the OnionHEN parts it needs, built by their own cmake build and carried
+# inside HomeScreenManager.elf (needs cmake, ninja and python3).
+ANIM_DIR := third_party/animated_backgrounds
+ANIM_ELF := $(BUILD)/ps5/animated_backgrounds.elf
+ANIM_SRC := $(ANIM_DIR)/build.sh $(wildcard $(ANIM_DIR)/onionhen/source/liveshell/*) $(wildcard $(ANIM_DIR)/onionhen/source/*/source/*) \
+            $(wildcard $(ANIM_DIR)/onionhen/source/*/src/*) $(wildcard $(ANIM_DIR)/onionhen/source/*/CMakeLists.txt)
+
+$(ANIM_ELF): $(ANIM_SRC)
+	@mkdir -p $(BUILD)/ps5
+	PS5_PAYLOAD_SDK="$(PS5_PAYLOAD_SDK)" "$(ANIM_DIR)/build.sh" "$(CURDIR)/$(BUILD)/ps5/animated_backgrounds" "$(CURDIR)/$(ANIM_ELF)"
+
+$(ELF): $(SRCS) src/platform_ps5.c $(HEADERS) $(BUILD)/ps5/sqlite3.o $(ANIM_ELF)
+	$(PS5_CC) -Os $(WARN) $(DEFS) -DHH_ANIM_ELF='"$(ANIM_ELF)"' -I. -o $@ $(SRCS) src/platform_ps5.c \
 	    $(BUILD)/ps5/sqlite3.o $(PS5_LIBS)
 	$(PS5_STRIP) $@
 

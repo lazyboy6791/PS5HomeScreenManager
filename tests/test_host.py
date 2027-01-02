@@ -139,7 +139,8 @@ def http(method, path, raw=False):
 
 
 SAFE_ENV = {"HH_PLDMGR_DIR": "/nonexistent/pldmgr", "HH_USB_FMT": "/nonexistent/usb%d",
-            "HH_LOADER_PORT": "1", "HH_GITHUB_API": "http://127.0.0.1:1"}
+            "HH_LOADER_PORT": "1", "HH_GITHUB_API": "http://127.0.0.1:1",
+            "HH_TEST_LOADER_PORT": "1", "HH_TEST_ANIM_PORT": "1"}  # Animated Backgrounds: never a real ELF loader or LiveShell
 
 
 ALL_SERVERS = []
@@ -148,7 +149,7 @@ ALL_SERVERS = []
 class Server:
     def __init__(self, appdb, datadir, env_extra=None, wait=True):
         env = dict(os.environ, HH_APP_DB=appdb, HH_DATA_DIR=datadir,
-                   ASAN_OPTIONS="detect_leaks=1", HH_REPAIR_GRACE="1", HH_REPAIR_QUIET="0", HH_SWEEP_EVERY="3600", HH_SWEEP_QUIET="1", HH_NO_QUIET_WAIT="1", HH_NO_PROBE="1", HH_ID_WAIT_S="0", HH_LAUNCH_FILE=os.path.join(datadir + "_launch.txt"),
+                   ASAN_OPTIONS="detect_leaks=1", HH_REPAIR_GRACE="1", HH_REPAIR_QUIET="0", HH_SWEEP_EVERY="3600", HH_SWEEP_QUIET="1", HH_SWEEP_REFRESH_GRACE="1", HH_SWEEP_REFRESH_QUIET="1", HH_NO_QUIET_WAIT="1", HH_NO_PROBE="1", HH_ID_WAIT_S="0", HH_LAUNCH_FILE=os.path.join(datadir + "_launch.txt"),
                    HH_APPMETA_DIR=datadir.rstrip("/") + "-appmeta", **SAFE_ENV)  # never the machine's own /user/appmeta
         env.update(env_extra or {})
         self.p = subprocess.Popen([BIN], env=env, stdout=subprocess.PIPE,
@@ -453,6 +454,69 @@ def vis(appdb, tid):
     return [q(appdb, f'SELECT visible FROM "tbl_iconinfo_{u}" WHERE titleId=?', tid)[0][0] for u in USERS]
 
 
+def folder_ways_tests(tmp):
+    """A console that doesn't register a folder tile the normal way: the other ways are tried once, the one that works
+    is kept; none working stops after two repairs (the 14.42 report)."""
+    print("folder install ways")
+    for need, want, way in (("cat0:cover", "with category 0", 1), ("mg:cover", "as the Media Gallery test tile", 2),
+                            ("normal:nocover", "without the cover", 3), ("cat0:nocover", "with category 0, without the cover", 4),
+                            ("mg:nocover", "as the Media Gallery test tile, without the cover", 5)):
+        appdb = os.path.join(tmp, "fw-%s.db" % need)
+        data = os.path.join(tmp, "fw-%s-data" % need)
+        apps = os.path.join(tmp, "fw-%s-apps" % need)
+        make_db(appdb)
+        env = {"HH_USER_APP_DIR": apps, "HH_TEST_INSTALL_NEEDS": need}
+        s = Server(appdb, data, env)
+        code, r = form("/api/folders/save", {"name": "One", "tab": "games", "items": "PPSA01325"})
+        lg = http("GET", "/api/diag", raw=True)[1].decode()
+        check(code == 200 and r["folder"]["installed"] and
+              "folder install: HHFD00001 wasn't registered the normal way, it is %s: used for folders on this console from now on" % want in lg,
+              "a console that only takes %s: found and the folder is registered" % want)
+        check(open(os.path.join(data, "install_way.txt")).read().strip() == str(way), "and it is kept for this console")
+        pj = json.load(open(os.path.join(apps, "HHFD00001", "sce_sys", "param.json")))
+        check(pj["applicationCategoryType"] == (0 if way % 3 == 1 else 67108864) and (pj["attribute"] == 0) == (way % 3 == 2)
+              and ("gameIntent" in pj) == (way % 3 != 2), "the tile file is the one of that way")
+        s.stop()
+        s = Server(appdb, data, env)
+        c0 = http("GET", "/api/diag", raw=True)[1].decode().count("wasn't registered")
+        code, r = form("/api/folders/save", {"name": "Two", "tab": "games", "items": "CUSA00900"})
+        lg = http("GET", "/api/diag", raw=True)[1].decode()
+        check(code == 200 and r["folder"]["installed"] and lg.count("wasn't registered") == c0, "after a restart the next folder goes in that way at once")
+        s.stop()
+    # the normal console: nothing changes
+    appdb = os.path.join(tmp, "fw-normal.db")
+    data = os.path.join(tmp, "fw-normal-data")
+    apps = os.path.join(tmp, "fw-normal-apps")
+    make_db(appdb)
+    s = Server(appdb, data, {"HH_USER_APP_DIR": apps})
+    code, r = form("/api/folders/save", {"name": "One", "tab": "games", "items": "PPSA01325"})
+    check(code == 200 and r["folder"]["installed"] and not os.path.exists(os.path.join(data, "install_way.txt")) and
+          json.load(open(os.path.join(apps, "HHFD00001", "sce_sys", "param.json")))["applicationCategoryType"] == 67108864,
+          "a console that takes the normal way: nothing is tried, nothing changes")
+    s.stop()
+    # a console that takes none: no endless repair
+    appdb = os.path.join(tmp, "fw-never.db")
+    data = os.path.join(tmp, "fw-never-data")
+    apps = os.path.join(tmp, "fw-never-apps")
+    make_db(appdb)
+    s = Server(appdb, data, {"HH_USER_APP_DIR": apps, "HH_TEST_INSTALL_NEEDS": "never", "HH_REPAIR_GRACE": "0", "HH_REPAIR_QUIET": "0"})
+    code, r = form("/api/folders/save", {"name": "One", "tab": "games", "items": "PPSA01325"})
+    check(code == 200 and not r["folder"]["installed"] and
+          "folder install: HHFD00001 isn't registered by this console in any of the ways HSM knows" in http("GET", "/api/diag", raw=True)[1].decode(),
+          "a console that takes no way: the log says so")
+    check(wait_for(lambda: "folder repair: HHFD00001 still isn't registered after 2 repairs; it isn't repaired again until Home Screen Manager starts again"
+                   in http("GET", "/api/diag", raw=True)[1].decode(), 60), "the repair stops after two tries")
+    n0 = http("GET", "/api/diag", raw=True)[1].decode().count("host console takes it")
+    time.sleep(12)
+    check(http("GET", "/api/diag", raw=True)[1].decode().count("host console takes it") == n0, "and no install runs after that")
+    fl = http("GET", "/api/folders")[1]
+    fl = fl["folders"] if isinstance(fl, dict) else fl
+    check([f for f in fl if f["id"] == "HHFD00001"][0]["notreg"] is True, "the menu is told the folder couldn't be registered")
+    page = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web", "index.html"), encoding="utf-8").read()
+    check("This folder couldn\\'t be registered on this console" in page, "and shows it on the folder")
+    s.stop()
+
+
 def folder_tests(tmp):
     print("folders")
     appdb = os.path.join(tmp, "fold.db")
@@ -707,6 +771,12 @@ def folder_page_tests(tmp):
     rp = idx.split("function renderPicker")[1].split("function togglePick")[0]
     check("list = ord.concat(rest);" in rp and "pickbrk" in rp and "fmOrdCtrl(fm.items.indexOf(t.id))" in rp and "function moveFmItem(" in idx,
           "the editor shows the folder's games first in their order with ▲▼, the rest on a new row")
+    tp = idx.split("function togglePick")[1].split("function ")[0]
+    check("fm.top = fm.items.slice();" in idx and "fm.top.indexOf(fm.items[c]) >= 0" in rp and "preventScroll: true" in tp and "again.focus()" not in tp,
+          "a game ticked in the editor stays where it is until saved, and the list doesn't jump")
+    check('onclick="fmMoveBtn(' in idx and "function fmMoveTo(id)" in idx and "function fmDragSetup()" in idx
+          and 'title="Move earlier"' in idx and "if (fmMoving) { /* a game is picked up" in idx,
+          "the editor orders the folder's games with Move (PS5) and drag and drop (phone, PC), the arrows stay")
     # the colour inside the folder
     check(http("POST", "/api/folders/page?id=%s&key=tint&value=1" % fid)[0] == 200 and http("GET", "/api/folder?id=" + fid)[1]["folder"]["page_own"]["tint"] == 1,
           "the folder's colour as the background inside it is kept")
@@ -731,9 +801,30 @@ def folder_page_tests(tmp):
     fj = json.loads(zipfile.ZipFile(io.BytesIO(z)).read("folders.json"))
     check([x for x in fj if x["name"] == "Order"][0].get("page", {}).get("sort") == "name_desc" and [x for x in fj if x["name"] == "Order"][0]["page"].get("tint") == 1,
           "the backup carries each folder's page settings")
+    # closing the folder through the home screen (idea by strongt1me)
+    check("shell helper library: host build, folders close through the home screen" in http("GET", "/api/diag", raw=True)[1].decode(),
+          "the start says the shell helper library is there")
+    check(http("GET", "/api/folder?id=" + fid)[1]["page"]["shell"] is True, "the folder page is told it can close through the home screen")
+    check(http("GET", "/api/folders/leave")[0] == 405, "leaving a folder needs POST")
+    check(http("POST", "/api/folders/leave")[0] == 200 and wait_for(lambda: any("[home] would go" in l for l in s.out)),
+          "circle: the folder goes to the home screen")
+    check("folder page: closed with circle, home screen asked for (0x00000000)" in http("GET", "/api/diag", raw=True)[1].decode(), "and the log says so")
+    check(http("POST", "/api/folders/leave?game=../x")[0] == 400, "not a title id: refused")
+    pk = page.split("function padKey")[1]
+    check("if (!canLeave() ||" in pk and "function canLeave() { return LOCAL && SHELL && !leaveFailed; }" in page,
+          "circle leaves through Home Screen Manager only on the console and only when it can")
+    check("if (canLeave()) leaveFolder(); else selfClose();" in page and "if (startedGame) selfClose();" in page,
+          "after a game start: through the home screen, or the old way when that can't or didn't work")
     code, _ = http("POST", "/api/folders/delete?id=" + fid)
     sdb = [os.path.join(dp, f) for dp, _, fs in os.walk(data) for f in fs if f == "state.db"]
     check(sdb and q(sdb[0], "SELECT count(*) FROM folder_page")[0][0] == 0, "deleting the folder removes its page settings")
+    s.stop()
+    # a firmware without the shell's helper library: everything as before
+    s = Server(appdb, data, {"HH_USER_APP_DIR": apps, "HH_TEST_NO_SHELL": "1"})
+    lg = http("GET", "/api/diag", raw=True)[1].decode()
+    check("shell helper library: not there (host test), folders close the old way" in lg, "without the library: said once at the start")
+    check(http("POST", "/api/folders/leave")[0] == 501 and not any("[home]" in l for l in s.out),
+          "and the folder page closes the old way (nothing is asked of the home screen)")
     s.stop()
 
 
@@ -1194,6 +1285,15 @@ def launch_tests(tmp):
     j = launch("PPSA01325")
     check(j["result"] == "ok" and j["note"].startswith("Starting ASTRO's PLAYROOM"), "game started, named")
     check(any("would start PPSA01325" in l for l in s.out), "launcher asked")
+    check(http("POST", "/api/folders/leave?game=PPSA01325")[0] == 200 and wait_for(lambda: any("[home] would show PPSA01325" in l for l in s.out)),
+          "the folder closes and the started game comes to the front")
+    said = [l.strip() for l in s.out if "[home]" in l]
+    check(said == ["[home] would go to the home screen", "[home] would show PPSA01325"], "home screen first (it closes the browser), then the game")
+    check(wait_for(lambda: "folder page: closed for PPSA01325 after" in http("GET", "/api/diag", raw=True)[1].decode()) and
+          "(browser closed), game brought to the front" in http("GET", "/api/diag", raw=True)[1].decode(), "and the log says so")
+    check(http("POST", "/api/folders/leave?game=CUSA00900")[0] == 200 and
+          wait_for(lambda: "CUSA00900 after 4000 ms (browser closed), game not running, left alone" in http("GET", "/api/diag", raw=True)[1].decode()) and
+          not any("would show CUSA00900" in l for l in s.out), "a game that isn't running is not started a second time")
     j = launch("PPSA01325")
     check(j["result"] == "ok" and j["note"].startswith("Switching to"), "already running counts as started")
     j = launch("CUSA00900")
@@ -1208,6 +1308,13 @@ def launch_tests(tmp):
     check("closing PPSA01325 first" in log, "closing the other game is logged")
     j = launch(GALLERY)
     check(j["result"] == "ok", "apps can start while a game runs")
+    s.stop()
+    s = Server(appdb, data, dict(env, HH_TEST_GAME_CLOSING="1"))
+    launch("PPSA01325")
+    j = launch("CUSA00900")
+    check(j["result"] == "ok" and any("would start CUSA00900" in l for l in s.out) and not any("would close app" in l for l in s.out),
+          "a game that is just closing: the new one starts without the question once it's gone")
+    check("the other game had just closed, started again" in http("GET", "/api/diag", raw=True)[1].decode(), "and the log says so")
 
     print("  errors are explained")
     j = launch("PPSA02000")
@@ -1227,7 +1334,7 @@ def launch_tests(tmp):
     check(b"launch_status" in page and b"close_running" in page and b"location.href = j.url" in page and
           b"close=1" not in page,
           "folder page polls, asks about the running game and opens web links")
-    check(b"selfClose" in page and b"window.close" in page, "folder page closes itself after a game starts")
+    check(b"selfClose" in page and b"window.close" in page and b"startedGame = id;" in page, "folder page closes itself after a game starts")
     menu = http("GET", "/", raw=True)[1]
     check(b"launch_status" in menu and b"close_running" in menu, "menu Open does the same")
     s.stop()
@@ -1989,8 +2096,24 @@ def watchdog_tests(tmp):
     s.stop()
     metadir = os.path.join(tmp, "wd-appmeta")
     os.makedirs(metadir, exist_ok=True)
+    import struct as _st
+    os.makedirs(os.path.join(apps, "BREZ00001", "sce_sys"), exist_ok=True)
+    open(os.path.join(apps, "BREZ00001", "sce_sys", "param.json"), "w").write('{"localizedParameters":{"en-US":{"titleName":"Breeze"}}}')
+    os.makedirs(os.path.join(apps, "CUSA00001", "sce_sys"), exist_ok=True)
+    kt, val = b"TITLE\0\0\0", b"Remember Me\0"
+    sfo = b"\0PSF" + _st.pack("<IIII", 0x101, 20 + 16, 20 + 16 + len(kt), 1) + _st.pack("<HHIII", 0, 0x0204, len(val), len(val), 0) + kt + val
+    open(os.path.join(apps, "CUSA00001", "sce_sys", "param.sfo"), "wb").write(sfo)
+    qx(appdb, "INSERT INTO tbl_contentinfo(titleId, titleName) VALUES(?, ?)", "BREZ00002", "Breeze old")
+    qx(appdb, f'INSERT INTO "tbl_iconinfo_{USERS[0]}"(titleId, titleName) VALUES(?, ?)', "BREZ00003", "Breeze user only")
     s = Server(appdb, data, {"HH_USER_APP_DIR": apps, "HH_ICON_DIR": icons, "HH_APPMETA_DIR": metadir})
     time.sleep(8)  # the look at start-up is over
+    lo = open(os.path.join(data, "leftover_apps.txt"), encoding="utf-8").read() if os.path.exists(os.path.join(data, "leftover_apps.txt")) else ""
+    check("BREZ00001  Breeze" in lo and "CUSA00001  Remember Me" in lo and "the list with their names is in leftover_apps.txt" in http("GET", "/api/log", raw=True)[1].decode(),
+          "leftover_apps.txt lists the folders without a tile with their names (param.json and param.sfo)")
+    check("Tiles on the home screen with nothing behind them" in lo and "BREZ00002  Breeze old" in lo and "BREZ00003  Breeze user only" in lo and "HHFD" not in lo.split("nothing behind them")[1],
+          "and the tiles with nothing behind them (not our folder tiles)")
+    shutil.rmtree(os.path.join(apps, "BREZ00001"))
+    shutil.rmtree(os.path.join(apps, "CUSA00001"))
     left = os.path.join(apps, "HHFD00099")
     os.makedirs(os.path.join(left, "sce_sys"))
     open(os.path.join(left, "sce_sys", "param.json"), "w").write("{}")
@@ -2014,6 +2137,8 @@ def watchdog_tests(tmp):
           os.path.isdir(os.path.join(apps, "HHFD00002", "sce_sys")), "folders that exist are left alone")
     check("no folder of ours behind this tile" in http("GET", "/api/diag", raw=True)[1].decode(),
           "the sweep logged the leftover tile")
+    check("leftover folder tiles: the home screen is refreshed once the database is quiet" in http("GET", "/api/log", raw=True)[1].decode(),
+          "the refresh for it waits until the database is quiet")
     # a tile whose files are already gone, only its rows are left (what the database look found twice)
     for u in USERS:
         qx(appdb, f'INSERT INTO "tbl_iconinfo_{u}"(titleId, titleName) VALUES(?, ?)', "HHFD00098", "rows only")
@@ -2206,6 +2331,152 @@ def front_rebuild_tests(tmp):
     check(wait_for(lambda: acc(gid) > others() and acc(gid) < 10000, 20), "the folder is first again with the console's own numbers (%s)" % acc(gid))
     check(counter() < 10000, "the console's fresh counter isn't raised to the old high number (%s)" % counter())
     s.stop()
+
+
+def animbg_pic_tests(tmp):
+    print("animated backgrounds: uploaded wallpapers for Zoom and Ken Burns")
+    import socket, io
+    d, db, env, ids = bulk_setup(tmp, "abp", 0)
+    data = os.path.join(d, "data")
+    adir = os.path.join(data, "animated_backgrounds")
+    pdir = os.path.join(d, "meta", "hsm_animbg")
+    lsock = socket.socket(); lsock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    lsock.bind(("127.0.0.1", 0)); lsock.listen(8)
+    got = []
+    def loader():
+        while True:
+            try:
+                c, _ = lsock.accept()
+            except OSError:
+                return
+            got.append(c.recv(100)); c.close()
+    threading.Thread(target=loader, daemon=True).start()
+    env = dict(env, HH_TEST_LOADER_PORT=str(lsock.getsockname()[1]), HH_FOREGROUND_ID="461557740", HH_TEST_ANIM_OK_S="1")
+    s = Server(db, data, env)
+    st = http("GET", "/api/anim")[1]
+    check(st["picmode"] == 0 and st["pics"] == [] and st["max_pics"] == 20, "no wallpapers at first, the effect is on the tiles' own wallpapers")
+    code, r = http("POST", "/api/anim/apply?on=1&bgtype=2&picmode=1&users=" + urllib.parse.quote("0461557740:1:"))
+    check(code == 409 and r["error"] == "Add a wallpaper first.", "an uploaded wallpaper can't be chosen before one is added")
+    b = io.BytesIO(); Image.new("RGB", (3000, 1000), (200, 30, 40)).save(b, "JPEG")
+    code, r = post_bytes("/api/anim/pic_add", b.getvalue())
+    check(code == 200 and len(r["pics"]) == 1, "a wallpaper is added (%s)" % (r.get("error") if isinstance(r, dict) else r,))
+    n1 = r["pics"][0]
+    im = Image.open(os.path.join(pdir, n1))
+    px = im.getpixel((960, 540))[:3]
+    check(im.size == (1920, 1080) and im.format == "PNG" and all(abs(px[i] - (200, 30, 40)[i]) <= 8 for i in range(3)),
+          "saved full size (1920x1080 PNG, cut to 16:9) in the folder the home screen loads pictures from (%s %s %s)" % (im.size, im.format, px))
+    code, th = http("GET", "/api/anim/pic_thumb?name=" + n1, raw=True)
+    check(code == 200 and th[:2] == b"\xff\xd8" and Image.open(io.BytesIO(th)).size == (320, 180), "a small copy for the menu")
+    usb = os.path.join(tmp, "abp-usb0"); os.makedirs(usb)
+    Image.new("RGB", (1920, 1080), (10, 200, 10)).save(os.path.join(usb, "green.png"))
+    s.stop()
+    s = Server(db, data, dict(env, HH_USB_FMT=os.path.join(tmp, "abp-usb%d")))
+    code, r = http("POST", "/api/anim/pic_add?usb=" + urllib.parse.quote(os.path.join(usb, "green.png")))
+    check(code == 200 and len(r["pics"]) == 2, "a wallpaper from a USB drive as it is (%s)" % (r.get("error") if isinstance(r, dict) else r,))
+    n2 = [x for x in r["pics"] if x != n1][0]
+    users = "0461557740:1:|0123456789:1:"
+    code, r = http("POST", "/api/anim/apply?on=1&delay_ms=0&bgtype=2&picmode=1&picrandom=0&users=" + urllib.parse.quote(users) + "&pics=" + urllib.parse.quote("0461557740:%s|0123456789:%s" % (n2, n1)))
+    check(code == 200 and r["picmode"] == 1 and {u["id"]: u["pic"] for u in r["users"]} == {"0461557740": n2, "0123456789": n1}, "Apply keeps each user's wallpaper")
+    check(wait_for(lambda: got), "and starts the effect")
+    up = open(os.path.join(adir, "userpic.txt")).read()
+    check("461557740=%s/%s\n" % (pdir, n2) in up and "123456789=%s/%s\n" % (pdir, n1) in up, "the background part gets each user's wallpaper, by user id (%s)" % up)
+    sett = open(os.path.join(adir, "hsm_settings.txt")).read()
+    check("picmode=1\n" in sett and "userpic=0461557740:%s\n" % n2 in sett, "the choices are kept")
+    s.stop()
+    s = Server(db, data, env)
+    check(http("GET", "/api/anim")[1]["users"][0]["pic"] in (n1, n2), "and are still there after a restart")
+    code, r = http("POST", "/api/anim/apply?on=0&picmode=1&picrandom=1")
+    check(code == 200 and r["picrandom"] is True, "a random wallpaper can be chosen")
+    code, r = http("POST", "/api/anim/pic_remove?name=" + n2)
+    check(code == 200 and r["pics"] == [n1] and not os.path.exists(os.path.join(pdir, n2)) and all(u["pic"] != n2 for u in r["users"]),
+          "a wallpaper is removed, also from the user who had it")
+    code, r = http("POST", "/api/anim/pic_remove?name=wall_1_1.png")
+    check(code == 404, "a wallpaper that isn't there can't be removed")
+    for i in range(19):
+        post_bytes("/api/anim/pic_add", tiny_png(64, 36, (i, i, i)))
+    code, r = post_bytes("/api/anim/pic_add", tiny_png(64, 36, (9, 9, 9)))
+    check(code == 409 and "20 wallpapers" in r["error"] and len(http("GET", "/api/anim")[1]["pics"]) == 20, "at most 20 wallpapers")
+    code, r = post_bytes("/api/anim/pic_add", b"not a picture")
+    check(code in (400, 409), "something that isn't a picture is refused")
+    # the timer: once it has run out, the next game start / close or folder opening brings a new random wallpaper
+    import http.server as hsrv, socketserver
+    calls = []
+    class LH(hsrv.BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+        def do_GET(self):
+            calls.append(self.path)
+            body = b'{"hsm":true,"enabled":true,"status":"zoom","videos":[]}' if self.path == "/api/state" else b'{"ok":true}'
+            self.send_response(200); self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
+    lsrv = socketserver.ThreadingTCPServer(("127.0.0.1", 0), LH); lsrv.daemon_threads = True
+    threading.Thread(target=lsrv.serve_forever, daemon=True).start()
+    running = os.path.join(tmp, "abp-running"); open(running, "w").write("")
+    s.stop()
+    s = Server(db, data, dict(env, HH_TEST_ANIM_PORT=str(lsrv.server_address[1]), HH_RUNNING_FILE=running, HH_TIMER_UNIT_S="1"))
+    code, r = http("POST", "/api/anim/apply?on=1&delay_ms=0&bgtype=2&picmode=1&picrandom=1&picevery=5&users=" + urllib.parse.quote("0461557740:1:"))
+    check(code == 200 and r["picevery"] == 5, "the wallpaper timer is kept (%s)" % (r.get("error") if isinstance(r, dict) else r,))
+    check("picevery=5\n" in open(os.path.join(adir, "hsm_settings.txt")).read(), "and saved")
+    lg = lambda: http("GET", "/api/log", raw=True)[1].decode()
+    open(running, "w").write("CUSA00900"); time.sleep(2)
+    check("wallpaper timer" not in lg(), "a game start before the time has run out changes nothing")
+    open(running, "w").write(""); time.sleep(5)
+    n0 = len([c for c in calls if c.startswith("/api/zoom")])
+    open(running, "w").write("CUSA00900")
+    check(wait_for(lambda: "the wallpaper timer (5 min) has run out: a new random wallpaper" in lg(), 10)
+          and len([c for c in calls if c.startswith("/api/zoom")]) > n0, "once it has run out, the next game start brings a new random wallpaper")
+    # every wallpaper once per round, then a new round; never the same twice in a row
+    picks, starts = [], []
+    up = os.path.join(adir, "userpic.txt")
+
+    def seen_now():  # how many wallpapers HSM has noted as shown in the current round (its own saved record)
+        for l in open(os.path.join(adir, "hsm_settings.txt")).read().splitlines():
+            if l.startswith("picseen=") and "461557740:" in l:
+                return len(l.split(":", 1)[1].split())
+        return 0
+    for i in range(45):
+        http("POST", "/api/anim/apply?on=1&delay_ms=0&bgtype=2&picmode=1&picrandom=1&picevery=5&users=" + urllib.parse.quote("0461557740:1:"))
+        line = [l for l in open(up).read().splitlines() if l.startswith("461557740=")][0]
+        picks.append(line.split("/")[-1])
+        if seen_now() == 1:
+            starts.append(i)  # this pick began a new round
+    allp = sorted(http("GET", "/api/anim")[1]["pics"])
+    # the rounds that began and ended while the test counted (the first and the last can be partial)
+    full = [picks[a:b] for a, b in zip(starts, starts[1:])]
+    check(len(full) >= 1 and all(sorted(g) == allp for g in full),
+          "each of the 20 wallpapers comes once per round, then a new round starts")
+    # the random effect's timer: it comes first, a new effect brings a new wallpaper and that timer starts again
+    open(running, "w").write(""); time.sleep(2)
+    code, r = http("POST", "/api/anim/apply?on=1&delay_ms=0&bgtype=2&rndfx=1&fxevery=5&picmode=1&picrandom=1&picevery=5&users=" + urllib.parse.quote("0461557740:1:"))
+    check(code == 200 and r["fxevery"] == 5 and "fxevery=5\n" in open(os.path.join(adir, "hsm_settings.txt")).read(), "the effect timer is kept and saved")
+    fx0 = r["bgtype"]
+    open(running, "w").write("CUSA00900"); time.sleep(2)
+    check("effect timer" not in lg(), "a game start before the effect time has run out changes nothing")
+    open(running, "w").write(""); time.sleep(5)
+    n0 = len([c for c in calls if c.startswith("/api/zoom")])
+    l0 = lg().count("the wallpaper timer (5 min) has run out")
+    open(running, "w").write("CUSA00900")
+    check(wait_for(lambda: "the effect timer (5 min) has run out: a new random effect" in lg(), 10)
+          and http("GET", "/api/anim")[1]["bgtype"] != fx0 and len([c for c in calls if c.startswith("/api/zoom")]) > n0,
+          "once it has run out, the next game start brings another effect")
+    check(lg().count("the wallpaper timer (5 min) has run out") == l0, "the effect comes first: the wallpaper timer doesn't fire as well")
+    open(running, "w").write(""); time.sleep(3)
+    check(lg().count("the wallpaper timer (5 min) has run out") == l0, "and the wallpaper's time started again with the new effect")
+    check(all(picks[i] != picks[i + 1] for i in range(len(picks) - 1)), "never the same wallpaper twice in a row, also between rounds")
+    s.stop()
+    lsrv.shutdown(); lsrv.server_close()
+    s = Server(db, data, env)
+    http("POST", "/api/anim/apply?on=0&picmode=1")
+    code, r = http("POST", "/api/anim/pic_original")
+    check(code == 200 and len(r["pics"]) == 20 and r["picmode"] == 0 and len([f for f in os.listdir(pdir) if f.endswith(".png")]) == 20,
+          "Use the original puts the effect back on the tiles' own wallpapers and keeps the uploaded ones")
+    check("animated backgrounds: wallpaper added" in http("GET", "/api/log", raw=True)[1].decode(), "a log line per added wallpaper")
+    pg = http("GET", "/", raw=True)[1].decode()
+    check("Use a random wallpaper every</label>" in pg and '<select id="abPicEvery" style="width:auto"></select>' in pg and "'&picevery=' + el('abPicEvery').value" in pg,
+          "the random wallpaper box has its timer next to it")
+    check('id="abPicTiles" onchange="abPicPick(0)"' in pg and 'id="abPicOwn" onchange="abPicPick(1)"' in pg and "Use this effect on your own uploaded wallpapers" in pg
+          and "Use this effect on your game and app wallpapers" in pg and "'&picmode=' + (ownp ? 1 : 0)" in pg, "the menu has the two boxes and sends the choice")
+    s.stop()
+    lsock.close()
 
 
 def front_folders_tests(tmp):
@@ -2524,7 +2795,7 @@ def folder_page_options_tests(tmp):
     fid = r["id"]
 
     def page(header, bar, edit, names=True):
-        return {"header": header, "bar": bar, "edit": edit, "names": names, "hl": "ps5"}
+        return {"header": header, "bar": bar, "edit": edit, "names": names, "hl": "ps5", "shell": True}
 
     st = http("GET", "/api/status")[1]["settings"]
     check(st["folder_header"] is True and st["folder_bar"] is True and st["folder_edit"] is True,
@@ -2771,8 +3042,15 @@ def folder_inplace_tests(tmp):
     code, r, took = save(fid, "Beta", "green")
     check(code == 200 and took < 8.0 and tile(fid)[1].startswith(os.path.join(meta, fid)),
           "the next change keeps a picture file for the tile")
-    check(len([f for f in os.listdir(os.path.join(meta, fid)) if f.startswith("hh_icon0_")]) <= 1,
-          "at most one of our picture files is kept")
+    ours = lambda: sorted(f for f in os.listdir(os.path.join(meta, fid)) if f.startswith("hh_icon0_"))
+    two = ours()
+    check(len(two) == 2 and os.path.basename(tile(fid)[1]) in two,
+          "the previous picture file is kept until the next one (the home screen may still draw it after a game)")
+    second = tile(fid)[1]
+    code, r, took = save(fid, "Beta", "blue")
+    older = [f for f in two if f != os.path.basename(second)][0]
+    check(code == 200 and len(ours()) == 2 and older not in ours() and os.path.basename(second) in ours(),
+          "and the one before that is removed: at most two of our picture files")
 
 
     print("  when the database has no picture for the tile, the installer takes over")
@@ -3269,7 +3547,7 @@ def menu_new_sections_tests(tmp):
     code, fh = http("GET", "/folder/HHFD00001", raw=True)
     s.stop()
     m = html.decode()
-    order = [m.index('id="%s"' % i) for i in ("mainSec", "hideOpts", "rdSec", "bgSec", "avSec", "muSec", "nmSec", "startOpts", "updSettings", "expImp", "adv")]
+    order = [m.index('id="%s"' % i) for i in ("mainSec", "hideOpts", "rdSec", "bgSec", "abSec", "avSec", "muSec", "nmSec", "startOpts", "updSettings", "expImp", "adv")]
     check(order == sorted(order), "the sections run: Folders and Tiles, Folder and Tile Options, PS Store, PS+ and Welcome Hub Tiles, Wallpapers, Profile Pictures, Music, Game names, Start-Up Options, Update Settings, Export & Import, Advanced Settings")
     titles = dict(re.findall(r'<details class="section" id="(\w+)">\s*<summary><span class="sumh">([^<]+)</span>', m))
     check(titles == {"mainSec": "Folders and Tiles", "hideOpts": "Folder and Tile Options", "bgSec": "Wallpapers",
@@ -3288,7 +3566,7 @@ def menu_new_sections_tests(tmp):
           "Folder and Tile Options has Keep folders first first, then the three folder page switches, then the tile switches, and not the controller test switch")
     check("sw_fd" not in m and "Folder page: show what the controller sends" not in m, "the controller test switch is gone")
     check(m.count('id="sw_ff"') == 1 and m.index('id="sw_ff"') > m.index('id="hideOpts"'), "Keep folders first is inside Folder and Tile Options, only once")
-    bg = m[m.index('id="bgSec"'):m.index('id="nmSec"')]
+    bg = m[m.index('id="bgSec"'):m.index('id="abSec"')]  # the Wallpapers section only (Animated Backgrounds follows it)
     check("Background for many games" not in bg and "Choose from PS5 USB Drive" in bg and 'id="bgFile"' in bg, "the wallpapers section has no inner title, and the two ways to choose a picture")
     check("<b>!ATTENTION!</b> Applying or undoing a background for many games can take a while. Please do not open any apps or games while it runs. When it has finished, the homescreen will refresh automatically to show the results." in bg,
           "the amber message covers applying and undoing, and says the home screen refreshes by itself")
@@ -3706,6 +3984,396 @@ def system_icon_tests(tmp):
 
 
 STOCK_AT9_B64 = ("UklGRqAAAABXQVZFZm10IDQAAAD+/wYAgLsAAHySAAAgAwAAIgAAAD8AAADSQuFHujaNTYj8YWVPjINsAAAAAP52GPAAAAAAZmFjdAwAAAAAAAAAAAEAAAABAABzbXBsPAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGRhdGEAAAAA")
+
+
+def make_mp4(path, codec=b"avc1", w=1920, h=1080, level=40, profile=100, chroma=1, bitdepth=8, frag=False, cut=False, hevc_main10=False):
+    """A small MP4 with just the header boxes the video check reads (ftyp, moov with one video sample entry, mdat)."""
+    import struct
+    def box(t, payload):
+        return struct.pack(">I", 8 + len(payload)) + t + payload
+    entry_head = b"\0" * 6 + struct.pack(">H", 1) + b"\0" * 16 + struct.pack(">HH", w, h) + b"\0" * 50
+    if codec in (b"avc1", b"avc3"):
+        sps = bytes([0x67, profile, 0, level])
+        cfg = bytes([1, profile, 0, level, 0xFF, 0xE1]) + struct.pack(">H", len(sps)) + sps + bytes([1]) + struct.pack(">H", 2) + b"\x68\x00"
+        if profile in (100, 110, 122, 244):
+            cfg += bytes([0xFC | chroma, 0xF8 | (bitdepth - 8), 0xF8 | (bitdepth - 8), 0])
+        entry = box(codec, entry_head + box(b"avcC", cfg))
+    elif codec in (b"hvc1", b"hev1"):
+        cfg = bytes([1, 2 if hevc_main10 else 1]) + b"\0" * 10 + bytes([level]) + b"\0" * 3 + bytes([0xFC | chroma, 0xF8 | (bitdepth - 8), 0xF8 | (bitdepth - 8)]) + b"\0" * 5
+        entry = box(codec, entry_head + box(b"hvcC", cfg))
+    else:
+        entry = box(codec, entry_head)
+    stsd = box(b"stsd", b"\0" * 8 + entry)
+    moov = box(b"moov", box(b"trak", box(b"mdia", box(b"minf", box(b"stbl", stsd)))) + (box(b"mvex", b"\0" * 8) if frag else b""))
+    mdat = box(b"mdat", b"\0" * 64)
+    data = box(b"ftyp", b"isom\0\0\x02\0isomiso2avc1mp41") + moov + mdat
+    if cut:
+        data = data[:-20]  # the last box runs past the end of the file
+    open(path, "wb").write(data)
+    return data
+
+
+def animbg_tests(tmp):
+    print("animated backgrounds")
+    import socket, socketserver
+    import http.server as hsrv  # not "http": that is this file's own helper
+    d, db, env, ids = bulk_setup(tmp, "ab", 0)
+    data = os.path.join(d, "data")
+    adir = os.path.join(data, "animated_backgrounds")
+    vdir = os.path.join(adir, "video")
+    usb = os.path.join(tmp, "ab-usb0")
+    os.makedirs(usb)
+    env = dict(env, HH_USB_FMT=os.path.join(tmp, "ab-usb%d"), HH_TEST_ANIM_TICK="1", HH_TEST_ANIM_OK_S="1", HH_FOREGROUND_ID="461557740")
+
+    def free_port():
+        k = socket.socket(); k.bind(("127.0.0.1", 0)); n = k.getsockname()[1]; k.close(); return n
+
+    class Loader:  # a stand-in ELF loader: keeps what it was sent
+        def __init__(self):
+            self.port = free_port(); self.got = []
+            self.sock = socket.socket(); self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            self.sock.bind(("127.0.0.1", self.port)); self.sock.listen(4)
+            threading.Thread(target=self.run, daemon=True).start()
+        def run(self):
+            while True:
+                try:
+                    c, _ = self.sock.accept()
+                except OSError:
+                    return
+                b = b""
+                while True:
+                    x = c.recv(65536)
+                    if not x:
+                        break
+                    b += x
+                c.close(); self.got.append(b)
+        def close(self):
+            self.sock.close()
+
+    class Live:  # a stand-in for the running copy (hsm=True) or the real LiveShell (hsm=False)
+        def __init__(self, hsm, videos=()):
+            self.port = free_port(); self.calls = []; self.hsm = hsm; self.videos = list(videos); self.status = "starting"; self.mute = False
+            outer = self
+            class H(hsrv.BaseHTTPRequestHandler):
+                def log_message(self, *a):
+                    pass
+                def do_GET(self):
+                    outer.calls.append(self.path)
+                    if outer.mute:  # a copy that takes the connection but doesn't answer in time
+                        time.sleep(12)
+                    if self.path == "/api/state":
+                        st = {"enabled": True, "status": outer.status, "videos": [{"name": os.path.basename(v), "path": v} for v in outer.videos]}
+                        if outer.hsm:
+                            st = dict({"hsm": True}, **st)
+                        body = json.dumps(st, separators=(",", ":")).encode()
+                    else:
+                        body = b'{"ok":true}'
+                    self.send_response(200); self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
+            self.srv = socketserver.ThreadingTCPServer(("127.0.0.1", self.port), H)
+            self.srv.daemon_threads = True
+            threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+        def close(self):
+            self.srv.shutdown(); self.srv.server_close()
+
+    def log():
+        return http("GET", "/api/log", raw=True)[1].decode()
+
+    s = Server(db, data, env)
+    from PIL import Image as _Img
+    vp = os.path.join(adir, "vignette_v3.png")
+    vi = _Img.open(vp) if os.path.exists(vp) else None
+    check(vi is not None and vi.size == (256, 144) and vi.mode == "RGBA" and os.path.getsize(vp) < 18000 and vi.getpixel((128, 72))[3] <= 3
+          and vi.getpixel((0, 0))[3] == 255 and vi.getpixel((0, 72))[3] > 245 and vi.getpixel((128, 0))[3] > 245
+          and 115 <= vi.getpixel((64, 72))[3] <= 140 and 115 <= vi.getpixel((128, 36))[3] <= 140
+          and vi.getpixel((0, 0))[:3] == (0, 0, 0) and "animated backgrounds: vignette picture made" in http("GET", "/api/log", raw=True)[1].decode(),
+          "the vignette picture is made once, small (it has to fit in the home screen's folder): black at the edges, about half dark halfway in, clear in the middle")
+    pgx = http("GET", "/", raw=True)[1].decode()
+    check("j.on && (j.running === 'ours' || j.starting || (j.running !== 'other' && Date.now() - abStartAt < 60000))" in pgx and "starting" in http("GET", "/api/anim")[1],
+          "the drop-down shows the effect only while it runs or is about to start")
+    check("if (j.on && j.running !== 'ours') { j.starting = true; abStartAt = Date.now(); }" in pgx, "right after Apply the drop-down keeps the effect that was applied")
+    check("box.addEventListener('dragstart', function (ev) { ev.preventDefault(); });" in pgx, "the browser's own picture drag can't take over the folder editor's drag")
+    check("if (!abTypePicked && el('abType').value !== want) { el('abType').value = want; abTypeDraw(); }" in pgx and 'onchange="abTypePicked=true;abTypeDraw()"' in pgx,
+          "the 3-second check sets the drop-down to what really runs, unless one was picked by hand")
+    check("j.running === 'ours' && j.rejoin ? '<b>The animated background will start again any moment.</b>'" in pgx and "rejoin" in http("GET", "/api/anim")[1],
+          "after a font change the menu says the animated background starts again any moment")
+    check("if (j.bgtype) toast(" in pgx and "Move around on the home screen to see the applied effect." in pgx,
+          "after Apply with Zoom or Ken Burns the pop-up says to move around the home screen")
+    st = http("GET", "/api/anim")[1]
+    check(st["ok"] and st["on"] is False and st["delay_ms"] == 60000 and st["dim"] == 25 and st["volume"] == 0 and st["vignette"] == 0
+          and st["menuhide"] is True and st["gamehide"] is False and st["random"] is False and st["autonext"] == 0, "defaults: off, 1 minute, dim 25 %, sound 0, vignette off, hidden in Settings")
+    check(st["videos"] == [] and st["running"] == "no" and st["max_videos"] == 20, "no videos yet, nothing running")
+    check(os.path.isdir(vdir), "its own folder in Home Screen Manager's data folder")
+    page = http("GET", "/", raw=True)[1].decode()
+    i_bg, i_ab, i_av = page.find('<details class="section" id="bgSec"'), page.find('<details class="section" id="abSec"'), page.find('<details class="section" id="avSec"')
+    check(0 < i_bg < i_ab < i_av, "the Animated Backgrounds section comes right after Wallpapers")
+    check('<span class="sumh">Animated Backgrounds</span>' in page, "its header")
+    ab = page[i_ab:i_av]
+    check('<option value="">No animated background effect applied</option>' in ab and 'id="abOpts"' in ab
+          and ab.count('class="row abZoom"') == 3 and '<option value="2">Ken Burns effect on Game and App Wallpapers</option>' in ab and 'id="abMvRow"' not in ab and 'class="row abVid" id="abVolRow"' in ab and '<div class="abVid">' in ab,
+          "a background type to choose first; the video-only and zoom-only options are marked")
+
+    print("  the video check (LiveShell's own, with the 1080p limit)")
+    def up(name, data_):
+        return post_bytes("/api/anim/upload?name=" + urllib.parse.quote(name), data_)
+    def chk(name, **kw):
+        return up(name, make_mp4(os.path.join(tmp, "ab-" + name), **kw))
+    code, r = chk("ok 1080.mp4")
+    check(code == 200 and [v["name"] for v in r["videos"]] == ["ok 1080.mp4"], "a 1080p H.264 (level 4.0) video is added")
+    code, r = chk("ok hevc.mp4", codec=b"hvc1", level=123)
+    check(code == 200 and len(r["videos"]) == 2, "an HEVC level 4.1 video is added")
+    for name, kw, want in (("uhd.mp4", dict(w=3840, h=2160), "bigger than 1080p (3840x2160)"),
+                           ("lvl51.mp4", dict(level=51), "H.264 level 5.1"),
+                           ("hevc51.mp4", dict(codec=b"hev1", level=153), "HEVC level 5.1"),
+                           ("hvc1_51.mp4", dict(codec=b"hvc1", level=153), "HEVC level 5.1"),  # LiveShell's own check took hvc1 for H.264
+                           ("vp9.mp4", dict(codec=b"vp09"), "VP9 video"),
+                           ("ten.mp4", dict(codec=b"hvc1", level=120, bitdepth=10), "10-bit colour"),
+                           ("main10.mp4", dict(codec=b"hvc1", level=120, hevc_main10=True), "10-bit colour"),
+                           ("c422.mp4", dict(profile=122, chroma=2), "4:2:2 colour"),
+                           ("frag.mp4", dict(frag=True), "fragmented MP4"),
+                           ("cut.mp4", dict(cut=True), "cut off")):
+        code, r = chk(name, **kw)
+        check(code == 400 and want in r.get("error", ""), "refused: %s (%s)" % (name, want))
+    check(sorted(os.listdir(vdir)) == ["ok 1080.mp4", "ok hevc.mp4"] and not [f for f in os.listdir(adir) if f.endswith(".part")], "refused videos leave nothing behind")
+    code, r = up("notavideo.mp4", b"\x89PNG\r\n\x1a\n" + b"\0" * 500)
+    check(code == 400 and "not an MP4 video" in r.get("error", ""), "a file that is not a video is refused")
+    code, r = chk("audioonly.mp4", codec=b"mp4a")
+    check(code == 400 and "No video track" in r.get("error", ""), "an MP4 without a video track is refused")
+    code, r = chk("ok 1080.mp4")
+    check(code == 409 and "already a video with this name" in r.get("error", ""), "the same name twice is refused")
+    code, r = chk("Ünï cödé?.MP4")
+    check(code == 200 and "_n_ c_d__.MP4" in [v["name"] for v in r["videos"]], "other characters in a name become _")
+    os.unlink(os.path.join(vdir, "_n_ c_d__.MP4"))
+    # a too big video is refused before it is read (only its length is sent here)
+    k = socket.create_connection(("127.0.0.1", 9797)); k.settimeout(10)
+    k.sendall(b"POST /api/anim/upload?name=big.mp4 HTTP/1.1\r\nHost: 127.0.0.1:9797\r\nContent-Length: %d\r\n\r\n" % (300 * 1024 * 1024 + 1))
+    resp = b""
+    try:
+        while True:
+            x = k.recv(4096)
+            if not x:
+                break
+            resp += x
+    except OSError:
+        pass
+    k.close()
+    check(b" 413 " in resp.split(b"\r\n")[0] and b"up to 300 MB" in resp, "a video over 300 MB is refused")
+    s.stop()
+
+    s = Server(db, data, dict(env, HH_TEST_FREE_MB="2048"))
+    code, r = chk("space.mp4")
+    check(code == 507 and "2 GB" in r.get("error", ""), "an upload that would leave less than 2 GB free is refused")
+    s.stop()
+    s = Server(db, data, env)
+    for i in range(18):
+        open(os.path.join(vdir, "fill%02d.mp4" % i), "wb").write(b"x")
+    code, r = chk("twentyfirst.mp4")
+    check(code == 409 and "20 videos" in r.get("error", ""), "at most 20 videos")
+    for i in range(18):
+        os.unlink(os.path.join(vdir, "fill%02d.mp4" % i))
+
+    print("  from a USB drive")
+    make_mp4(os.path.join(usb, "beach.mp4"), w=1280, h=720, level=31)
+    make_mp4(os.path.join(usb, "uhd.mp4"), w=3840, h=2160)
+    open(os.path.join(usb, "song.mp3"), "wb").write(b"x")
+    code, r = http("GET", "/api/anim/usb_list")
+    names = sorted(v["name"] for v in r["videos"])
+    check(code == 200 and names == ["beach.mp4", "uhd.mp4"], "the USB list shows only MP4 files")
+    code, r = http("POST", "/api/anim/usb?path=" + urllib.parse.quote(os.path.join(usb, "beach.mp4")))
+    check(code == 200 and "beach.mp4" in [v["name"] for v in r["videos"]], "a video is copied from the USB drive")
+    code, r = http("POST", "/api/anim/usb?path=" + urllib.parse.quote(os.path.join(usb, "uhd.mp4")))
+    check(code == 400 and "bigger than 1080p" in r.get("error", "") and not os.path.exists(os.path.join(vdir, "uhd.mp4")), "a 4K video on USB is refused too")
+    code, r = http("POST", "/api/anim/usb?path=" + urllib.parse.quote("/etc/passwd"))
+    check(code == 404, "only files on a USB drive")
+
+    print("  apply and the start")
+    users = "0461557740:1:beach.mp4|0123456789:0:"
+    code, r = http("POST", "/api/anim/apply?on=1&delay_ms=7&users=" + urllib.parse.quote(users))
+    check(code == 400 and "delays in the list" in r.get("error", ""), "only the delays in the list")
+    for ok_ms in (0, 1000, 9000, 10000, 15000, 25000, 300000):
+        code, r = http("POST", "/api/anim/apply?on=0&delay_ms=%d" % ok_ms)
+        check(code == 200 and r["delay_ms"] == ok_ms, "delay %d ms is accepted" % ok_ms)
+    for bad_ms in (500, 750, 9500, 10500, 11000, 45000, 301000):
+        code, r = http("POST", "/api/anim/apply?on=0&delay_ms=%d" % bad_ms)
+        check(code == 400, "delay %d ms is refused" % bad_ms)
+    s.stop()
+
+    ld = Loader()
+    s = Server(db, data, dict(env, HH_TEST_LOADER_PORT=str(ld.port)))
+    code, r = http("POST", "/api/anim/apply?on=1&delay_ms=60000&random=0&autonext=2&menuhide=0&gamehide=1&volume=40&dim=30&vignette=57&users=" + urllib.parse.quote(users))
+    check(code == 200 and r["on"] and r["vignette"] == 55 and r["autonext"] == 2 and r["volume"] == 40 and r["dim"] == 30, "Apply saves the settings (the vignette in steps of 5)")
+    check(wait_for(lambda: ld.got) and ld.got[0] == b"HSM-TEST-ANIMATED-BACKGROUNDS-ELF", "nothing running: Apply hands the built-in program to the ELF loader")
+    cfg = open(os.path.join(adir, "config.txt")).read()
+    check("enabled=1\n" in cfg and "video=%s/beach.mp4\n" % vdir in cfg and "dim=30\n" in cfg and "volume=40\n" in cfg and "looks=0 0 55 0\n" in cfg
+          and "shuffle=0\n" in cfg and "menuhide=0\n" in cfg and "gamehide=1\n" in cfg and "autonext=2\n" in cfg and "offusers=,123456789,\n" in cfg and "launchfx=1\n" in cfg and "zoom=0\nzoomstr=10\nzoomdur=5000\nzoommove=0\n" in cfg,
+          "LiveShell's own settings file is written in its format (the user switched off, without the leading 0)")
+    uw = open(os.path.join(adir, "userwall.txt")).read()
+    check("461557740=%s/beach.mp4\n" % vdir in uw and "123456789=%s/" % vdir in uw, "each user's video, by user id")
+    check("animated backgrounds: started" in log(), "one log line for the start")
+    s.stop()
+    check(len(ld.got) == 1, "Home Screen Manager's own stop doesn't start it again")
+
+    # at Home Screen Manager's start, after the delay
+    sett = os.path.join(adir, "hsm_settings.txt")
+    txt = open(sett).read()
+    check("delay_ms=60000\n" in txt, "the settings are kept in Home Screen Manager's file")
+    open(sett, "w").write(txt.replace("delay_ms=60000", "delay_ms=2000"))
+    note = os.path.join(adir, "start_check")
+    check(os.path.exists(note), "a start leaves the safety note (the stand-in never plays a video)")
+    s = Server(db, data, dict(env, HH_TEST_LOADER_PORT=str(ld.port)))
+    time.sleep(3.5)
+    st = http("GET", "/api/anim")[1]
+    check(len(ld.got) == 1 and "crashed or froze soon after the last start" in log() and st["skipped"] is True,
+          "the note is still there at the next start: not started by itself, the menu says so")
+    s.stop()
+    os.unlink(note)
+    t0 = time.time()
+    s = Server(db, data, dict(env, HH_TEST_LOADER_PORT=str(ld.port)))
+    check(wait_for(lambda: len(ld.got) == 2, 12) and time.time() - t0 >= 1.5, "switched on: it starts by itself after the chosen delay")
+    s.stop()
+
+    live = Live(False)
+    s = Server(db, data, dict(env, HH_TEST_LOADER_PORT=str(ld.port), HH_TEST_ANIM_PORT=str(live.port)))
+    time.sleep(3)
+    check(len(ld.got) == 2 and "not started, LiveShell is already running on its own" in log(), "the real LiveShell is running: it is not started")
+    st = http("GET", "/api/anim")[1]
+    check(st["running"] == "other", "the menu says LiveShell is running")
+    code, r = http("POST", "/api/anim/apply?on=1")
+    check(code == 409 and "LiveShell is already running" in r.get("error", ""), "Apply says so too")
+    s.stop()
+    live.close()
+
+    live = Live(True, [os.path.join(vdir, "ok hevc.mp4"), os.path.join(vdir, "ok 1080.mp4"), os.path.join(vdir, "beach.mp4")])
+    marker = os.path.join(tmp, "ls-injected")
+    s = Server(db, data, dict(env, HH_TEST_LOADER_PORT=str(ld.port), HH_TEST_ANIM_PORT=str(live.port), HH_TEST_LS_MARKER=marker))
+    time.sleep(3)
+    check(len(ld.got) == 2 and "animated backgrounds: already running" in log(), "its own copy is already running: not started twice")
+    check(http("GET", "/api/anim")[1]["running"] == "ours", "the menu sees its own copy running")
+    open(os.path.join(adir, "old_part"), "w").write("1\n")
+    on_ = http("GET", "/api/anim")[1]["old_part"]
+    os.unlink(os.path.join(adir, "old_part"))
+    check(on_ is True and http("GET", "/api/anim")[1]["old_part"] is False, "the menu says when the real LiveShell's part is still in the home screen")
+    live.calls.clear()
+    code, r = http("POST", "/api/anim/apply?on=1&random=0&autonext=1&menuhide=1&gamehide=0&volume=0&dim=20&vignette=140&users=" + urllib.parse.quote("0461557740:1:ok 1080.mp4|0123456789:0:"))
+    c = live.calls
+    check(code == 200 and "/api/dim?v=20" in c and "/api/volume?v=0" in c and "/api/look?k=vignette&v=100" in c and "/api/autonext?m=1" in c
+          and "/api/set?k=shuffle&v=0" in c and "/api/set?k=menuhide&v=1" in c and "/api/set?k=gamehide&v=0" in c and "/api/launchfx?m=1" in c, "running: the settings go through its own controls (the game launch effect always Cinematic)")
+    check("/api/user?id=461557740&on=1" in c and "/api/user?id=123456789&on=0" in c, "running: each user on or off")
+    check("/api/select?i=1" in c, "running: the signed-in user's own video is picked (its place in LiveShell's list)")
+    check(len(ld.got) == 2, "running: no second start")
+    same = "/api/anim/apply?on=1&random=0&autonext=1&menuhide=1&gamehide=0&volume=0&dim=20&vignette=100&users="
+    live.calls.clear()
+    code, r = http("POST", same + urllib.parse.quote("0461557740:1:ok 1080.mp4|0123456789:0:"))
+    check(code == 200 and "/api/autonext?m=1" in live.calls and not [x for x in live.calls if x.startswith("/api/select")], "Apply again with the same video: the video playing now plays on")
+    live.calls.clear()
+    code, r = http("POST", same + urllib.parse.quote("0461557740:1:ok hevc.mp4|0123456789:0:"))
+    check(code == 200 and "/api/select?i=0" in live.calls, "Apply with another video for the signed-in user: it switches to it")
+    live.calls.clear()
+    code, r = http("POST", same + urllib.parse.quote("0461557740:1:ok 1080.mp4|0123456789:0:"))
+    check("/api/select?i=1" in live.calls, "and back again")
+    st = http("GET", "/api/anim")[1]
+    code, r = http("POST", "/api/anim/look?dim=50")
+    check(st["playing"] is False and code == 409 and "can only be changed once the video is playing" in r["error"], "the sliders do nothing until the video plays")
+    live.status = "playing /x/ok 1080.mp4"
+    check(wait_for(lambda: not os.path.exists(note), 8), "the video plays for a while: the safety note goes")
+    live.calls.clear()
+    code, r = http("POST", "/api/anim/look?volume=30&dim=90&vignette=62")
+    st = http("GET", "/api/anim")[1]
+    check(code == 200 and st["playing"] is True and "/api/volume?v=30" in live.calls and "/api/dim?v=80" in live.calls and "/api/look?k=vignette&v=60" in live.calls
+          and st["volume"] == 30 and st["dim"] == 80 and st["vignette"] == 60 and "dim=80" in open(sett).read(), "while it plays: each slider move is passed on and saved at once")
+    live.calls.clear()
+    code, r = http("POST", "/api/anim/apply?on=1&random=1")
+    check(code == 200 and "/api/set?k=shuffle&v=1" in live.calls and not [x for x in live.calls if x.startswith("/api/select")], "Random on: no video picked by hand")
+    live.calls.clear()
+    code, r = http("POST", "/api/anim/apply?on=1&random=0&bgtype=1&zoomstr=40&zoomdur=900&users=" + urllib.parse.quote("0461557740:1:ok 1080.mp4"))
+    c = live.calls
+    check(code == 200 and r["bgtype"] == 1 and r["zoomstr"] == 30 and r["zoomdur"] == 1500 and "/api/set?k=zoom&v=1" in c and "/api/zoom?s=30&d=1500&m=0" in c
+          and not [x for x in c if x.startswith("/api/select")] and "bgtype=1\nzoomstr=30\nzoomdur=1500\n" in open(sett).read(), "Zoom on game backgrounds: switched over, no video picked, the values kept in range and saved")
+    live.status = "starting"
+    live.calls.clear()
+    code, r = http("POST", "/api/anim/look?zoomstr=12&zoomdur=7000&dim=30")
+    st = http("GET", "/api/anim")[1]
+    check(code == 200 and "/api/zoom?s=12&d=7000&m=0" in live.calls and "/api/dim?v=30" in live.calls and st["zoomstr"] == 12 and st["zoomdur"] == 7000,
+          "with the zoom the sliders work without a video playing, and are passed on and saved")
+    live.calls.clear()
+    code, r = http("POST", "/api/anim/apply?on=1&random=0&bgtype=2&users=" + urllib.parse.quote("0461557740:1:ok 1080.mp4"))
+    check(code == 200 and r["bgtype"] == 2 and "zoommove" not in r and "/api/zoom?s=12&d=7000&m=100" in live.calls
+          and not [x for x in live.calls if x.startswith("/api/set?k=zoom")], "Ken Burns effect: the same zoom with the pan over all the room, no switch of the zoom itself")
+    live.calls.clear()
+    code, r = http("POST", "/api/anim/look?zoomdur=3000")
+    check(code == 200 and "/api/zoom?s=12&d=3000&m=100" in live.calls and http("GET", "/api/anim")[1]["zoomdur"] == 3000, "Movement speed is live with Ken Burns too")
+    live.calls.clear()
+    code, r = http("POST", "/api/anim/apply?on=1&random=0&bgtype=1&users=" + urllib.parse.quote("0461557740:1:ok 1080.mp4"))
+    check(code == 200 and "/api/zoom?s=12&d=3000&m=0" in live.calls, "back to the plain zoom: no pan")
+    live.calls.clear()
+    code, r = http("POST", "/api/anim/apply?on=1&random=0&bgtype=0&users=" + urllib.parse.quote("0461557740:1:ok 1080.mp4"))
+    check(code == 200 and r["bgtype"] == 0 and "/api/set?k=zoom&v=0" in live.calls and "/api/select?i=1" in live.calls, "back to Video: the zoom goes off and the user's video is picked again")
+    live.status = "playing /x/ok 1080.mp4"
+    live.calls.clear()
+    code, r = http("POST", "/api/anim/remove?name=" + urllib.parse.quote("ok hevc.mp4"))
+    check(code == 200 and "/api/delete?i=0" in live.calls, "running: LiveShell removes a video itself")
+    live.calls.clear()
+    code, r = http("POST", "/api/anim/apply?on=0")
+    check(code == 200 and "/api/shutdown" in live.calls and not r["on"] and "animated backgrounds: stopped" in log(), "switched off: it is stopped")
+    live.calls.clear()
+    code, r = http("POST", "/api/anim/apply?on=1")
+    before = http("GET", "/api/anim")[1]
+    live.calls.clear()
+    code, r = http("POST", "/api/anim/off")
+    check(code == 200 and "/api/shutdown" in live.calls and not r["on"] and all(r[k] == before[k] for k in ("dim", "vignette", "volume", "delay_ms", "random", "autonext", "menuhide", "gamehide", "users")),
+          "Turn off background: stopped, every setting stays")
+    check(len(r["videos"]) >= 2, "Turn off background keeps the videos")
+    check(os.path.exists(os.path.join(adir, "stop_now")) and "the stop was not confirmed" not in log(),
+          "Disable: the stop note is written; the stop was confirmed, so no refresh by Home Screen Manager")
+    open(marker, "w").write("191 hsm")
+    live.mute = True
+    t0 = time.time()
+    code, r = http("POST", "/api/anim/off")
+    took = time.time() - t0
+    check(code == 200 and took < 12 and "the stop was not confirmed, the home screen is refreshed instead" in log(),
+          "Disable with a copy that doesn't answer: the menu doesn't hang (%.1f s), Home Screen Manager refreshes the home screen" % took)
+    live.mute = False
+    live.close()
+    code, r = http("POST", "/api/anim/off")
+    check(code == 200 and not r["on"] and log().count("the stop was not confirmed, the home screen is refreshed instead") == 2,
+          "Disable while the copy doesn't answer but a part is in the home screen: Home Screen Manager refreshes it itself")
+    os.unlink(marker)
+    code, r = http("POST", "/api/anim/apply?on=1&random=0&bgtype=0&noauto=1&users=" + urllib.parse.quote("0461557740:1:ok 1080.mp4"))
+    check(code == 200 and r["noauto"] is True and "noauto=1\n" in open(sett).read(), "Don't start on start-up: saved with Apply")
+    picks = []
+    for i in range(7):
+        code, r = http("POST", "/api/anim/apply?on=1&rndfx=1&bgtype=0&users=" + urllib.parse.quote("0461557740:1:ok 1080.mp4"))
+        picks.append(r["bgtype"])
+    check(code == 200 and r["rndfx"] is True and sorted(picks[0:3]) == [0, 1, 2] and sorted(picks[3:6]) == [0, 1, 2]
+          and all(picks[i] != picks[i + 1] for i in range(6)) and log().count("animated backgrounds: random effect: ") >= 7,
+          "Random effect on every start: each Apply picks one, all three in each round, never the same twice in a row %s" % picks)
+    code, r = http("POST", "/api/anim/apply?on=1&rndfx=0&bgtype=0&users=" + urllib.parse.quote("0461557740:1:ok 1080.mp4"))
+    check(code == 200 and r["rndfx"] is False and r["bgtype"] == 0, "with Random off, Apply starts the effect chosen in the drop-down")
+    check(http("POST", "/api/test_crash")[0] == 404, "the hidden test crash is gone")
+    s.stop()
+
+    print("  removing, and the crash notifications")
+    s = Server(db, data, env)
+    time.sleep(1)
+    check("animated backgrounds: not started at start-up (switched off), Apply starts it" in log() and "handed to the ELF loader" not in log().split("starting")[-1],
+          "Don't start on start-up: nothing is started when Home Screen Manager starts")
+    code, r = http("POST", "/api/anim/apply?on=0&users=" + urllib.parse.quote("0461557740:1:beach.mp4"))
+    code, r = http("POST", "/api/anim/remove?name=beach.mp4")
+    check(code == 200 and "beach.mp4" not in [v["name"] for v in r["videos"]] and not os.path.exists(os.path.join(vdir, "beach.mp4")), "a video is removed")
+    check(r["users"][0]["video"] == "", "a user's pick of a removed video is cleared")
+    code, r = http("POST", "/api/anim/remove?name=" + urllib.parse.quote("../hsm_settings.txt"))
+    check(code == 404 and os.path.exists(sett), "only videos in its own folder can be removed")
+    for f in list(os.listdir(vdir)):
+        os.unlink(os.path.join(vdir, f))
+    code, r = http("POST", "/api/anim/apply?on=1")
+    check(code == 409 and "Add a video first" in r.get("error", ""), "switched on without videos: Add a video first")
+    open(os.path.join(adir, "stopped_crash"), "w").write("1\n")
+    check(wait_for(lambda: "stopped because the home screen crashed" in log(), 6) and not os.path.exists(os.path.join(adir, "stopped_crash")), "a crash stop: a notification and one log line")
+    open(os.path.join(adir, "start_failed"), "w").write("1\n")
+    check(wait_for(lambda: "could not join the home screen" in log(), 6) and not os.path.exists(os.path.join(adir, "start_failed")), "a failed start: a notification and one log line")
+    code, r = http("POST", "/api/reload_shell")
+    check(code == 200 and open(os.path.join(adir, "planned_restart")).read() == "1\n", "Home Screen Manager's own home screen restart leaves the note for its copy")
+    s.stop()
+    ld.close()
 
 
 def music_tests(tmp):
@@ -5029,7 +5697,10 @@ def tile_show_tests(tmp):
     code, j = http("POST", "/api/redirect/account?users=%s:1" % UD[1])
     check(code == 200 and "2\tfred\t%016x\tnp\t4098" % base in acc() and {x["name"]: x["ours"] for x in j["accounts"]} == {"Billy": False, "fred": True},
           "fred activated: account made from the name, type np, flags 4098 (%s)" % (acc(),))
-    check("account: fred (slot 2) activated offline: written" in lg() and "read back: correct" in lg(), "the log says so, and that the values read back correctly")
+    check("account: slot 2 activated offline: written (account ...%s, before: type '', flags 65536)" % ("%016x" % base)[-4:] in lg() and "read back: correct" in lg(),
+          "the log says so, and that the values read back correctly")
+    check("fred" not in lg() and "Billy" not in lg() and "%016x" % base not in lg() and "0c9db37f4a490f92" not in lg(),
+          "the log has no profile names and no full account IDs, only the slot and the last 4 digits")
     check(http("POST", "/api/redirect/account?users=%s:0" % UD[0])[0] == 409 and "0c9db37f4a490f92\tnp\t4098" in acc(),
           "Billy, activated by the console, is left alone")
     code, j = http("POST", "/api/redirect/account?users=%s:0" % UD[1])
@@ -5100,7 +5771,7 @@ def tile_show_tests(tmp):
           "fred's own registry block has the sign-in values (%s)" % ({k: v for k, v in r.items()},))
     check(not any(int(k) < 125829120 + 65536 and int(k) % 65536 == int(k) % 65536 and int(k) - 65536 < 0 for k in r) and str(125874185) not in r and str(125831168) not in r,
           "the first user's block is not touched")
-    check("account: fred (slot 2) fake signed in: config.dat and np/auth.dat written" in lg() and "read back: correct; the console needs a restart" in lg(), "the log says so")
+    check("account: slot 2 fake signed in: config.dat and np/auth.dat written" in lg() and "read back: correct; the console needs a restart" in lg(), "the log says so")
     a = {x["name"]: x for x in j["accounts"]}
     check(a["fred"]["signedin"] and a["fred"]["signinOurs"] and not a["Billy"]["signinOurs"], "the menu shows fred fake signed in by HSM")
     code, j = http("POST", "/api/redirect/account?users=%s:0" % UD[1])
@@ -5293,6 +5964,9 @@ def folder_watch_tests(tmp):
     qx(db, f'UPDATE "tbl_iconinfo_{u0}" SET watchCol=77 WHERE titleId=?', game)
     check(wait_for(lambda: ("last played game watch %s:" % game) in lg() and "tbl_iconinfo_%s[0].watchCol: NULL -> 77" % u0 in lg(), 14),
           "a value of the last played game that changes is logged")
+    # the go-home test is gone again
+    pgf = urllib.request.urlopen(BASE + "/folder/" + gid, timeout=20).read().decode()
+    check("/api/folder_alive" not in pgf and "watch" not in str(http("GET", "/api/folder_alive")[1]), "the go-home test is gone from the folder page and HSM")
     s.stop()
 
 
@@ -5446,6 +6120,65 @@ def hub_test_tests(tmp):
         qx(db, f'UPDATE "tbl_iconinfo_{u}" SET hubAppUri=? WHERE titleId=?', "pshome:gamehub?titleId=" + gid, gid)
     s = Server(db, data, dict(env, HH_APPINFO_DB=ai))
     check(wait_for(ok, 14), "the game hub link of an earlier build becomes the media hub link")
+    # both temporary tests are gone again
+    pg = http("GET", "/", raw=True)[1].decode()
+    check('id="tstHub"' not in pg and 'id="tstHome"' not in pg and "folder_home" not in str(http("GET", "/api/tests")[1]), "Advanced Settings has no temporary tests any more")
+    # the save comparison at start-up: a game in a folder next to one that isn't, found by their names
+    s.stop()
+    qx(db, "UPDATE tbl_contentinfo SET titleName='The Last of Us™ Part I' WHERE titleId='PPSA01325'")
+    qx(db, "UPDATE tbl_contentinfo SET titleName='Resident Evil Requiem' WHERE titleId='CUSA01065'")
+    qx(db, "INSERT OR IGNORE INTO tbl_contentinfo(titleId, titleName) VALUES('PPSA00002', 'The Last of Us Part II')")
+    sv = os.path.join(tmp, "hb-saves")
+    for sub in ("savedata_prospero", "savedata"):
+        os.makedirs(os.path.join(sv, sub, "1b82cfec", "db", "user"), exist_ok=True)
+        c = _sq.connect(os.path.join(sv, sub, "1b82cfec", "db", "user", "savedata.db"))
+        c.execute("CREATE TABLE savedata(id INTEGER, title_id TEXT, dir_name TEXT, main_title TEXT)")
+        c.execute("INSERT INTO savedata VALUES(1, 'CUSA01065', 'SLOT0', 'Resident Evil Requiem')")
+        c.commit(); c.close()
+    hm = os.path.join(tmp, "hb-home")
+    os.makedirs(os.path.join(hm, "1b82cfec", "savedata_prospero", "PPSA01325"))
+    open(os.path.join(hm, "1b82cfec", "savedata_prospero", "PPSA01325", "sdimg_SLOT0"), "wb").write(b"x" * 10)
+    open(os.path.join(data, "save_probe.txt"), "w").write("old")
+    ol = os.path.join(tmp, "hb-oldlook")
+    os.makedirs(os.path.join(ol, "appmeta", "HHFD00004"))
+    os.makedirs(os.path.join(ol, "appmeta", "PPSA01325"))
+    os.makedirs(os.path.join(ol, "mms"))
+    open(os.path.join(ol, "appmeta", "HHFD00004", "param.json"), "w").write('{"deeplinkUri":"http://127.0.0.1:8090/folder/HHFD00004"}')
+    open(os.path.join(ol, "appmeta", "PPSA01325", "param.json"), "w").write("Superheroes")
+    open(os.path.join(ol, "mms", "old.db"), "wb").write(b"\0" * 70000 + b"Superheroes" + b"\0" * 10)
+    open(os.path.join(ol, "mms", "games.db"), "wb").write(b"\0" * 100 + b"CUSA00900" + b"\0" * 10)
+    open(os.path.join(ol, "mms", "folders.db"), "wb").write(b"\0" * 100 + b"HHFD00098" + b"\0" * 10)
+    for u in USERS:  # an old folder tile the console brought back, with nothing of ours behind it
+        qx(db, f'INSERT INTO "tbl_iconinfo_{u}"(titleId, titleName) VALUES(?, ?)', "HHFD00098", "old folder")
+    qx(db, "INSERT INTO tbl_contentinfo(titleId, titleName) VALUES(?, ?)", "HHFD00098", "old folder")
+    os.makedirs(os.path.join(ol, "appmeta", "BREZ00001"))
+    open(os.path.join(ol, "appmeta", "BREZ00001", "icon0.png"), "w").write("x BREZ00001 y")
+    s = Server(db, data, dict(env, HH_APPINFO_DB=ai, HH_SAVE_ROOT=sv, HH_SAVE_HOME=hm, HH_OLDLOOK_SYS=ol))
+    cf = os.path.join(data, "save_compare.txt")
+    check(wait_for(lambda: "saves: PPSA01325 (in a folder) and CUSA01065 (not in a folder) compared (read-only), see save_compare.txt" in lg(), 10),
+          "the save comparison finds the two games by name (not Part II) and logs one line")
+    txt = open(cf, encoding="utf-8").read()
+    check("[tbl_contentinfo] rows: 1 | 1" in txt and "titleName: 'The Last of Us™ Part I' | 'Resident Evil Requiem'" in txt
+          , "app.db: the values that differ are side by side")
+    check("  PPSA01325: no rows" in txt and "  CUSA01065: id='1' title_id='CUSA01065' dir_name='SLOT0' main_title='Resident Evil Requiem'" in txt,
+          "the save lists: each game's rows (or none)")
+    check(wait_for(lambda: "old folder look (read-only):" in lg(), 10)
+          and "old folder look: %s holds \"8090/folder/HHFD\"" % os.path.join(ol, "appmeta", "HHFD00004", "param.json") in lg()
+          and "old folder look: %s holds \"Superheroes\"" % os.path.join(ol, "mms", "old.db") in lg()
+          and "old folder look: " + os.path.join(ol, "appmeta", "PPSA01325") not in lg()
+          and "old folder look: %s holds \"BREZ00001\"" % os.path.join(ol, "appmeta", "BREZ00001", "icon0.png") in lg(),
+          "the old folder look finds an old link or name in folder files and the database folder (not in games' folders)")
+    check(open(os.path.join(ol, "appmeta", "HHFD00004", "param.json")).read().count("8090") == 1, "and changes nothing")
+    check(wait_for(lambda: "leftover tile look (read-only):" in lg(), 70)
+          and "leftover tile look: %s holds CUSA00900" % os.path.join(ol, "mms", "games.db") in lg()
+          and "tile(s) with nothing behind them or old folder tile(s) removed, 3 database file(s) searched, 2 hold one; picture folders still there: %s"
+          % os.path.join(ol, "appmeta", "PPSA01325") in lg(),
+          "the leftover tile look says where the console still keeps a tile with nothing behind it (read-only)")
+    check("folder HHFD00098: no folder of ours behind this tile, removed it" in lg()
+          and "leftover tile look: %s holds HHFD00098" % os.path.join(ol, "mms", "folders.db") in lg(),
+          "an old folder tile the start-up clean-up removed is looked for too")
+    check("sdimg_SLOT0 (10 bytes)" in txt and not os.path.exists(os.path.join(data, "save_probe.txt")),
+          "the save folders' files are listed, and the old save_probe.txt is removed")
     code, r = http("POST", "/api/undo_everything")
     for _ in range(150):
         if http("GET", "/api/bulk/job?job=%d" % r["job"])[1].get("done"):
@@ -5583,7 +6316,7 @@ def cover_tests(tmp):
     mk(os.path.join(hold, "PPSA55555", "a.txt"))          # hold/ is never touched
     sql = ";".join(f'CREATE TEMP TABLE x{u} AS SELECT * FROM "tbl_iconinfo_{u}" WHERE titleId=\'CUSA00900\'; UPDATE x{u} SET titleId=\'PPSA92878\'; '
                    f'INSERT INTO "tbl_iconinfo_{u}" SELECT * FROM x{u}; DROP TABLE x{u}' for u in USERS)
-    s = Server(db, data, dict(env, HH_INSTALL_SQL=sql))
+    s = Server(db, data, dict(env, HH_INSTALL_SQL=sql, HH_INSTALL_MKDIR=os.path.join(root, "CUSA00900") + ":" + os.path.join(root, "CUSA01065")))
     lg = lambda: http("GET", "/api/log", raw=True)[1].decode()
     check(wait_for(lambda: "taken away at start-up" in lg(), 10), "start-up: the cover is looked at")
     check("install cover look:" not in lg() and "title look" not in lg(), "without a line for every folder in it")
@@ -5598,6 +6331,8 @@ def cover_tests(tmp):
           "before an install it is done again")
     check(wait_for(lambda: "install watch: new tile PPSA92878" in lg(), 20),
           "a tile the install brought back is looked at")
+    check(wait_for(lambda: "the console wrote 2 game folder(s) into the cover during the install (the slow part): CUSA" in lg(), 20)
+          and "CUSA00900" in lg().split("into the cover during the install")[-1].split("\n")[0], "the log says which game folders the console wrote into the cover during the install")
     s.stop()
 
 
@@ -5901,6 +6636,8 @@ def font_change_tests(tmp):
         code, r = http("POST", "/api/fonts/apply?id=firecat")
         check(code == 200 and os.path.exists(os.path.join(data, "font_pending")), label + ": the new font is waiting to be seen to work")
         http("POST", "/api/reload_shell")
+        pr = os.path.join(data, "animated_backgrounds", "planned_restart")
+        check(os.path.exists(pr) and open(pr).read() == "font\n", label + ": the restart is marked as a font change for the animated backgrounds")
         for pid, delay in seq:
             time.sleep(delay)
             open(sf, "w").write(str(pid))
@@ -6418,10 +7155,29 @@ def log_rotation_tests(tmp):
     os.makedirs(data, exist_ok=True)
     open(os.path.join(data, "log.txt.old"), "w").write("".join("11-01 00:00:%02d older line %d\n" % (i % 60, i) for i in range(50)))
     open(os.path.join(data, "log.txt"), "w").write("11-02 00:00:00 newer line\n")
+    # lines like 2.5 wrote them: profile names and full account IDs, in both files
+    old25 = ("11-01 00:01:00 account look (read only): library already loaded; slot 1 Billy: account 0c9db37f4a490f92, type 'np', flags 4098, signed in 0; "
+             "slot 2 fred: account 0000000000000000, type '', flags 65536, signed in 0;\n")
+    new25 = ("11-02 00:00:01 account: fred (slot 2) activated offline: written (account 3a3b3c3d3e3f4041, before: type '', flags 65536), read back: correct\n"
+             "11-02 00:00:02 account: Billy (slot 1) own values back: written (account 0c9db37f4a490f92, type 'np', flags 4098), read back: correct\n")
+    open(os.path.join(data, "log.txt.old"), "a").write(old25)
+    open(os.path.join(data, "log.txt"), "a").write(new25)
     s = Server(db, data, env)
     lg = http("GET", "/api/log", raw=True)[1].decode()
     check("older line 0\n" in lg and "older line 49\n" in lg and lg.index("older line 49") < lg.index("newer line") < lg.index("starting"),
           "the lines before the move come first, then the newer ones")
+    disk = open(os.path.join(data, "log.txt.old")).read() + open(os.path.join(data, "log.txt")).read()
+    dg = http("GET", "/api/diag", raw=True)[1].decode()
+    for what, t in (("the log files on the console", disk), ("Download the log", lg), ("the diagnostics", dg)):
+        check(all(x not in t for x in ("Billy", "fred", "0c9db37f4a490f92", "3a3b3c3d3e3f4041", "0000000000000000")), "%s: no profile names or full account IDs left" % what)
+    check("slot 1: account ...0f92, type 'np', flags 4098, signed in 0; slot 2: no account ID, type ''" in disk
+          and "account: slot 2 activated offline: written (account ...4041," in disk and "account: slot 1 own values back: written (account ...0f92," in disk
+          and "older line 0\n" in disk and "newer line\n" in disk,
+          "the old account lines get the new form, the other lines stay as they were")
+    check("log: profile names and account IDs hidden in 3 older line(s)" in lg, "the log says once how many older lines were changed")
+    s.stop()
+    s = Server(db, data, env)
+    check(http("GET", "/api/log", raw=True)[1].decode().count("account IDs hidden in") == 1, "the next start finds nothing more to change")
     s.stop()
 
 
@@ -7054,6 +7810,7 @@ def main():
             hold_refresh_tests,
             system_icon_tests,
             music_tests,
+            animbg_tests,
             redirect_tests, redirect_pic_tests, sysicon_redirect_tests, cover_tests, highlight_tests, lang_tests, folder_number_tests, store_clean_tests, tile_show_tests, delete_leftover_tests, appinfo_label_tests, rehide_during_tests, hub_test_tests, folder_watch_tests,
             alive_marker_tests,
             menu_health_tests,
@@ -7062,7 +7819,7 @@ def main():
             background_probe_tests,
             profile_probe_gone_tests,
             avatar_tests,
-            avatar_pool_tests, avatar_timer_folder_tests, folder_cover_tests,
+            avatar_pool_tests, avatar_timer_folder_tests, folder_cover_tests, folder_ways_tests,
             log_rotation_tests,
             names_source_tests,
             experiment_tests,
@@ -7087,7 +7844,7 @@ def main():
             tabs_tests,
             folder_move_tests,
             arrange_tests,
-            front_folders_tests, front_rebuild_tests,
+            front_folders_tests, front_rebuild_tests, animbg_pic_tests,
             show_running_tests,
             updater_tests,
         ]

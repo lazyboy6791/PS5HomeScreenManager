@@ -247,6 +247,9 @@ summary .n{margin-left:10px;color:var(--muted);font-weight:500;font-size:.85em}
 .pickc .icon{width:96px;height:96px}
 .pickw{position:relative}
 .pickw .ord{position:absolute;top:8px;left:8px;z-index:1}
+.pickw.moving .pickc{border-color:#4aa3ff;box-shadow:0 0 0 3px #4aa3ff}
+.pickw.dragging{opacity:.55}
+.ord button.on{border-color:#4aa3ff;color:#4aa3ff}
 .pickbrk{grid-column:1/-1;height:0;border-top:1px dashed var(--line);margin:4px 0}
 .avpool{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
 .avp{position:relative;display:inline-block}
@@ -428,6 +431,91 @@ summary .n{margin-left:10px;color:var(--muted);font-weight:500;font-size:.85em}
     </div>
     <div class="fm-msg" id="bgMsg"></div>
 
+  </details>
+
+  <details class="section" id="abSec" ontoggle="if(this.open)abLoad()">
+    <summary><span class="sumh">Animated Backgrounds</span></summary>
+    <div id="abBody">
+      <div class="row"><div class="txt">Choose an animated background effect:
+        <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-top:8px"><select id="abType" onchange="abTypePicked=true;abTypeDraw()"><option value="">No animated background effect applied</option><option value="2">Ken Burns effect on Game and App Wallpapers</option><option value="0">Play a video in the background</option><option value="1">Zoom effect on Game and App Wallpapers</option></select>
+          <div id="abRndFxBox" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><label class="check"><input type="checkbox" id="abRndFx" onchange="abFxEveryDraw()">&nbsp; Random effect every</label>
+            <select id="abFxEvery" style="width:auto"></select></div></div></div></div>
+      <div class="hint" id="abState" style="margin:10px 0 14px"></div>
+      <p class="hint abKb">Applies a Ken Burns effect on game and app wallpapers or your own uploaded wallpapers. When a tile is highlighted a panning and zooming effect is applied to game and app backgrounds.</p>
+      <p class="hint abZoom1">Applies a zoom effect on game and app wallpapers or your own uploaded wallpapers. When a tile is highlighted its background picture zooms in and out in a loop over and over again.</p>
+      <p class="hint abVid">Play a video as the background of the home screen. Add up to 20 MP4 videos of up to 300 MB each. They can be up to 1080p (1920x1080), H.264 or HEVC. Bigger videos or other formats are refused when you add them. You can find thousands of animated backgrounds at <a href="https://www.desktophut.com" target="_blank" rel="noopener">DesktopHut</a>. If your videos cannot be uploaded or played use either the <a href="https://raw.githubusercontent.com/lazyboy6791/PS5HomeScreenManager/main/assets/video_conversion_tools.zip" target="_blank" rel="noopener">video_conversion_tools.zip</a> for Windows or the <a href="https://raw.githubusercontent.com/lazyboy6791/PS5HomeScreenManager/main/assets/linux_video_conversion.zip" target="_blank" rel="noopener">linux_video_conversion.zip</a> to make them compatible.</p>
+      <div id="abOpts">
+      <div class="row"><div class="txt">Start-up delay<div class="hint">How long Home Screen Manager waits after start-up to start the animated background. Some apps do not work well together when loaded simultaneously, especially on autoload, and depending on your setup you can fine-tune when exactly your video should start (default 1 minute).</div>
+        <select id="abDelay" style="margin-top:8px"></select>
+        <div style="margin-top:10px"><label class="check"><input type="checkbox" id="abNoAuto" onchange="el('abDelay').disabled = this.checked">&nbsp; Don't start animated backgrounds automatically on Home Screen Manager start-up</label></div></div></div>
+      <div class="row abZoom"><div class="txt">
+        <div><label class="check"><input type="checkbox" id="abPicTiles" onchange="abPicPick(0)">&nbsp; Use this effect on your game and app wallpapers</label></div>
+        <div style="margin-top:8px"><label class="check"><input type="checkbox" id="abPicOwn" onchange="abPicPick(1)">&nbsp; Use this effect on your own uploaded wallpapers</label></div></div></div>
+      <div class="abVid">
+      <div class="hint" style="margin-top:14px"><b>Your videos</b> <span id="abCount"></span></div>
+      <div id="abVideos"></div>
+      <div class="actions">
+        <button class="ghost" onclick="abUsbLoad(this)">Choose from PS5 USB Drive</button>
+        <span><input type="file" id="abFile" accept=".mp4,video/mp4" onchange="abPickFile()"></span>
+      </div>
+      <div class="hint" id="abUsbHint"></div>
+      <div id="abUsbList"></div>
+      <div class="fm-msg" id="abAddMsg"></div>
+      </div>
+      <div class="abZoom" id="abPicBox">
+      <div class="hint" style="margin-top:14px"><b>Your wallpapers</b> <span id="abPicCount"></span></div>
+      <div class="bgpick" id="abPics"></div>
+      <div class="actions">
+        <button class="ghost" onclick="abPicUsbLoad(this)">Choose from PS5 USB Drive</button>
+        <span id="abPicFileRow"><input type="file" id="abPicFile" accept="image/*" onchange="abPicUpload()"></span>
+        <button class="ghost" onclick="abPicOriginal(this)">Use the original</button>
+      </div>
+      <div class="hint" id="abPicUsbHint"></div>
+      <div class="bgpick" id="abPicUsbGrid"></div>
+      <div class="fm-msg" id="abPicMsg"></div>
+      </div>
+      <div class="hint" style="margin-top:14px"><b>Users</b></div>
+      <div class="hint" id="abUsersHint"></div>
+      <div id="abUsers"></div>
+      <div class="avsub">
+      <h3 class="avh">Background options</h3>
+      <div class="row abVid" id="abNextRow"><div class="txt">When a video ends<div><select id="abNext" style="margin-top:8px"><option value="0">Play it again</option><option value="1">Play the next video (in order)</option><option value="2">Play the next video (shuffled)</option></select></div><div class="hint">When selecting and applying one of these options the currently playing video still plays until it ends and the selected option will take effect afterwards.</div></div></div>
+      <div class="row abVid" id="abRandomRow"><div class="txt"><label class="check"><input type="checkbox" id="abRandom" onchange="abUsersDraw()">&nbsp; Play a random video when Home Screen Manager starts and on every home screen refresh</label></div></div>
+      <div class="row" id="abPicRandomRow"><div class="txt" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><label class="check"><input type="checkbox" id="abPicRandom" onchange="abUsersDraw()">&nbsp; Use a random wallpaper every</label>
+        <select id="abPicEvery" style="width:auto"></select></div></div>
+      <div class="row"><div class="txt"><label class="check"><input type="checkbox" id="abMenuHide">&nbsp; Hide in Settings (the normal background shows there)</label></div></div>
+      <div class="row"><div class="txt"><label class="check"><input type="checkbox" id="abGameHide">&nbsp; Hide while a game is open in the background</label><div class="hint">With this option ticked the animation stays off when you are back on the home screen and the game is still running in the background.</div></div></div>
+      <div class="attn"><b>!ATTENTION!</b> Applying an animated background effect to the home screen is risky. If something goes wrong, the home screen can crash or freeze. If it crashes right after the effect starts, the animated background stops and you get a notification. If it freezes, restart the console. Disabling animated backgrounds resets and refreshes the home screen to its original state.</div>
+      <div class="actions">
+        <button class="gold" onclick="abApply(this)">Apply and enable background</button>
+        <button class="ghost" onclick="abOff(this)">Disable background</button>
+      </div>
+      <div class="fm-msg" id="abMsg"></div>
+      </div>
+      <div class="avsub">
+      <h3 class="avh">Background Properties</h3>
+      <p class="hint abVid">Here you can make changes to the appearance of your video. The changes are applied live so watch the home screen for the desired result.</p>
+      <p class="hint abKb">Here you can make changes to the appearance of the Ken Burns effect. The changes are applied live so watch the home screen for the desired result.</p>
+      <p class="hint abZoom1">Here you can make changes to the appearance of the zoom effect. The changes are applied live so watch the home screen for the desired result.</p>
+      <div class="hint" id="abLiveHint" style="display:none"><span class="abVid">Background properties can only be changed once the video is playing.</span><span class="abZoom1">Background properties can only be changed once the zoom is enabled.</span><span class="abKb">Background properties can only be changed once the Ken Burns effect is enabled.</span></div>
+      <div class="row abVid" id="abVolRow"><div class="txt"><b>Video sound</b> <span id="abVolTxt"></span>
+        <div class="zoomrow"><input type="range" id="abVol" min="0" max="100" step="1" value="0" oninput="abLive()" style="width:100%;max-width:340px"></div>
+        <div class="hint">At 0 your home screen music plays. Above 0 a video with sound plays its own sound and the home screen music stops while it plays.</div></div></div>
+      <div class="row"><div class="txt"><b>Dim</b> <span id="abDimTxt"></span>
+        <div class="zoomrow"><input type="range" id="abDim" min="0" max="80" step="1" value="25" oninput="abLive()" style="width:100%;max-width:340px"></div>
+        <div class="hint">Makes the background darker so the tiles and text stay easy to read.</div></div></div>
+      <div class="row"><div class="txt"><div class="hint" id="abOldPart" style="display:none;color:var(--warn);margin:0 0 6px">The home screen still has the real LiveShell in it. The vignette works after the next home screen refresh or console restart.</div><b>Vignette</b> <span id="abVigTxt"></span>
+        <div class="zoomrow"><input type="range" id="abVig" min="0" max="100" step="5" value="0" oninput="abLive()" style="width:100%;max-width:340px"></div>
+        <div class="hint">Darkens the edges of the background, more towards the corners.</div></div></div>
+      <div class="row abZoom" id="abZsRow"><div class="txt"><b>Zoom depth</b> <span id="abZsTxt"></span>
+        <div class="zoomrow"><input type="range" id="abZs" min="5" max="30" step="1" value="10" oninput="abLive()" style="width:100%;max-width:340px"></div>
+        <div class="hint">How much bigger the background picture gets.</div></div></div>
+      <div class="row abZoom" id="abZdRow"><div class="txt"><b><span class="abZoom1">Zoom speed</span><span class="abKb">Movement speed</span></b> <span id="abZdTxt"></span>
+        <div class="zoomrow"><input type="range" id="abZd" min="1" max="10" step="1" value="5" oninput="abLive()" style="width:100%;max-width:340px"></div>
+        <div class="hint"><span class="abZoom1">How fast the background picture zooms.</span><span class="abKb">Speed of the pan and zoom effect.</span></div></div></div>
+      </div>
+      </div>
+    </div>
   </details>
 
   <details class="section" id="avSec" ontoggle="if(this.open){AVI.av.load();AVI.al.load()}">
@@ -670,7 +758,7 @@ summary .n{margin-left:10px;color:var(--muted);font-weight:500;font-size:.85em}
     <div class="field" id="fmTabField"><div class="lbl">Show the folder on</div>
       <div class="chips" id="fmTab"></div></div>
     <div class="field"><div class="lbl">Games in this folder: <b id="fmCount">0</b> <span class="hint">(they're hidden from the home screen and shown inside the folder)</span></div>
-      <div class="hint">The games in the folder come first, in their Custom order: move them with the ▲▼ arrows (the folder page shows this order with Sort by: Custom, and an automatic cover uses the first ones). The other games follow.</div>
+      <div class="hint">Changing the game order here applies the "Custom" sort order in this folder automatically on folder save. On a phone or PC simply drag and drop the games into the desired order, use "Move" on the PS5 browser, or the ▲▼ arrows.</div>
       <div class="toolbar"><input class="search" id="fmQ" type="search" placeholder="Search" oninput="renderPicker()" autocomplete="off">
         <div class="chips" id="fmChips"></div></div>
       <div class="pick" id="fmPick"></div></div>
@@ -1107,7 +1195,8 @@ function card(t, move) {
 function folderCard(f, move) {
   var n = f.items.length;
   var badge = '<span class="badge b-fold">Folder</span>' +
-    (f.installed ? '' : ' <span class="badge b-hid">Tile missing: open Edit, then Save</span>');
+    (f.installed ? '' : f.notreg ? ' <span class="badge b-hid">This folder couldn\'t be registered on this console</span>'
+                                 : ' <span class="badge b-hid">Tile missing: open Edit, then Save</span>');
   return '<div class="card">' + (move || '') +
     '<div class="icon"><img alt="" src="/api/folder_icon?id=' + f.id + '&v=' + Date.now() + '"></div>' +
     '<div class="info"><div class="name">' + esc(f.name) + '</div>' +
@@ -2451,6 +2540,7 @@ var folders = [], fm = null, fmFilter = 'all', fmPendingFile = null, fmPendingUs
 var IS_PS5 = /PlayStation/i.test(navigator.userAgent);
 document.getElementById('impFileRow').style.display = IS_PS5 ? 'none' : ''; /* the PS5 browser can't open files */
 document.getElementById('bgFileRow').style.display = IS_PS5 ? 'none' : '';
+document.getElementById('abPicFileRow').style.display = IS_PS5 ? 'none' : ''; /* the PS5 browser can't pick a file (as in bulk wallpapers) */
 document.getElementById('ftDownload').style.display = IS_PS5 ? 'none' : ''; /* the PS5 browser can't download a file */
 ['muFile', 'avFile', 'alFile', 'ftFile'].forEach(function (i) { document.getElementById(i).parentNode.style.display = IS_PS5 ? 'none' : ''; }); /* same for the music and picture pickers */
 /* the file pickers: the browser's own "Choose File" button is replaced by one of ours, the same look as the USB button next to it */
@@ -2505,6 +2595,8 @@ function editFolder(id) {
          : { id: '', name: '', tab: 'games', color: 'blue', style: 0, custom: false, customBg: false, items: [], coverRandom: false, coverColor: false, coverStyle: false, coverEvery: 0,
              tint: false, tintRand: false, sort: '' };
   fm.tintWas = fm.tint; fm.tintRandWas = fm.tintRand; fm.orderMoved = false;
+  fm.top = fm.items.slice(); /* the folder's games when it was opened: shown first; newly ticked ones stay in place until saved */
+  fmMoving = null;
   fm.bgUsb = null; fm.bgFile = null; fm.bgReset = false;
   fmFilter = 'all';
   fmPendingFile = null;
@@ -2635,40 +2727,138 @@ function renderPicker() {
     h += '<button class="chip' + (fmFilter === F[i][0] ? ' on' : '') + '" onclick="fmFilter=\'' + F[i][0] + '\';renderPicker()">' + F[i][1] + '</button>';
   document.getElementById('fmChips').innerHTML = h;
   h = '';
-  /* the folder's games first, in their order (xyzroe's pull request #18), the other games after them on a new row */
+  /* the folder's games first, in their order (xyzroe's pull request #18), the other games after them on a new row.
+   * Only the games it had when it was opened: a game ticked now stays where it is (ticked) until the folder is saved */
   var byId = {}, ord = [], rest = [];
   for (var b = 0; b < list.length; b++) byId[list[b].id] = list[b];
-  for (var c = 0; c < fm.items.length; c++) if (byId[fm.items[c]]) ord.push(byId[fm.items[c]]);
-  for (var e = 0; e < list.length; e++) if (fm.items.indexOf(list[e].id) < 0) rest.push(list[e]);
+  for (var c = 0; c < fm.items.length; c++) if (byId[fm.items[c]] && fm.top.indexOf(fm.items[c]) >= 0) ord.push(byId[fm.items[c]]);
+  for (var e = 0; e < list.length; e++) if (fm.items.indexOf(list[e].id) < 0 || fm.top.indexOf(list[e].id) < 0) rest.push(list[e]);
   list = ord.concat(rest);
   var brk = false;
   for (var k = 0; k < list.length; k++) {
-    var t = list[k], sel = fm.items.indexOf(t.id) >= 0;
+    var t = list[k], sel = fm.items.indexOf(t.id) >= 0, top = sel && fm.top.indexOf(t.id) >= 0;
     if (fmFilter === 'sel' && !sel) continue;
     if ((fmFilter === 'games' || fmFilter === 'media') && t.tab !== fmFilter) continue;
     if (q && t.name.toLowerCase().indexOf(q) < 0 && t.id.toLowerCase().indexOf(q) < 0) continue;
     var elsewhere = (t.folders || []).filter(function (x) { return x !== fm.id; }).map(folderName);
     var other = elsewhere.length ? '<span class="other">Also in ' + esc(elsewhere.join(', ')) + '</span>' : '';
-    if (!sel && !brk) { brk = true; if (h) h += '<div class="pickbrk"></div>'; } /* the other games start on a new row */
+    if (!top && !brk) { brk = true; if (h) h += '<div class="pickbrk"></div>'; } /* the other games start on a new row */
     var card = '<button class="pickc' + (sel ? ' sel' : '') + '" onclick="togglePick(\'' + t.id + '\')">' +
       '<span class="chk">&#10003;</span><span class="pin"><span class="icon" data-id="' + t.id + '">' + svg(GAME_ICON) + '</span>' +
       '<span class="pn">' + esc(t.name) + '</span>' + other + '</span></button>';
-    h += sel ? '<div class="pickw">' + fmOrdCtrl(fm.items.indexOf(t.id)) + card + '</div>' : card;
+    h += top ? '<div class="pickw' + (fmMoving === t.id ? ' moving' : '') + '" data-id="' + t.id + '">' + fmOrdCtrl(fm.items.indexOf(t.id)) + card + '</div>' : card;
   }
   document.getElementById('fmPick').innerHTML = h || '<div class="empty">Nothing here.</div>';
+  fmDragSetup();
   document.getElementById('fmCount').textContent = fm.items.length;
   loadIcons();
 }
 
 /* ▲▼ on the cards of the folder's games (the same controls as the home screen order); they set the Custom order */
 function fmOrdCtrl(idx) {
-  return '<span class="ord">' +
+  var id = fm.items[idx];
+  return '<div class="ord">' +
+    '<button class="ghost' + (fmMoving === id ? ' on' : '') + '" title="Move" onclick="fmMoveBtn(\'' + id + '\')">Move</button>' +
     '<button class="ghost"' + (idx === 0 ? ' disabled' : '') + ' title="Move earlier" onclick="moveFmItem(' + idx + ',-1)">▲</button>' +
-    '<button class="ghost"' + (idx === fm.items.length - 1 ? ' disabled' : '') + ' title="Move later" onclick="moveFmItem(' + idx + ',1)">▼</button></span>';
+    '<button class="ghost"' + (idx === fmTopCount() - 1 ? ' disabled' : '') + ' title="Move later" onclick="moveFmItem(' + idx + ',1)">▼</button></div>';
+}
+/* how many of the folder's games are shown first (they come first in fm.items too: newly ticked ones are added after) */
+function fmTopCount() {
+  var n = 0;
+  while (n < fm.items.length && fm.top.indexOf(fm.items[n]) >= 0) n++;
+  return n;
+}
+/* "Move" (for the PS5's controller): press Move on a game, then press the game whose place it should take; Move
+ * again on the picked-up game puts it down where it is */
+var fmMoving = null, fmDragJust = false;
+function fmMoveBtn(id) {
+  if (fmDragJust) return;
+  fmMoving = fmMoving === id ? null : id;
+  fmRedrawKeep(id, true);
+}
+function fmMoveTo(id) { /* the picked-up game takes the place of this one */
+  var from = fm.items.indexOf(fmMoving), to = fm.items.indexOf(id), t = fmMoving;
+  fmMoving = null;
+  if (from < 0 || to < 0 || from === to) { fmRedrawKeep(t, false); return; }
+  fm.items.splice(from, 1);
+  fm.items.splice(to, 0, t);
+  fm.orderMoved = true; /* saving switches the folder page to Sort by: Custom */
+  fmRedrawKeep(t, false);
+}
+/* draw again with no jump, the highlight on that game's card (or its Move button) */
+function fmRedrawKeep(id, onMove) {
+  var box = document.getElementById('fmPick'), scroll = box.scrollTop, wy = window.pageYOffset;
+  renderPicker();
+  var w = box.querySelector('.pickw[data-id="' + id + '"]');
+  var f = w ? (onMove ? w.querySelector('.ord button') : w.querySelector('.pickc')) : null;
+  if (f && f.focus) { try { f.focus({ preventScroll: true }); } catch (e) { f.focus(); } }
+  box.scrollTop = scroll;
+  window.scrollTo(window.pageXOffset, wy);
+}
+/* drag and drop on a phone or PC (mouse: drag; finger: hold a moment, then drag). The cards make room as the game is
+ * dragged; the new order is taken when it is let go. */
+function fmDragSetup() {
+  var box = document.getElementById('fmPick');
+  if (box.__drag) return;
+  box.__drag = true;
+  /* the browser's own drag of a game's picture took over and stopped ours (tested in a real browser) */
+  box.addEventListener('dragstart', function (ev) { ev.preventDefault(); });
+  var d = null;
+  function wrapAt(x, y) {
+    var el = document.elementFromPoint(x, y);
+    while (el && el !== box && !(el.classList && el.classList.contains('pickw'))) el = el.parentNode;
+    return el && el !== box ? el : null;
+  }
+  function start() {
+    d.on = true;
+    d.w.classList.add('dragging');
+  }
+  box.addEventListener('pointerdown', function (ev) {
+    if (ev.button !== undefined && ev.button !== 0) return;
+    var w = wrapAt(ev.clientX, ev.clientY);
+    if (!w || (ev.target.closest && ev.target.closest('.ord'))) return;
+    d = { w: w, x: ev.clientX, y: ev.clientY, on: false, touch: ev.pointerType === 'touch', timer: null };
+    if (d.touch) d.timer = setTimeout(function () { if (d && !d.on) start(); }, 350);
+  });
+  document.addEventListener('pointermove', function (ev) {
+    if (!d) return;
+    var moved = Math.abs(ev.clientX - d.x) + Math.abs(ev.clientY - d.y);
+    if (!d.on) {
+      if (d.touch) { if (moved > 10) { clearTimeout(d.timer); d = null; } return; } /* a finger moving at once scrolls */
+      if (moved < 8) return;
+      start();
+    }
+    var t = wrapAt(ev.clientX, ev.clientY);
+    if (!t || t === d.w) return;
+    var all = [].slice.call(box.querySelectorAll('.pickw'));
+    if (all.indexOf(t) > all.indexOf(d.w)) box.insertBefore(d.w, t.nextSibling); else box.insertBefore(d.w, t);
+  });
+  document.addEventListener('touchmove', function (ev) { if (d && d.on) ev.preventDefault(); }, { passive: false });
+  function end() {
+    if (!d) return;
+    clearTimeout(d.timer);
+    var was = d.on, w = d.w;
+    d = null;
+    if (!was) return;
+    w.classList.remove('dragging');
+    fmDragJust = true; /* the click that ends the drag doesn't tick, untick or move */
+    setTimeout(function () { fmDragJust = false; }, 80);
+    var ids = [].slice.call(box.querySelectorAll('.pickw')).map(function (x) { return x.getAttribute('data-id'); });
+    var n = fmTopCount(), same = true;
+    for (var i = 0; i < n; i++) if (fm.items[i] !== ids[i]) same = false;
+    if (ids.length === n && !same) {
+      for (var k = 0; k < n; k++) fm.items[k] = ids[k];
+      fm.orderMoved = true; /* saving switches the folder page to Sort by: Custom */
+    }
+    fmRedrawKeep(w.getAttribute('data-id'), false);
+  }
+  document.addEventListener('pointerup', end);
+  document.addEventListener('pointercancel', end);
 }
 function moveFmItem(i, d) {
+  if (fmDragJust) return;
   var j = i + d;
-  if (j < 0 || j >= fm.items.length) return;
+  if (j < 0 || j >= fmTopCount()) return;
   var t = fm.items[i]; fm.items[i] = fm.items[j]; fm.items[j] = t;
   fm.orderMoved = true; /* saving switches the folder page to Sort by: Custom */
   var box = document.getElementById('fmPick'), scroll = box.scrollTop;
@@ -2682,14 +2872,27 @@ function moveFmItem(i, d) {
 }
 
 function togglePick(id) {
+  if (fmDragJust) return;
+  if (fmMoving) { /* a game is picked up: this press moves it here (only among the folder's games at the top) */
+    if (id !== fmMoving && fm.top.indexOf(id) >= 0 && fm.items.indexOf(id) >= 0) fmMoveTo(id);
+    return;
+  }
   var i = fm.items.indexOf(id);
-  if (i >= 0) fm.items.splice(i, 1); else fm.items.push(id);
-  var box = document.getElementById('fmPick'), scroll = box.scrollTop;
+  if (i >= 0) {
+    fm.items.splice(i, 1);
+    var ti = fm.top.indexOf(id);
+    if (ti >= 0) fm.top.splice(ti, 1); /* unticked: it goes down to the other games at once */
+  } else fm.items.push(id); /* ticked: it stays where it is until the folder is saved */
+  var box = document.getElementById('fmPick'), scroll = box.scrollTop, wy = window.pageYOffset;
+  var cards = box.querySelectorAll('.pickc'), at = -1;
+  for (var c = 0; c < cards.length; c++) if (cards[c].querySelector('.icon[data-id="' + id + '"]')) at = c;
   renderPicker();
+  /* the highlight stays at the same place in the list (no jump): the same card, or the one that moved into its place */
+  cards = box.querySelectorAll('.pickc');
+  var f = cards.length ? cards[Math.max(0, Math.min(at, cards.length - 1))] : null;
+  if (f && f.focus) { try { f.focus({ preventScroll: true }); } catch (e) { f.focus(); } }
   box.scrollTop = scroll;
-  var again = box.querySelector('.icon[data-id="' + id + '"]');
-  while (again && again.tagName !== 'BUTTON') again = again.parentNode;
-  if (again && again.focus) again.focus();
+  window.scrollTo(window.pageXOffset, wy);
 }
 
 
@@ -2882,6 +3085,7 @@ function cropOk() {
 var CROP_AVATAR = { w: 1, h: 1, max: 1024, type: 'png', title: 'Crop the profile picture', circle: true };
 var CROP_TILE = { w: 1, h: 1, max: 1024, type: 'png', title: 'Crop the picture' };
 var CROP_BG = { w: 16, h: 9, max: 3840, type: 'jpeg', title: 'Crop the background' };
+var CROP_ABPIC = { w: 16, h: 9, max: 1920, type: 'jpeg', title: 'Crop the wallpaper' };
 
 function pickPicture() {
   var f = document.getElementById('fmFile').files[0];
@@ -4150,6 +4354,399 @@ function muUndo(btn) {
       muInfo = j.music; muSongs = j.songs || muSongs; muDraw();
       setMsg('muMsg', j.note ? esc(j.note) : '', !j.note);
       toast(j.note ? j.note : 'The original music is back. ' + RT(), 8000);
+    });
+  });
+}
+
+/* ---- Animated Backgrounds ---- */
+var abInfo = null, abAcc = [], abUsb = [];
+var AB_DELAYS = (function () {
+  var d = [0], i;
+  for (i = 1000; i <= 10000; i += 1000) d.push(i);
+  return d.concat([15000, 20000, 25000, 30000, 40000, 50000, 60000, 90000, 120000, 180000, 240000, 300000]);
+})();
+function abDelayText(ms) {
+  if (!ms) return 'None';
+  if (ms < 60000 || ms % 60000) return (ms / 1000) + (ms === 1000 ? ' second' : ' seconds');
+  return (ms / 60000) + (ms === 60000 ? ' minute' : ' minutes');
+}
+/* Zoom speed / Movement speed 1 (slowest) .. 10 (fastest): how long one zoom in (or out) lasts, in milliseconds */
+var AB_SPEEDS = [20000, 15000, 10000, 7000, 5000, 4000, 3000, 2500, 2000, 1500];
+function abLvlToSec(l) { return AB_SPEEDS[Math.max(1, Math.min(10, +l)) - 1]; }
+function abSecToLvl(ms) { /* the nearest level */
+  var best = 0;
+  AB_SPEEDS.forEach(function (v, i) { if (Math.abs(v - ms) < Math.abs(AB_SPEEDS[best] - ms)) best = i; });
+  return best + 1;
+}
+var abTypeKeep = false; /* a type picked by hand stays while the section redraws (adding a video, for example) */
+var abStartAt = 0; /* when Apply started it: for a minute it counts as starting, until the home screen part answers */
+var abTypePicked = false; /* chosen in the drop-down by hand since the section was drawn: the checks below leave it alone */
+function abLoad() {
+  abTypeKeep = false;
+  abTypePicked = false;
+  req('GET', '/api/anim', function (j) {
+    if (!j.ok) { setMsg('abMsg', esc(j.error || 'That did not work.')); return; }
+    abInfo = j;
+    req('GET', '/api/redirect', function (k) {
+      abAcc = (k && k.ok && k.accounts) || [];
+      req('GET', '/api/avatar', function (a) { accPics = (a && a.profiles) || accPics || []; abDraw(); });
+    });
+  });
+}
+/* The running line and the sliders. While the sliders are greyed out and the section is open, look again
+   every 3 s, so they unlock as soon as the video plays (only this part is redrawn, unsaved ticks stay). */
+var abLiveT = null;
+function abLiveDraw(j) {
+  el('abState').innerHTML = j.skipped && j.running !== 'ours' ? '<b style="color:var(--bad)">The Animated Background did not start because the home screen crashed last time. Start it again manually.</b>'
+    : j.running === 'ours' && j.rejoin ? '<b>The animated background will start again any moment.</b>'
+    : j.running === 'ours' ? '<b>The animated background is running.</b>'
+    : j.running === 'other' ? '<div class="attn">LiveShell is already running. Stop it or restart the console to use Animated Backgrounds.</div>' : '';
+  el('abOldPart').style.display = j.running === 'ours' && j.old_part ? '' : 'none';
+  var live = j.running === 'ours' && !j.rejoin && (!!j.playing || !!j.bgtype); /* the zoom plays no video; after a font change: look again */
+  var t = el('abType').value, zoom = t === '1' || t === '2'; /* the options of the other background type stay greyed */
+  ['abVol', 'abDim', 'abVig', 'abZs', 'abZd'].forEach(function (id) {
+    el(id).disabled = !live || (zoom ? id === 'abVol' : id === 'abZs' || id === 'abZd');
+  });
+  el('abLiveHint').style.display = live ? 'none' : '';
+  clearTimeout(abLiveT);
+  abLiveT = null;
+  if (!live && j.on && j.running !== 'other') abLiveT = setTimeout(abLiveCheck, 3000);
+}
+function abLiveCheck() {
+  abLiveT = null;
+  if (!el('abSec').open || !abInfo) return;
+  req('GET', '/api/anim', function (j) {
+    if (!j.ok || !el('abSec').open || !abInfo) return;
+    ['running', 'playing', 'old_part'].forEach(function (f) { abInfo[f] = j[f]; });
+    ['bgtype', 'on', 'starting', 'rejoin'].forEach(function (f) { abInfo[f] = j[f]; });
+    /* the drop-down shows what is really applied: drawn while it was still starting, it said nothing was applied */
+    var want = abInfo.on && (abInfo.running === 'ours' || abInfo.starting || (abInfo.running !== 'other' && Date.now() - abStartAt < 60000))
+      ? String(abInfo.bgtype || 0) : '';
+    if (!abTypePicked && el('abType').value !== want) { el('abType').value = want; abTypeDraw(); }
+    if (j.playing || j.bgtype) {
+      el('abVol').value = abInfo.volume = j.volume; el('abDim').value = abInfo.dim = j.dim; el('abVig').value = abInfo.vignette = j.vignette;
+      el('abZs').value = abInfo.zoomstr = j.zoomstr; el('abZd').value = abSecToLvl(abInfo.zoomdur = j.zoomdur);
+      abSliders();
+    }
+    abLiveDraw(abInfo);
+  });
+}
+function abDraw() {
+  var j = abInfo, h = '';
+  if (!j) return;
+  abLiveDraw(j);
+  var sel = el('abDelay'), o = '';
+  AB_DELAYS.forEach(function (ms) { o += '<option value="' + ms + '"' + (ms === j.delay_ms ? ' selected' : '') + '>' + esc(abDelayText(ms)) + '</option>'; });
+  sel.innerHTML = o;
+  el('abRandom').checked = !!j.random;
+  el('abNext').value = String(j.autonext);
+  el('abMenuHide').checked = !!j.menuhide;
+  el('abGameHide').checked = !!j.gamehide;
+  el('abRndFx').checked = !!j.rndfx;
+  el('abNoAuto').checked = !!j.noauto; el('abDelay').disabled = !!j.noauto;
+  el('abVol').value = j.volume; el('abDim').value = j.dim; el('abVig').value = j.vignette;
+  el('abZs').value = j.zoomstr; el('abZd').value = abSecToLvl(j.zoomdur);
+  /* on: the type that is active; off: only the chooser */
+  /* the effect that is really applied: running now, or about to start after the start-up delay */
+  if (!abTypeKeep) el('abType').value = j.on && (j.running === 'ours' || j.starting || (j.running !== 'other' && Date.now() - abStartAt < 60000))
+    ? String(j.bgtype || 0) : '';
+  abTypeKeep = true;
+  abSliders();
+  el('abCount').textContent = '(' + j.videos.length + ' of ' + j.max_videos + ')';
+  j.videos.forEach(function (v) {
+    h += '<div class="row" style="align-items:center"><div class="pickc" style="flex:1;text-align:left">' + esc(v.name) +
+      '<span class="hint" style="margin-left:10px;font-size:14px;white-space:nowrap">' + mb(v.size) + '</span></div>' +
+      '<button class="ghost small" onclick="abRemove(\'' + esc(v.name).replace(/'/g, '&#39;') + '\',this)">&times;</button></div>';
+  });
+  el('abVideos').innerHTML = j.videos.length ? h : '<div class="hint">No videos yet.</div>';
+  el('abPicTiles').checked = !j.picmode; el('abPicOwn').checked = !!j.picmode;
+  el('abPicRandom').checked = !!j.picrandom;
+  ['abPicEvery', 'abFxEvery'].forEach(function (sid) {
+    var pe = el(sid);
+    if (!pe.options.length) [0, 5, 10, 15, 30, 60, 90, 120].forEach(function (m) {
+      var op = document.createElement('option'); op.value = m; op.textContent = m === 0 ? 'HSM start and Apply' : m + ' minutes'; pe.appendChild(op);
+    });
+  });
+  el('abPicEvery').value = String(j.picevery || 0);
+  el('abFxEvery').value = String(j.fxevery || 0);
+  abFxEveryDraw();
+  abPicsDraw();
+  abUsersDraw();
+  abTypeDraw();
+}
+/* uploaded wallpapers for Zoom / Ken Burns: the two boxes are a choice of one */
+function abPicPick(k) {
+  el(k ? 'abPicTiles' : 'abPicOwn').checked = false;
+  el(k ? 'abPicOwn' : 'abPicTiles').checked = true;
+  abPicsDraw();
+  abUsersDraw();
+}
+function abPicsDraw() {
+  var j = abInfo, h = '';
+  if (!j) return;
+  el('abPicBox').style.display = el('abPicRandomRow').style.display = el('abPicOwn').checked && (el('abType').value === '1' || el('abType').value === '2') ? '' : 'none';
+  el('abPicCount').textContent = '(' + j.pics.length + ' of ' + j.max_pics + ')';
+  j.pics.forEach(function (n, i) {
+    h += '<div class="bgframe pvwrap"><img alt="" src="/api/anim/pic_thumb?name=' + encodeURIComponent(n) + '">' +
+      '<button class="pvx" aria-label="Remove" onclick="abPicRemove(\'' + n + '\',this)">&times;</button>' +
+      '<div class="hint" style="text-align:center">Wallpaper ' + (i + 1) + '</div></div>';
+  });
+  el('abPics').innerHTML = j.pics.length ? h : '<div class="hint">No wallpapers yet.</div>';
+}
+var abPicUsb = [];
+function abPicUsbLoad(btn) {
+  busy(btn, true);
+  el('abPicUsbHint').innerHTML = '<span class="spin"></span>&nbsp; Looking for pictures on USB drives…';
+  req('GET', '/api/usb_images', function (j) {
+    busy(btn, false);
+    if (!j.ok) { el('abPicUsbHint').textContent = ''; toast(j.error, 5000); return; }
+    abPicUsb = j.images;
+    el('abPicUsbHint').textContent = abPicUsb.length ? abPicUsb.length + ' picture' + (abPicUsb.length === 1 ? '' : 's') + ' found. Pick one:'
+      : 'No pictures found. Copy PNG, JPG, BMP or GIF files to a USB drive (any folder), plug it in and try again. Over FTP, use /data/homescreenmanager/pictures.';
+    var h = '', i;
+    for (i = 0; i < abPicUsb.length; i++)
+      h += '<button class="pickc" onclick="abPicUsbPick(' + i + ')"><span class="pin"><span class="icon"><img alt="" data-thumb="' + esc(abPicUsb[i].path) +
+        '"></span><span class="pn">' + esc(abPicUsb[i].name) + '</span></span></button>';
+    el('abPicUsbGrid').innerHTML = h;
+    thumbQueue = [];
+    var imgs = document.querySelectorAll('#abPicUsbGrid img[data-thumb]');
+    for (i = 0; i < imgs.length; i++) thumbQueue.push(imgs[i]);
+    pumpThumbs();
+  });
+}
+function abPicFull() {
+  if (abInfo && abInfo.pics.length >= abInfo.max_pics) { setMsg('abPicMsg', 'You already have 20 wallpapers, the most there can be. Remove one first.'); return true; }
+  return false;
+}
+function abPicUsbPick(i) {
+  if (abPicFull()) return;
+  var path = abPicUsb[i].path;
+  cropOpen({ usb: path }, CROP_ABPIC, function (r) {
+    if (!r) return;
+    abPicSend('/api/anim/pic_add' + (r === 'asis' ? '?usb=' + encodeURIComponent(path) : ''), r === 'asis' ? null : r);
+  });
+}
+function abPicUpload() {
+  var f = el('abPicFile').files[0];
+  if (!f || abPicFull()) { el('abPicFile').value = ''; return; }
+  cropOpen(f, CROP_ABPIC, function (r) {
+    el('abPicFile').value = '';
+    if (r) abPicSend('/api/anim/pic_add', r === 'asis' ? f : r);
+  });
+}
+function abPicSend(url, body) {
+  setMsg('abPicMsg', '<span class="spin"></span>&nbsp; Preparing the wallpaper…', true);
+  post(url, body, function (j) {
+    if (!j.ok) { setMsg('abPicMsg', esc(j.error || 'That did not work.')); return; }
+    setMsg('abPicMsg', '');
+    abInfo.pics = j.pics; abInfo.picmode = j.picmode;
+    abPicsDraw(); abUsersDraw();
+    toast('The wallpaper was added to your wallpapers.', 6000);
+  });
+}
+function abPicRemove(name, btn) {
+  busy(btn, true);
+  post('/api/anim/pic_remove?name=' + encodeURIComponent(name), null, function (j) {
+    busy(btn, false);
+    if (!j.ok) { setMsg('abPicMsg', esc(j.error)); return; }
+    abInfo.pics = j.pics; abInfo.picmode = j.picmode; abInfo.users = j.users;
+    if (!j.picmode) { el('abPicTiles').checked = true; el('abPicOwn').checked = false; }
+    abPicsDraw(); abUsersDraw();
+  });
+}
+function abPicOriginal(btn) {
+  busy(btn, true);
+  post('/api/anim/pic_original', null, function (j) {
+    busy(btn, false);
+    if (!j.ok) { setMsg('abPicMsg', esc(j.error)); return; }
+    abInfo.pics = j.pics; abInfo.picmode = j.picmode; abInfo.users = j.users;
+    el('abPicTiles').checked = true; el('abPicOwn').checked = false;
+    abPicsDraw(); abUsersDraw();
+    toast('The effect uses your game and app wallpapers again. Your wallpapers stay in the list.', 8000);
+  });
+}
+/* Video or the zoom: the options of the other one are greyed out (they stay as they are) */
+function abTypeDraw() { /* only the options of the chosen type (and the ones both have); nothing chosen: only the chooser */
+  var t = el('abType').value;
+  el('abOpts').style.display = t === '' ? 'none' : '';
+  el('abRndFxBox').style.display = t === '' ? 'none' : 'flex';
+  document.querySelectorAll('#abSec .abVid').forEach(function (e) { e.style.display = t === '0' ? '' : 'none'; });
+  document.querySelectorAll('#abSec .abZoom').forEach(function (e) { e.style.display = t === '1' || t === '2' ? '' : 'none'; });
+  document.querySelectorAll('#abSec .abKb').forEach(function (e) { e.style.display = t === '2' ? '' : 'none'; });
+  document.querySelectorAll('#abSec .abZoom1').forEach(function (e) { e.style.display = t === '1' ? '' : 'none'; });
+  abPicsDraw();
+  abUsersDraw();
+  if (abInfo) abLiveDraw(abInfo);
+}
+function abFxEveryDraw() { el('abFxEvery').disabled = !el('abRndFx').checked; } /* the timer belongs to the random effect */
+function abUserCfg(id) {
+  var u = null;
+  (abInfo.users || []).forEach(function (x) { if (parseInt(x.id, 10) === parseInt(id, 10)) u = x; });
+  return u || { id: id, on: false, video: '', pic: '' }; /* a user not in the settings yet starts unticked */
+}
+function abUsersDraw() { /* one box per user: the animated background for this user, and this user's video */
+  if (!abInfo) return;
+  var rnd = el('abRandom').checked, h = '', vids = abInfo.videos, zoom = el('abType').value === '1' || el('abType').value === '2';
+  var own = zoom && el('abPicOwn').checked, pics = abInfo.pics || [], prnd = el('abPicRandom').checked;
+  el('abPicEvery').disabled = !prnd; /* the timer belongs to the random wallpaper */
+  /* keep what was changed but not applied yet */
+  abAcc.forEach(function (a, k) {
+    var c = abUserCfg(a.id), on = el('abU' + k) ? el('abU' + k).checked : c.on, cur = el('abV' + k) ? el('abV' + k).value : c.video;
+    var curp = el('abW' + k) ? el('abW' + k).value : c.pic, popts = '';
+    var nm = a.name || a.id, opts = '';
+    vids.forEach(function (v, i) { opts += '<option value="' + esc(v.name) + '"' + (v.name === cur || (!cur && !i) ? ' selected' : '') + '>' + esc(v.name) + '</option>'; });
+    pics.forEach(function (p, i) { popts += '<option value="' + p + '"' + (p === curp || (!curp && !i) ? ' selected' : '') + '>Wallpaper ' + (i + 1) + '</option>'; });
+    h += '<div class="accrow"><div class="avusers"><div class="pickc"><span class="pin"><span class="icon">' + accPic(a, k) + '</span><span class="pn" title="' + esc(nm) + '">' + esc(nm) + '</span></span></div></div><div class="acccol">' +
+      '<div class="accbox"><label class="check"><input type="checkbox" id="abU' + k + '"' + (on ? ' checked' : '') + '>&nbsp; Show the animated background</label>' +
+      (zoom ? '' : '<div class="inline"><span>Video:</span><select id="abV' + k + '"' + (rnd || !vids.length ? ' disabled' : '') + '>' + (vids.length ? opts : '<option value="">No videos yet</option>') + '</select></div>') +
+      (own ? '<div class="inline"><span>Wallpaper:</span><select id="abW' + k + '"' + (prnd || !pics.length ? ' disabled' : '') + '>' + (pics.length ? popts : '<option value="">No wallpapers yet</option>') + '</select></div>' : '') + '</div></div></div>';
+  });
+  el('abUsers').innerHTML = h;
+  el('abUsersHint').textContent = own ? (prnd ? 'With a random wallpaper, every user gets a random wallpaper. To choose a wallpaper per user, untick the random wallpaper below.'
+    : 'Each user can have their own wallpaper. Users without the tick see the normal background.') : zoom ? 'Users without the tick see the normal background.' : rnd ? 'With a random video, every user gets a random video. To choose a video per user, untick the random video below.'
+    : 'Each user can have their own video. Users without the tick see the normal background.';
+}
+/* The sliders while the video plays: each move is passed on and saved at once (at most 4 times a second). */
+var abLookT = null, abLookBusy = false, abLookAgain = false;
+function abLive() {
+  abSliders();
+  if (!abLookT) abLookT = setTimeout(abLookSend, 250);
+}
+function abLookSend() {
+  abLookT = null;
+  if (abLookBusy) { abLookAgain = true; return; }
+  abLookBusy = true;
+  var v = el('abVol').value, d = el('abDim').value, g = el('abVig').value, zs = el('abZs').value, zd = abLvlToSec(el('abZd').value);
+  post('/api/anim/look?volume=' + v + '&dim=' + d + '&vignette=' + g + '&zoomstr=' + zs + '&zoomdur=' + zd, null, function (j) {
+    abLookBusy = false;
+    if (!j.ok) { toast(j.error, 6000, 'err'); abLoad(); return; }
+    if (abInfo) { abInfo.volume = +v; abInfo.dim = +d; abInfo.vignette = +g; abInfo.zoomstr = +zs; abInfo.zoomdur = +zd; }
+    if (abLookAgain) { abLookAgain = false; abLookSend(); }
+  });
+}
+function abSliders() {
+  var v = parseInt(el('abVol').value, 10), d = parseInt(el('abDim').value, 10), g = parseInt(el('abVig').value, 10);
+  el('abVolTxt').textContent = v ? v + ' %' : 'Off (your home screen music plays)';
+  el('abDimTxt').textContent = d + ' %';
+  el('abVigTxt').textContent = g ? g + ' %' : 'Off';
+  el('abZsTxt').textContent = el('abZs').value + ' %';
+  el('abZdTxt').textContent = el('abZd').value;
+}
+function abUsbLoad(btn) {
+  busy(btn, true);
+  el('abUsbHint').innerHTML = '<span class="spin"></span>&nbsp; Looking for videos on USB drives…';
+  req('GET', '/api/anim/usb_list', function (j) {
+    busy(btn, false);
+    if (!j.ok) { el('abUsbHint').textContent = ''; toast(j.error, 5000); return; }
+    var vs = j.videos, h = '', i;
+    abUsb = vs;
+    el('abUsbHint').textContent = vs.length ? vs.length + ' video' + (vs.length === 1 ? '' : 's') + ' found. Pick one:'
+      : 'No videos found. Copy MP4 files (up to 300 MB each) to a USB drive (any folder), plug it in and try again.';
+    for (i = 0; i < vs.length; i++)
+      h += '<button class="ghost small" style="display:block;margin:4px 0;text-align:left" onclick="abUsbPick(' + i + ',this)">' + esc(vs[i].name) +
+        ' <span class="hint" style="display:inline">' + mb(vs[i].size) + (vs[i].folder ? ' &middot; ' + esc(shortFolder(vs[i].folder)) : '') + '</span></button>';
+    el('abUsbList').innerHTML = h;
+  });
+}
+function abAddedDone(j) {
+  if (!j.ok) { setMsg('abAddMsg', esc(j.error || 'That did not work.')); return; }
+  setMsg('abAddMsg', '');
+  abInfo = j; abDraw();
+  toast('The video was added to your videos.', 6000);
+}
+function abFull() {
+  if (abInfo && abInfo.videos.length >= abInfo.max_videos) { setMsg('abAddMsg', 'You already have 20 videos, the most there can be. Remove one first.'); return true; }
+  return false;
+}
+function abUsbPick(i, btn) {
+  if (abFull()) return;
+  var v = abUsb[i];
+  busy(btn, true);
+  setMsg('abAddMsg', '<span class="spin"></span>&nbsp; Copying the video from the USB drive and checking it…', true);
+  post('/api/anim/usb?path=' + encodeURIComponent(v.path), null, function (j) { busy(btn, false); abAddedDone(j); });
+}
+function abPickFile() {
+  var f = el('abFile').files[0];
+  if (!f) return;
+  el('abFile').value = '';
+  if (abFull()) return;
+  if (f.size > 300 * 1048576) { setMsg('abAddMsg', 'A video can be up to 300 MB.'); return; }
+  var x = new XMLHttpRequest();
+  x.open('POST', '/api/anim/upload?name=' + encodeURIComponent(f.name), true);
+  x.timeout = 1800000;
+  x.upload.onprogress = function (e) {
+    if (!e.lengthComputable) return;
+    var pct = Math.round(e.loaded * 100 / e.total);
+    setMsg('abAddMsg', '<span class="spin"></span>&nbsp; Sending the video to the console… ' + pct + '%' +
+      '<div style="height:6px;background:var(--line,#333);border-radius:3px;margin:6px 0;max-width:340px"><div style="height:6px;border-radius:3px;background:#fabd3c;width:' + pct + '%"></div></div>', true);
+  };
+  x.onload = function () { var j; try { j = JSON.parse(x.responseText); } catch (e) { j = { ok: false, error: 'HTTP ' + x.status }; } abAddedDone(j); };
+  x.onerror = x.ontimeout = function () { abAddedDone({ ok: false, error: 'The video didn\'t reach Home Screen Manager.' }); };
+  setMsg('abAddMsg', '<span class="spin"></span>&nbsp; Sending the video to the console…', true);
+  x.send(f);
+}
+function abRemove(name, btn) {
+  busy(btn, true);
+  post('/api/anim/remove?name=' + encodeURIComponent(name), null, function (j) {
+    busy(btn, false);
+    if (!j.ok) { setMsg('abAddMsg', esc(j.error)); return; }
+    abInfo = j; abDraw();
+  });
+}
+function abApply(btn) {
+  if (!abInfo) return;
+  /* Apply switches it on (or passes the settings on while it runs); Disable background switches it off */
+  var bt = el('abType').value, zoom = bt === '1' || bt === '2';
+  if (!zoom && !abInfo.videos.length) { toast('Add a video first.', 6000, 'err'); return; }
+  var ownp = zoom && el('abPicOwn').checked;
+  if (ownp && !abInfo.pics.length) { toast('Add a wallpaper first.', 6000, 'err'); return; }
+  if (abAcc.length && !abAcc.some(function (a, k) { return el('abU' + k) && el('abU' + k).checked; })) {
+    toast('Select at least one user first.', 6000, 'err');
+    return;
+  }
+  var users = [], pics = [];
+  abAcc.forEach(function (a, k) {
+    var u = el('abU' + k), v = el('abV' + k), w = el('abW' + k);
+    if (u) users.push(String(a.id).replace(/[^0-9]/g, '') + ':' + (u.checked ? 1 : 0) + ':' + (v && !v.disabled ? v.value : abUserCfg(a.id).video));
+    if (u && w && !w.disabled) pics.push(String(a.id).replace(/[^0-9]/g, '') + ':' + w.value);
+  });
+  var q = '?on=1&delay_ms=' + el('abDelay').value + '&random=' + (el('abRandom').checked ? 1 : 0) + '&autonext=' + el('abNext').value +
+    '&menuhide=' + (el('abMenuHide').checked ? 1 : 0) + '&gamehide=' + (el('abGameHide').checked ? 1 : 0) + '&noauto=' + (el('abNoAuto').checked ? 1 : 0) + '&rndfx=' + (el('abRndFx').checked ? 1 : 0) + '&fxevery=' + el('abFxEvery').value + '&volume=' + el('abVol').value +
+    '&dim=' + el('abDim').value + '&vignette=' + el('abVig').value + '&bgtype=' + (bt === '2' ? 2 : zoom ? 1 : 0) + '&zoomstr=' + el('abZs').value +
+    '&zoomdur=' + abLvlToSec(el('abZd').value) + '&users=' + encodeURIComponent(users.join('|')) +
+    '&picmode=' + (ownp ? 1 : 0) + '&picrandom=' + (el('abPicRandom').checked ? 1 : 0) + '&picevery=' + el('abPicEvery').value + (pics.length ? '&pics=' + encodeURIComponent(pics.join('|')) : '');
+  busy(btn, true);
+  /* look again first: the menu's last look may be from before the video started (the message depends on it) */
+  req('GET', '/api/anim', function (s) {
+    var was = s && s.ok ? s.running : abInfo.running;
+    post('/api/anim/apply' + q, null, function (j) {
+      busy(btn, false);
+      if (!j.ok) { setMsg('abMsg', esc(j.error)); toast(j.error, 8000, 'err'); return; }
+      setMsg('abMsg', '');
+      if (j.on && j.running !== 'ours') { j.starting = true; abStartAt = Date.now(); } /* just applied: it is on its way, the drop-down shows it */
+      abInfo = j; abTypeKeep = false; abTypePicked = false; abDraw();
+      /* Zoom and Ken Burns only get their picture with the next tile change: say so */
+      if (j.bgtype) toast(was === 'ours' ? 'Your settings are in place. Move around on the home screen to see the applied effect.'
+        : 'The animated background starts in a moment. Move around on the home screen to see the applied effect.', 8000);
+      else toast(was === 'ours' ? 'Your settings are in place.' : 'The animated background starts in a moment.', 8000);
+    });
+  });
+}
+/* Only the video goes off: every setting stays, so Apply switches it back on as it was */
+function abOff(btn) {
+  confirmTwice(btn, 'Press again to disable the background', function () {
+    busy(btn, true);
+    req('GET', '/api/anim', function (s) {
+      var was = s && s.ok ? s.running : abInfo && abInfo.running;
+      post('/api/anim/off', null, function (j) {
+        busy(btn, false);
+        if (!j.ok) { setMsg('abMsg', esc(j.error)); return; }
+        /* the copy may still answer while it shuts down: the video is off, so the sliders grey out at once */
+        j.playing = false;
+        if (j.running === 'ours') j.running = 'no';
+        abInfo = j; abTypeKeep = false; abTypePicked = false; abDraw();
+        toast(was === 'ours' ? 'The animated background is off. The home screen restarts once.' : 'The animated background is off.', 8000);
+      });
     });
   });
 }

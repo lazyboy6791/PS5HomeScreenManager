@@ -31,5 +31,7 @@
  "Good Evening and Welcome, {1}",
  "Welcome, {1}",
  "hidden tile",
- "{1} (opens {2})"
+ "{1} (opens {2})",
+ "1 minute",
+ "({1} of {2})"
 ]

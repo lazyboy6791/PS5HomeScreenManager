@@ -239,6 +239,7 @@ function load() {
     document.title = folder.name;
     /* the settings decide whether the picture + name and the count/sort row show */
     var pg = j.page || {};
+    SHELL = !!pg.shell;
     if (pg.header) {
       document.getElementById('title').textContent = folder.name;
       document.getElementById('ficon').src = '/api/folder_icon?id=' + id + '&v=' + Date.now();
@@ -497,7 +498,11 @@ function poll(job, id, name, tries) {
       return;
     }
     launching = false;
-    if (j.result === 'ok') { toast(j.note + '…'); selfClose(); }
+    if (j.result === 'ok') {
+      toast(j.note + '…');
+      startedGame = id;
+      if (canLeave()) leaveFolder(); else selfClose();
+    }
     else if (j.result === 'other_running') ask(j.other.name, id, name);
     else toast(j.error);
   });
@@ -599,6 +604,25 @@ function padTarget(el, code) {
   return tiles[j];
 }
 
+/* Closing the folder (idea by strongt1me). A page can't close the PS5 browser, so Home Screen Manager is asked to go to
+ * the home screen, which closes it, and then to bring the game started here to the front. Circle does the same: a folder
+ * opened with the media hub's Start button from the Game Library left an empty screen when the browser closed by itself.
+ * Only on the console, and only when Home Screen Manager can do it there; otherwise, or if it doesn't work, the old way. */
+var SHELL = false, leaving = false, leaveFailed = false, startedGame = '';
+function canLeave() { return LOCAL && SHELL && !leaveFailed; }
+function leaveFolder() {
+  if (leaving) return; /* a held button repeats */
+  leaving = true;
+  var failed = function () {
+    if (!leaving) return;
+    leaving = false;
+    leaveFailed = true; /* from now on the old way: the next circle closes the browser */
+    if (startedGame) selfClose();
+  };
+  setTimeout(failed, 6000); /* still here */
+  req('POST', '/api/folders/leave' + (startedGame ? '?game=' + startedGame : ''), function (j) { if (!j.ok) failed(); });
+}
+
 function padKey(e) {
   var el = document.activeElement;
   if (vmOpen()) { /* the view menu: up and down move through it, anything else closes it */
@@ -622,6 +646,12 @@ function padKey(e) {
       e.preventDefault();
       hideAsk();
     }
+    return;
+  }
+  if (e.keyCode === 27) {
+    if (!canLeave() || (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return; /* the browser's own way */
+    e.preventDefault();
+    leaveFolder();
     return;
   }
   if (e.keyCode < 37 || e.keyCode > 40) return;
@@ -713,6 +743,7 @@ document.addEventListener('mouseup', padUp, true);
 document.addEventListener('click', redirectClick, true);
 window.addEventListener('resize', measure);
 load();
+
 </script>
 </body>
 </html>

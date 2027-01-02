@@ -13,7 +13,7 @@ Create Folders; Custom Fonts, Themes, Music, Avatars, Tile Icons,<br>Still & Liv
 
 ![Platform Playstation 5](https://img.shields.io/badge/Platform-PlayStation%205-003791?style=flat&amp;logo=playstation)
 ![Tested on FW 13.60](https://img.shields.io/badge/tested-FW%2013.60-2ea44f)
-![Version 2.5](https://img.shields.io/badge/version-2.5-7a4bf2)
+![Version 2.6](https://img.shields.io/badge/version-2.6-7a4bf2)
 ![License GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-555)
 
 </div>
@@ -72,6 +72,7 @@ Create Folders; Custom Fonts, Themes, Music, Avatars, Tile Icons,<br>Still & Liv
    - **Start any Game/App from the Menu through PC or Phone**
    - **[Custom PS Store, PS+ and Welcome Hub Tiles](https://github.com/lazyboy6791/PS5HomeScreenManager#ps-store-ps-and-welcome-hub-tiles)**
    - **[Custom Wallpapers on any Tile or Folder](https://github.com/lazyboy6791/PS5HomeScreenManager#wallpapers)**
+   - **[Animated Backgrounds](https://github.com/lazyboy6791/PS5HomeScreenManager#animated-backgrounds)**
    - **[Custom Profile Picture (Avatar)](https://github.com/lazyboy6791/PS5HomeScreenManager#profile-pictures)**
    - **[Custom Home Screen Music](https://github.com/lazyboy6791/PS5HomeScreenManager#home-screen-music)**
    - **[Custom System Font](https://github.com/lazyboy6791/PS5HomeScreenManager#system-font)**
@@ -131,14 +132,15 @@ There are 2 methods to install home screen manager. For best results use both bu
 2. **Folder and Tile Options**
 3. **PS Store, PS+ and Welcome Hub Tiles**
 4. **Wallpapers**
-5. **Profile Pictures**
-6. **Home Screen Music**
-7. **System Font**
-8. **Clean Up Game Names**
-9. **Start-Up Options**
-10. **Update Settings**
-11. **Export & Import**
-12. **Advanced Settings**
+5. **Animated Backgrounds**
+6. **Profile Pictures**
+7. **Home Screen Music**
+8. **System Font**
+9. **Clean Up Game Names**
+10. **Start-Up Options**
+11. **Update Settings**
+12. **Export & Import**
+13. **Advanced Settings**
 
 The **Language** list at the top, under the Light mode button, shows the menu, the folder pages and the notifications on the console in English, German, French, Spanish, Portuguese, Italian or Turkish. **Same as the console** (the default) follows the language the PS5 is set to; a language without a list shows English. The log stays in English.
 
@@ -176,6 +178,26 @@ The picture is converted once for each file format and the result is shared betw
 **Default background.** Below **Overwrite backgrounds I've already set** there is one more option, **Change default PS5 background**. It is the console's main background file (`bg_hub_default.dds.zst`, next to the system tile ones), the picture that every game and app without a background of its own shows, including the ones whose entries HSM can't fill. Tick it and press Apply to use your picture there. It works like a system tile: the original is kept, **Use the original for the selected** (with the option ticked) or **Use the original for all** puts it back byte for byte, and the home screen may need a restart to show it. It only appears if the console has that file.
 
 **System tile pictures.** The picture of PlayStation Store, PlayStation Plus, Game Library, App Library, Media Gallery, Welcome, TV & Video, Music and All Apps can be changed in the editor like a game's (**Edit** next to the tile, only there, not in the bulk changer). These pictures are files of the console's (`icon0.png` inside the tile's own folder under `/system_ex/rnps/apps`, or under `/mnt/rnps/apps` on firmware that keeps a live copy, which is used first). The first time a tile is changed its own file is copied to `/data/homescreenmanager/sysicon`, and **Use the original for the selected** (with the option ticked) or **Use the original for all** puts it back byte for byte (**Use the original for all** covers these too). The home screen shows a new picture after it restarts.
+
+## Animated Backgrounds
+
+**Animated Backgrounds** plays a video as the background of the home screen. It is [LiveShell](https://github.com/ZiZc3/LiveShell) by ZiZc3, built into Home Screen Manager (only the parts it needs, with a few changes, see `third_party/animated_backgrounds`), so no separate payload is needed.
+
+- **Videos.** Add up to 20 MP4 videos of up to 300 MB each from a PS5 USB drive or from your phone or PC. Each video is checked when it is added: up to 1080p (1920x1080), H.264 up to level 4.2 or HEVC up to level 4.1, 8-bit 4:2:0, not fragmented and not cut off. Anything else is refused with the reason. An upload must leave at least 2 GB free on the console. The videos are kept in `/data/homescreenmanager/animated_backgrounds/video`. A `/data/LiveShell` folder of the real LiveShell is never touched.
+- **Start.** Tick **Show the animated background** for at least one user and press **Apply and enable background**. When Home Screen Manager starts, the animated background joins the home screen after the **Start-up delay** (None, 1 to 10 seconds in whole seconds, or 15 seconds to 5 minutes; 1 minute by default). It is handed to the ELF loader on port 9021, like a payload.
+- **Users.** Each user has a box. Untick **Show the animated background** and that user sees the normal background. With the random video off, each user can have their own video, which plays when that user signs in.
+- **Random video** picks a random video when Home Screen Manager starts and every time the home screen restarts (also after rest mode). Every user then gets the random video.
+- **When a video ends:** play it again, the next video in order, or the next video shuffled (every video once before any repeats).
+- **Hide in Settings** (on by default) shows the normal background there. **Hide while a game is open in the background** keeps the video off while a game is suspended. While you play, the video always stops.
+- **Video sound** (0 to 100, 0 by default): at 0 your home screen music plays. Above 0 a video with sound plays its own sound and the home screen music stops while it plays.
+- **Dim** (0 to 80 %, 25 % by default) makes the video darker. **Vignette** (0 to 100 %, off by default) darkens its edges.
+- **Background type:** **Video** or **Zoom on game backgrounds**. With the zoom, no video plays: when you highlight a tile on the home screen, its background picture (also one set by Home Screen Manager) slowly zooms in and out, again and again. A tile without a background picture doesn't zoom. **Zoom depth** (5 to 30 %, 10 % by default) and **Zoom speed** (1 slowest to 10 fastest, 8 by default) are in Background Properties and change at once while the zoom runs. The users, Start-up delay, both Hide options, Dim and Vignette work for the zoom too.
+- **Ken Burns effect** is a third background type: the same zoom, and the picture also moves in a random direction for each highlighted tile, never so far that its edge shows. **Pan distance** (50 to 100 %, 50 % by default) sets how far it pans; **Movement speed** sets the speed of the pan and zoom (it is the zoom's Zoom speed); Zoom depth is shared with the zoom.
+- **Your own wallpaper for Zoom and Ken Burns:** with **Use this effect on your game and app wallpapers** the effect plays on the highlighted tile's own picture; with **Use this effect on your own uploaded wallpapers** it plays on a picture of yours, whatever tile is highlighted, and starts right away (no tile change needed). Add up to 20 wallpapers with **Choose from PS5 USB Drive** or **Browse this Device** (cropped to 16:9 like the bulk wallpapers, saved full size); each user can have their own, or tick **Use a random wallpaper every**: at every Home Screen Manager start and Apply, or, with a time set (5 to 120 minutes), also at the next game start, game close or folder opening once that time has run out. **Use the original** puts the effect back on your game and app wallpapers; your wallpapers stay in the list (each one is removed with its ×).
+- **Random effect every:** picks one of the effects (Ken Burns, video, zoom) at every Home Screen Manager start and Apply, each once before a new round and never the same twice in a row. With a time set (5 to 120 minutes), the next game start, game close or folder opening after that time brings another effect. With the random wallpaper on, a new effect also brings a new wallpaper, and the wallpaper's time starts again.
+- **Background Properties** (Video sound, Dim and Vignette) change at once while the video plays and are saved by themselves, no button needed. While no video plays, they can't be moved.
+- **Apply and enable background** switches the animated background on, or passes changed settings to the running one without restarting the home screen. **Disable background** stops it and restarts the home screen once. Every setting stays, so **Apply and enable background** switches it back on as it was.
+- **Safety.** It runs inside the home screen, which makes it the riskiest part of Home Screen Manager. If the home screen crashes twice right after it joins, it stops for good and you get a notification. If the real LiveShell is already running, Home Screen Manager doesn't start its own and the menu says so. Its own detailed log is `/data/homescreenmanager/animated_backgrounds/liveshell.log`. Home Screen Manager's log only gets a few lines.
 
 ## PS Store, PS+ and Welcome Hub Tiles
 
@@ -270,7 +292,7 @@ Open **Export & Import** in the menu to save everything Home Screen Manager mana
 
 ## Playstation 5 App
 
-The `native-app/` folder holds a small PS5 app (title ID PPSA97979) that starts Home Screen Manager and opens its menu, so it has a tile of its own on the home screen. It is a source package: build it on Linux or WSL with `native-app/build.sh` (see `native-app/README.txt`). To update the app, build and install a new version of it.
+The `ps5app/` folder holds a small PS5 app (title ID PPSA97979) that starts Home Screen Manager and opens its menu, so it has a tile of its own on the home screen. It is a source package: build it on Linux or WSL with `ps5app/build.sh` (see `ps5app/README.txt`). To update the app, build and install a new version of it.
 
 ## Names, pictures and backgrounds
 
@@ -325,7 +347,7 @@ This project used to be called **Home Hider**. The first time the renamed versio
 
 ## Updating
 
-Home Screen Manager does not update itself. **Update Settings** in the menu can look on GitHub (when you open that section, and when it starts if the start-up switch is on) and shows a notice when a newer version exists. To update, download the new release from GitHub and load it the way you loaded the first one (Payload Manager, or the app from `native-app/`).
+Home Screen Manager does not update itself. **Update Settings** in the menu can look on GitHub (when you open that section, and when it starts if the start-up switch is on) and shows a notice when a newer version exists. To update, download the new release from GitHub and load it the way you loaded the first one (Payload Manager, or the app from `ps5app/`).
 
 ## Undo
 
@@ -388,6 +410,7 @@ See [BUILDING.md](BUILDING.md). It covers the PS5 build, the desktop test suite 
 - Home screen music: the ATRAC9 encoder is a C port of the one in [Prospero Themes](https://github.com/Darkatek7/ProsperoThemes) by Darkatek7 (GPL-3.0-or-later), itself a port of the encoder by [Blaze414](https://github.com/Blaze414/ps5-theme) (GPL-3.0-or-later), which builds on [LibAtrac9](https://github.com/Thealexbarney/LibAtrac9) by Alex Barney (MIT). MP3 files are read with [minimp3](https://github.com/lieff/minimp3) by Lieff (CC0)
 - [JailbreakStore](https://github.com/notmaj0r/JailbreakStore) (MIT) and [ProsperoMgr](https://github.com/notmaj0r/ProsperoMgr) (GPL-3.0) by notmaj0r
 - [Welcome Hub Activator](https://github.com/ghost1372/WelcomeHubActivator) by ghost1372 (MIT) for the Welcome tile values
+- Animated Backgrounds: [LiveShell](https://github.com/ZiZc3/LiveShell) by ZiZc3 (GPL-3.0), built with parts of [OnionHEN](https://github.com/aydencharles/onionHEN) (GPL-3.0)
 - [PS5 Custom Tool Manager](https://github.com/NikoBellikJR31/PS5-Custom-Tool-Manager-) by NikoBellikJR31 for showing that the font drive can be changed
 - [PS3 Ultimate Toolbox](https://github.com/DeViL303/PS3_Ultimate_Toolbox) by DeViL303 for the font collection
 

@@ -4,6 +4,7 @@
 
 - [ps5-payload-sdk](https://github.com/ps5-payload-dev/sdk) installed at `/opt/ps5-payload-sdk`. Its release zip unpacks there.
 - clang and lld 18, make, python3
+- cmake and ninja (for the Animated Backgrounds, LiveShell, built from `third_party/animated_backgrounds` by `make`)
 
 ## Build
 
@@ -23,7 +24,7 @@ make deploy PS5_HOST=192.168.1.50        # send to the ELF loader on port 9021
 
 ## Native app
 
-`native-app/` builds a launcher app with the ps5-native-app-boilerplate kit (pinned commit, fetched by `build.sh`). It copies `HomeScreenManager.elf` into the app's assets, takes the version from `HH_VERSION` in `src/hider.h`, and writes `native-app/build/HSMA00001` plus a `.zip`. Run `./build.sh` after `make`; `./build.sh deploy <PS5 IP>` sends it to a console. Details in `native-app/README.txt`.
+`ps5app/` builds a launcher app with the ps5-native-app-boilerplate kit (pinned commit, fetched by `build.sh`). It copies `HomeScreenManager.elf` into the app's assets, takes the version from `HH_VERSION` in `src/hider.h`, and writes `ps5app/build/HSMA00001` plus a `.zip`. Run `./build.sh` after `make`; `./build.sh deploy <PS5 IP>` sends it to a console. Details in `ps5app/README.txt`.
 
 ## Publishing a release (so the updater finds it)
 
