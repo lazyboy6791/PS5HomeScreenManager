@@ -13,7 +13,7 @@ Crea carpetas; fuentes, temas, música, avatares e iconos personalizados,<br>fon
 
 ![Platform Playstation 5](https://img.shields.io/badge/Platform-PlayStation%205-003791?style=flat&amp;logo=playstation)
 ![Tested on FW 13.60](https://img.shields.io/badge/tested-FW%2013.60-2ea44f)
-![Version 2.5](https://img.shields.io/badge/version-2.5-7a4bf2)
+![Version 2.6](https://img.shields.io/badge/version-2.6-7a4bf2)
 ![License GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-555)
 
 </div>
@@ -73,6 +73,7 @@ Crea carpetas; fuentes, temas, música, avatares e iconos personalizados,<br>fon
    - **Iniciar cualquier juego o aplicación desde el menú, en PC o móvil**
    - **[Iconos de PS Store, PS+ y Centro de bienvenida personalizados](#ps-store-ps-and-welcome-hub-tiles)**
    - **[Fondos personalizados en cualquier icono o carpeta](#wallpapers)**
+   - **[Fondos animados](#animated-backgrounds)**
    - **[Foto de perfil personalizada (avatar)](#profile-pictures)**
    - **[Música de inicio personalizada](#home-screen-music)**
    - **[Fuente del sistema personalizada](#system-font)**
@@ -137,14 +138,15 @@ Hay 2 formas de instalar Home Screen Manager. Para mejores resultados usa las do
 2. **Opciones de carpetas e iconos**
 3. **Iconos de PS Store, PS+ y Centro de bienvenida**
 4. **Fondos**
-5. **Fotos de perfil**
-6. **Música de la pantalla de inicio**
-7. **Fuente del sistema**
-8. **Limpiar nombres de juegos**
-9. **Opciones de inicio**
-10. **Ajustes de actualización**
-11. **Exportar e importar**
-12. **Ajustes avanzados**
+5. **Fondos animados**
+6. **Fotos de perfil**
+7. **Música de la pantalla de inicio**
+8. **Fuente del sistema**
+9. **Limpiar nombres de juegos**
+10. **Opciones de inicio**
+11. **Ajustes de actualización**
+12. **Exportar e importar**
+13. **Ajustes avanzados**
 
 La lista **Idioma** de arriba, debajo del botón Modo claro, muestra el menú, las páginas de las carpetas y las notificaciones de la consola en inglés, alemán, francés, español, portugués, italiano o turco. **Igual que la consola** (predeterminado) sigue el idioma de la PS5; un idioma sin lista se muestra en inglés. El registro se queda en inglés.
 
@@ -184,6 +186,27 @@ La imagen se convierte una vez por cada formato de archivo y el resultado se com
 **Fondo predeterminado.** Debajo de **Sobrescribir los fondos que ya he puesto** hay una opción más, **Cambiar el fondo predeterminado de la PS5**. Es el archivo de fondo principal de la consola (`bg_hub_default.dds.zst`, junto a los de los iconos del sistema), la imagen que muestran todos los juegos y aplicaciones sin fondo propio, incluidos aquellos cuyas entradas HSM no puede rellenar. Márcala y pulsa Aplicar para usar tu imagen ahí. Funciona como un icono del sistema: el original se guarda, **Usar el original en los seleccionados** (con la opción marcada) o **Usar el original en todos** lo devuelve byte a byte, y la pantalla de inicio puede necesitar un reinicio para mostrarlo. Solo aparece si la consola tiene ese archivo.
 
 **Imágenes de los iconos del sistema.** La imagen de PlayStation Store, PlayStation Plus, Biblioteca de juegos, Biblioteca de aplicaciones, Galería de contenido multimedia, Centro de bienvenida, TV y vídeo, Música y Todas las aplicaciones se puede cambiar en el editor como la de un juego (**Editar** junto al icono, solo ahí, no en el cambio en bloque). Estas imágenes son archivos de la consola (`icon0.png` dentro de la carpeta propia del icono en `/system_ex/rnps/apps`, o en `/mnt/rnps/apps` en firmwares que guardan una copia activa, que se usa primero). La primera vez que se cambia un icono, su archivo se copia a `/data/homescreenmanager/sysicon`, y **Usar el original en los seleccionados** (con la opción marcada) o **Usar el original en todos** lo devuelve byte a byte (**Usar el original en todos** también los cubre). La pantalla de inicio muestra una imagen nueva después de reiniciarse.
+
+<a name="animated-backgrounds"></a>
+## Fondos animados
+
+**Fondos animados** reproduce un vídeo como fondo de la pantalla de inicio. Es [LiveShell](https://github.com/ZiZc3/LiveShell) de ZiZc3, integrado en Home Screen Manager (solo las partes que necesita, con algunos cambios, ver `third_party/animated_backgrounds`), así que no hace falta un payload aparte.
+
+- **Vídeos.** Añade hasta 20 vídeos MP4 de hasta 300 MB cada uno desde una unidad USB de la PS5 o desde tu teléfono o PC. Cada vídeo se comprueba al añadirlo: hasta 1080p (1920x1080), H.264 hasta el nivel 4.2 o HEVC hasta el nivel 4.1, 8 bits 4:2:0, sin fragmentar y sin cortar. Todo lo demás se rechaza indicando el motivo. Después de una subida deben quedar al menos 2 GB libres en la consola. Los vídeos se guardan en `/data/homescreenmanager/animated_backgrounds/video`. Nunca se toca una carpeta `/data/LiveShell` del LiveShell real.
+- **Inicio.** Marca **Mostrar el fondo animado** para al menos un usuario y pulsa **Aplicar y activar el fondo**. Cuando Home Screen Manager se inicia, el fondo animado se une a la pantalla de inicio después del **Retraso al inicio** (Ninguno, de 1 a 10 segundos en segundos enteros, o de 15 segundos a 5 minutos; 1 minuto por defecto). Se entrega al cargador ELF del puerto 9021, como un payload.
+- **Usuarios.** Cada usuario tiene un cuadro. Desmarca **Mostrar el fondo animado** y ese usuario ve el fondo normal. Con el vídeo al azar desactivado, cada usuario puede tener su propio vídeo, que se reproduce cuando inicia sesión.
+- **Vídeo al azar** elige un vídeo al azar cuando Home Screen Manager se inicia y cada vez que se reinicia la pantalla de inicio (también después del modo de reposo). Cada usuario recibe entonces el vídeo al azar.
+- **Cuando termina un vídeo:** reproducirlo de nuevo, el siguiente vídeo en orden o el siguiente vídeo aleatorio (cada vídeo una vez antes de que se repita alguno).
+- **Ocultar en Ajustes** (activado por defecto) muestra allí el fondo normal. **Ocultar mientras haya un juego abierto en segundo plano** mantiene el vídeo apagado mientras un juego está suspendido. Mientras juegas, el vídeo siempre se detiene.
+- **Sonido del vídeo** (de 0 a 100, 0 por defecto): a 0 suena la música de tu pantalla de inicio. Por encima de 0, un vídeo con sonido reproduce su propio sonido y la música de la pantalla de inicio se detiene mientras suena.
+- **Oscurecer** (de 0 a 80 %, 25 % por defecto) oscurece el vídeo. **Viñeta** (de 0 a 100 %, desactivada por defecto) oscurece sus bordes.
+- **Tipo de fondo:** **Vídeo** o **Zoom en los fondos de los juegos**. Con el zoom no se reproduce ningún vídeo: cuando resaltas un icono en la pantalla de inicio, su imagen de fondo (también una puesta por Home Screen Manager) se acerca y se aleja lentamente, una y otra vez. Un icono sin imagen de fondo no hace zoom. **Profundidad del zoom** (de 5 a 30 %, 10 % por defecto) y **Velocidad del zoom** (de 1, la más lenta, a 10, la más rápida, 8 por defecto) están en las propiedades del fondo y cambian al instante mientras el zoom funciona. Los usuarios, el retraso de inicio, las dos opciones de ocultar, oscurecer y viñeta también sirven para el zoom.
+- **Efecto Ken Burns** es un tercer tipo de fondo: el mismo zoom, y además la imagen se mueve en una dirección al azar para cada icono resaltado, nunca tanto que se vea su borde. **Distancia de desplazamiento** (de 50 a 100 %, 50 % por defecto) indica cuánto se desplaza; **Velocidad del movimiento** indica la velocidad del desplazamiento y del zoom (es la velocidad del zoom); la profundidad del zoom se comparte con el zoom.
+- **Tu propio fondo para el zoom y Ken Burns:** con **Usar este efecto en los fondos de tus juegos y aplicaciones** el efecto se aplica a la imagen del icono resaltado; con **Usar este efecto en tus propios fondos subidos** se aplica a una imagen tuya, sea cual sea el icono resaltado, y empieza enseguida (sin cambiar de icono). Añade hasta 20 fondos con **Elegir de la unidad USB de la PS5** o **Buscar en este dispositivo** (recortados a 16:9 como en los fondos en bloque, guardados a tamaño completo); cada usuario puede tener el suyo, o marca **Usar un fondo al azar cada**: en cada inicio de Home Screen Manager y cada Aplicar, o, con un tiempo elegido (de 5 a 120 minutos), también en el siguiente inicio o cierre de un juego o apertura de una carpeta cuando ese tiempo haya pasado. **Usar el original** vuelve a poner el efecto en los fondos de tus juegos y aplicaciones; tus fondos se quedan en la lista (cada uno se quita con su ×).
+- **Un efecto al azar cada:** elige uno de los efectos (Ken Burns, vídeo, zoom) en cada inicio de Home Screen Manager y en cada Aplicar, cada uno una vez antes de una nueva ronda y nunca el mismo dos veces seguidas. Con un tiempo elegido (5 a 120 minutos), el siguiente inicio de juego, cierre de juego o apertura de carpeta después de ese tiempo trae otro efecto. Con el fondo al azar activado, un efecto nuevo también trae un fondo nuevo, y su tiempo empieza de nuevo.
+- **Propiedades del fondo** (sonido del vídeo, oscurecer y viñeta) cambian al instante mientras se reproduce el vídeo y se guardan solas, sin ningún botón. Mientras no se reproduce ningún vídeo, no se pueden mover.
+- **Aplicar y activar el fondo** activa el fondo animado, o pasa los ajustes cambiados al que está en ejecución sin reiniciar la pantalla de inicio. **Desactivar el fondo** lo detiene y reinicia la pantalla de inicio una vez. Todos los ajustes se quedan, así que **Aplicar y activar el fondo** lo vuelve a activar tal como estaba.
+- **Seguridad.** Funciona dentro de la pantalla de inicio, lo que lo convierte en la parte más arriesgada de Home Screen Manager. Si la pantalla de inicio falla dos veces justo después de que se una a ella, se detiene definitivamente y recibes una notificación. Si el LiveShell real ya se está ejecutando, Home Screen Manager no inicia el suyo y el menú lo dice. Su propio registro detallado es `/data/homescreenmanager/animated_backgrounds/liveshell.log`. El registro de Home Screen Manager solo recibe unas pocas líneas.
 
 <a name="ps-store-ps-and-welcome-hub-tiles"></a>
 ## Iconos de PS Store, PS+ y Centro de bienvenida
@@ -287,7 +310,7 @@ Abre **Exportar e importar** en el menú para guardar en un solo archivo todo lo
 <a name="playstation-5-app"></a>
 ## Aplicación de PlayStation 5
 
-La carpeta `native-app/` contiene una pequeña aplicación de PS5 (title ID PPSA97979) que inicia Home Screen Manager y abre su menú, para que tenga su propio icono en la pantalla de inicio. Es un paquete de código fuente: compílalo en Linux o WSL con `native-app/build.sh` (consulta `native-app/README.txt`). Para actualizar la aplicación, compila e instala una nueva versión.
+La carpeta `ps5app/` contiene una pequeña aplicación de PS5 (title ID PPSA97979) que inicia Home Screen Manager y abre su menú, para que tenga su propio icono en la pantalla de inicio. Es un paquete de código fuente: compílalo en Linux o WSL con `ps5app/build.sh` (consulta `ps5app/README.txt`). Para actualizar la aplicación, compila e instala una nueva versión.
 
 <a name="names-pictures-and-backgrounds"></a>
 ## Nombres, imágenes y fondos
@@ -347,7 +370,7 @@ Este proyecto se llamaba **Home Hider**. La primera vez que se inicia la versió
 <a name="updating"></a>
 ## Actualizar
 
-Home Screen Manager no se actualiza solo. **Ajustes de actualización** en el menú puede consultar GitHub (al abrir esa sección, y al iniciarse si el interruptor de inicio está activado) y muestra un aviso cuando hay una versión más nueva. Para actualizar, descarga la nueva versión de GitHub y cárgala como cargaste la primera (Payload Manager, o la aplicación de `native-app/`).
+Home Screen Manager no se actualiza solo. **Ajustes de actualización** en el menú puede consultar GitHub (al abrir esa sección, y al iniciarse si el interruptor de inicio está activado) y muestra un aviso cuando hay una versión más nueva. Para actualizar, descarga la nueva versión de GitHub y cárgala como cargaste la primera (Payload Manager, o la aplicación de `ps5app/`).
 
 <a name="undo"></a>
 ## Deshacer
@@ -413,6 +436,7 @@ Consulta [BUILDING.md](../BUILDING.md) (en inglés). Explica la compilación par
 - Música de la pantalla de inicio: el codificador ATRAC9 es una versión en C del de [Prospero Themes](https://github.com/Darkatek7/ProsperoThemes) de Darkatek7 (GPL-3.0-or-later), que a su vez es una versión del codificador de [Blaze414](https://github.com/Blaze414/ps5-theme) (GPL-3.0-or-later), que se basa en [LibAtrac9](https://github.com/Thealexbarney/LibAtrac9) de Alex Barney (MIT). Los archivos MP3 se leen con [minimp3](https://github.com/lieff/minimp3) de Lieff (CC0)
 - [JailbreakStore](https://github.com/notmaj0r/JailbreakStore) (MIT) y [ProsperoMgr](https://github.com/notmaj0r/ProsperoMgr) (GPL-3.0) de notmaj0r
 - [Welcome Hub Activator](https://github.com/ghost1372/WelcomeHubActivator) de ghost1372 (MIT) por los valores del icono de Bienvenida
+- Fondos animados: [LiveShell](https://github.com/ZiZc3/LiveShell) de ZiZc3 (GPL-3.0), construido con partes de [OnionHEN](https://github.com/aydencharles/onionHEN) (GPL-3.0)
 - [PS5 Custom Tool Manager](https://github.com/NikoBellikJR31/PS5-Custom-Tool-Manager-) de NikoBellikJR31 por mostrar que la unidad de las fuentes se puede cambiar
 - [PS3 Ultimate Toolbox](https://github.com/DeViL303/PS3_Ultimate_Toolbox) de DeViL303 por la colección de fuentes
 

@@ -13,7 +13,7 @@ Klasör oluşturun; özel yazı tipleri, temalar, müzik, avatarlar, kutucuk sim
 
 ![Platform Playstation 5](https://img.shields.io/badge/Platform-PlayStation%205-003791?style=flat&amp;logo=playstation)
 ![Tested on FW 13.60](https://img.shields.io/badge/tested-FW%2013.60-2ea44f)
-![Version 2.5](https://img.shields.io/badge/version-2.5-7a4bf2)
+![Version 2.6](https://img.shields.io/badge/version-2.6-7a4bf2)
 ![License GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-555)
 
 </div>
@@ -73,6 +73,7 @@ Klasör oluşturun; özel yazı tipleri, temalar, müzik, avatarlar, kutucuk sim
    - **Herhangi bir oyunu veya uygulamayı menüden, bilgisayardan veya telefondan başlatın**
    - **[Özel PS Store, PS+ ve Hoş Geldiniz merkezi kutucukları](#ps-store-ps-and-welcome-hub-tiles)**
    - **[Herhangi bir kutucuğa veya klasöre özel arka plan](#wallpapers)**
+   - **[Hareketli Arka Planlar](#animated-backgrounds)**
    - **[Özel profil resmi (avatar)](#profile-pictures)**
    - **[Özel ana ekran müziği](#home-screen-music)**
    - **[Özel sistem yazı tipi](#system-font)**
@@ -137,14 +138,15 @@ Home Screen Manager'ı kurmanın 2 yolu var. En iyi sonuç için ikisini de kull
 2. **Klasör ve kutucuk seçenekleri**
 3. **PS Store, PS+ ve Hoş Geldiniz merkezi kutucukları**
 4. **Arka planlar**
-5. **Profil resimleri**
-6. **Ana ekran müziği**
-7. **Sistem yazı tipi**
-8. **Oyun adlarını temizle**
-9. **Başlangıç seçenekleri**
-10. **Güncelleme ayarları**
-11. **Dışa ve içe aktar**
-12. **Gelişmiş ayarlar**
+5. **Hareketli Arka Planlar**
+6. **Profil resimleri**
+7. **Ana ekran müziği**
+8. **Sistem yazı tipi**
+9. **Oyun adlarını temizle**
+10. **Başlangıç seçenekleri**
+11. **Güncelleme ayarları**
+12. **Dışa ve içe aktar**
+13. **Gelişmiş ayarlar**
 
 Üstte, Açık mod düğmesinin altındaki **Dil** listesi menüyü, klasör sayfalarını ve konsoldaki bildirimleri İngilizce, Almanca, Fransızca, İspanyolca, Portekizce, İtalyanca veya Türkçe gösterir. **Konsolla aynı** (varsayılan) PS5'in ayarlı olduğu dili izler; listesi olmayan bir dil İngilizce gösterilir. Günlük İngilizce kalır.
 
@@ -184,6 +186,27 @@ Resim her dosya biçimi için bir kez dönüştürülür ve sonuç oyunlar aras�
 **Varsayılan arka plan.** **Daha önce ayarladığım arka planların üzerine yaz**'ın altında bir seçenek daha vardır: **PS5'in varsayılan arka planını değiştir**. Bu, konsolun ana arka plan dosyasıdır (`bg_hub_default.dds.zst`, sistem kutucuklarınınkilerin yanında): kendi arka planı olmayan her oyunun ve uygulamanın gösterdiği resim, HSM'nin kayıtlarını dolduramadıkları da dahil. İşaretleyin ve resminizi orada kullanmak için Uygula'ya basın. Bir sistem kutucuğu gibi çalışır: orijinal saklanır, **Seçilenler için orijinali kullan** (seçenek işaretliyken) veya **Hepsi için orijinali kullan** onu bayt bayt geri koyar ve ana ekranın göstermesi için yeniden başlaması gerekebilir. Yalnızca konsolda bu dosya varsa görünür.
 
 **Sistem kutucuklarının resimleri.** PlayStation Store, PlayStation Plus, Oyun Kütüphanesi, Uygulama Kütüphanesi, Medya Galerisi, Hoş Geldiniz merkezi, TV ve Video, Müzik ve Tüm Uygulamalar'ın resmi, düzenleyicide bir oyununki gibi değiştirilebilir (kutucuğun yanındaki **Düzenle**, yalnızca orada, toplu değiştiricide değil). Bu resimler konsolun dosyalarıdır (`/system_ex/rnps/apps` altında kutucuğun kendi klasöründeki `icon0.png`, veya canlı bir kopya tutan yazılımlarda önce kullanılan `/mnt/rnps/apps` altında). Bir kutucuk ilk kez değiştirildiğinde kendi dosyası `/data/homescreenmanager/sysicon` klasörüne kopyalanır ve **Seçilenler için orijinali kullan** (seçenek işaretliyken) veya **Hepsi için orijinali kullan** onu bayt bayt geri koyar (**Hepsi için orijinali kullan** bunları da kapsar). Ana ekran yeni resmi yeniden başladıktan sonra gösterir.
+
+<a name="animated-backgrounds"></a>
+## Hareketli Arka Planlar
+
+**Hareketli Arka Planlar**, ana ekranın arka planı olarak bir video oynatır. Bu, ZiZc3'ün [LiveShell](https://github.com/ZiZc3/LiveShell)'idir ve Home Screen Manager'a yerleşiktir (yalnızca ihtiyaç duyduğu parçalar, birkaç değişiklikle, bkz. `third_party/animated_backgrounds`), bu yüzden ayrı bir payload gerekmez.
+
+- **Videolar.** Bir PS5 USB sürücüsünden ya da telefonundan veya bilgisayarından, her biri en fazla 300 MB olan 20 adede kadar MP4 video ekle. Her video eklenirken kontrol edilir: en fazla 1080p (1920x1080), seviye 4.2'ye kadar H.264 veya seviye 4.1'e kadar HEVC, 8 bit 4:2:0, parçalı olmayan ve yarım kalmamış. Diğer her şey nedeni belirtilerek reddedilir. Bir yüklemeden sonra konsolda en az 2 GB boş kalmalıdır. Videolar `/data/homescreenmanager/animated_backgrounds/video` içinde tutulur. Gerçek LiveShell'in `/data/LiveShell` klasörüne asla dokunulmaz.
+- **Başlatma.** En az bir kullanıcı için **Hareketli arka planı göster** kutusunu işaretle ve **Uygula ve arka planı etkinleştir**'ya bas. Home Screen Manager başladığında hareketli arka plan, **Başlangıç gecikmesi**nden sonra ana ekrana katılır (Yok, tam saniyelik adımlarla 1 ila 10 saniye veya 15 saniye ila 5 dakika; varsayılan 1 dakika). Bir payload gibi 9021 numaralı porttaki ELF yükleyiciye verilir.
+- **Kullanıcılar.** Her kullanıcının bir kutusu vardır. **Hareketli arka planı göster** işaretini kaldırırsan o kullanıcı normal arka planı görür. Rastgele video kapalıyken her kullanıcının kendi videosu olabilir; bu video kullanıcı oturum açtığında oynar.
+- **Rastgele video**, Home Screen Manager başladığında ve ana ekran her yeniden başladığında (dinlenme modundan sonra da) rastgele bir video seçer. Her kullanıcı o zaman rastgele videoyu alır.
+- **Bir video bittiğinde:** tekrar oynat, sırayla sonraki videoyu oynat veya karışık sonraki videoyu oynat (bir video tekrar gelmeden önce her video bir kez).
+- **Ayarlar'da gizle** (varsayılan olarak açık) orada normal arka planı gösterir. **Arka planda bir oyun açıkken gizle**, bir oyun askıdayken videoyu kapalı tutar. Oynarken video her zaman durur.
+- **Video sesi** (0 ila 100, varsayılan 0): 0'da ana ekran müziğin çalar. 0'ın üzerinde sesli bir video kendi sesini çalar ve video oynarken ana ekran müziği durur.
+- **Karartma** (%0 ila %80, varsayılan %25) videoyu koyulaştırır. **Vinyet** (%0 ila %100, varsayılan kapalı) kenarlarını koyulaştırır.
+- **Arka plan türü:** **Video** veya **Oyun arka planlarında yakınlaştırma**. Yakınlaştırmada video oynatılmaz: ana ekranda bir kutucuğu vurguladığında arka plan resmi (Home Screen Manager'ın koyduğu bir resim de) yavaşça yakınlaşıp uzaklaşır, tekrar tekrar. Arka plan resmi olmayan bir kutucuk yakınlaşmaz. **Yakınlaştırma derinliği** (%5 ila %30, varsayılan %10) ve **Yakınlaştırma hızı** (1 en yavaş, 10 en hızlı, varsayılan 8) arka plan özelliklerindedir ve yakınlaştırma çalışırken anında değişir. Kullanıcılar, başlangıç gecikmesi, iki gizleme seçeneği, karartma ve vinyet yakınlaştırma için de geçerlidir.
+- **Ken Burns efekti** üçüncü bir arka plan türüdür: aynı yakınlaştırma, ayrıca resim vurgulanan her kutucuk için rastgele bir yöne hareket eder, kenarı görünecek kadar asla. **Kaydırma mesafesi** (%50 ila %100, varsayılan %50) ne kadar kayacağını belirler; **Hareket hızı** kaydırma ve yakınlaştırmanın hızını belirler (yakınlaştırmanın hızıyla aynıdır); yakınlaştırma derinliği yakınlaştırmayla ortaktır.
+- **Yakınlaştırma ve Ken Burns için kendi duvar kâğıdınız:** **Bu efekti oyun ve uygulama duvar kâğıtlarınızda kullan** ile efekt vurgulanan kutucuğun kendi resminde çalışır; **Bu efekti kendi yüklediğiniz duvar kâğıtlarında kullan** ile hangi kutucuk vurgulanırsa vurgulansın sizin bir resminizde çalışır ve hemen başlar (kutucuk değiştirmeye gerek yok). **PS5 USB sürücüsünden seç** veya **Bu cihazda gözat** ile en fazla 20 duvar kâğıdı ekleyin (toplu duvar kâğıtlarındaki gibi 16:9 kırpılır, tam boyutta kaydedilir); her kullanıcının kendisininki olabilir ya da **Rastgele bir duvar kâğıdı kullan, her**: Home Screen Manager her başladığında ve her Uygula'da ya da bir süre seçildiğinde (5 ila 120 dakika) o süre dolunca bir sonraki oyun başlatma, oyun kapatma veya klasör açmada da seçeneğini işaretleyin. **Orijinali kullan** efekti yeniden oyun ve uygulama duvar kâğıtlarınıza döndürür; duvar kâğıtlarınız listede kalır (her biri kendi × düğmesiyle kaldırılır).
+- **Rastgele bir efekt, her:** her Home Screen Manager başlangıcında ve her Uygula'da efektlerden birini (Ken Burns, video, yakınlaştırma) seçer; yeni bir tur başlamadan önce her biri bir kez gelir ve aynısı asla iki kez üst üste gelmez. Bir süre seçildiğinde (5 ile 120 dakika), o süreden sonraki ilk oyun başlatma, oyun kapatma veya klasör açma başka bir efekt getirir. Rastgele duvar kâğıdı açıksa yeni bir efekt yeni bir duvar kâğıdı da getirir ve onun süresi yeniden başlar.
+- **Arka plan özellikleri** (video sesi, karartma ve vinyet) video oynarken anında değişir ve kendiliğinden kaydedilir, düğmeye gerek yok. Video oynamıyorken hareket ettirilemezler.
+- **Uygula ve arka planı etkinleştir** hareketli arka planı açar veya değişen ayarları çalışan arka plana ana ekranı yeniden başlatmadan iletir. **Arka planı devre dışı bırak** onu durdurur ve ana ekranı bir kez yeniden başlatır. Tüm ayarlar kalır, böylece **Uygula ve arka planı etkinleştir** onu olduğu gibi yeniden açar.
+- **Güvenlik.** Ana ekranın içinde çalışır, bu da onu Home Screen Manager'ın en riskli bölümü yapar. Katıldıktan hemen sonra ana ekran iki kez çökerse kalıcı olarak durur ve bir bildirim alırsın. Gerçek LiveShell zaten çalışıyorsa Home Screen Manager kendisininkini başlatmaz ve menü bunu söyler. Kendi ayrıntılı günlüğü `/data/homescreenmanager/animated_backgrounds/liveshell.log` dosyasıdır. Home Screen Manager'ın günlüğüne yalnızca birkaç satır yazılır.
 
 <a name="ps-store-ps-and-welcome-hub-tiles"></a>
 ## PS Store, PS+ ve Hoş Geldiniz merkezi kutucukları
@@ -287,7 +310,7 @@ Home Screen Manager'ın yönettiği her şeyi tek bir dosyaya kaydetmek için me
 <a name="playstation-5-app"></a>
 ## PlayStation 5 uygulaması
 
-`native-app/` klasörü, Home Screen Manager'ı başlatıp menüsünü açan küçük bir PS5 uygulaması (title ID PPSA97979) içerir; böylece ana ekranda kendi kutucuğu olur. Bu bir kaynak paketidir: Linux veya WSL'de `native-app/build.sh` ile derleyin (bkz. `native-app/README.txt`). Uygulamayı güncellemek için yeni bir sürümünü derleyip yükleyin.
+`ps5app/` klasörü, Home Screen Manager'ı başlatıp menüsünü açan küçük bir PS5 uygulaması (title ID PPSA97979) içerir; böylece ana ekranda kendi kutucuğu olur. Bu bir kaynak paketidir: Linux veya WSL'de `ps5app/build.sh` ile derleyin (bkz. `ps5app/README.txt`). Uygulamayı güncellemek için yeni bir sürümünü derleyip yükleyin.
 
 <a name="names-pictures-and-backgrounds"></a>
 ## Adlar, resimler ve arka planlar
@@ -347,7 +370,7 @@ Bu projenin eski adı **Home Hider** idi. Yeniden adlandırılan sürüm ilk kez
 <a name="updating"></a>
 ## Güncelleme
 
-Home Screen Manager kendini güncellemez. Menüdeki **Güncelleme ayarları** GitHub'a bakabilir (o bölümü açtığınızda ve başlangıç anahtarı açıksa başlangıçta) ve daha yeni bir sürüm varsa bir uyarı gösterir. Güncellemek için yeni sürümü GitHub'dan indirin ve ilkini nasıl yüklediyseniz öyle yükleyin (Payload Manager veya `native-app/` içindeki uygulama).
+Home Screen Manager kendini güncellemez. Menüdeki **Güncelleme ayarları** GitHub'a bakabilir (o bölümü açtığınızda ve başlangıç anahtarı açıksa başlangıçta) ve daha yeni bir sürüm varsa bir uyarı gösterir. Güncellemek için yeni sürümü GitHub'dan indirin ve ilkini nasıl yüklediyseniz öyle yükleyin (Payload Manager veya `ps5app/` içindeki uygulama).
 
 <a name="undo"></a>
 ## Geri alma
@@ -413,6 +436,7 @@ Bkz. [BUILDING.md](../BUILDING.md) (İngilizce). PS5 derlemesini, masaüstü tes
 - Ana ekran müziği: ATRAC9 kodlayıcısı, Darkatek7'nin [Prospero Themes](https://github.com/Darkatek7/ProsperoThemes)'indeki kodlayıcının C'ye aktarımıdır (GPL-3.0-or-later); o da [Blaze414](https://github.com/Blaze414/ps5-theme)'ün kodlayıcısının (GPL-3.0-or-later) aktarımıdır ve Alex Barney'nin [LibAtrac9](https://github.com/Thealexbarney/LibAtrac9)'u (MIT) üzerine kuruludur. MP3 dosyaları Lieff'in [minimp3](https://github.com/lieff/minimp3)'ü (CC0) ile okunur
 - notmaj0r'un [JailbreakStore](https://github.com/notmaj0r/JailbreakStore) (MIT) ve [ProsperoMgr](https://github.com/notmaj0r/ProsperoMgr) (GPL-3.0) projeleri
 - ghost1372'nin [Welcome Hub Activator](https://github.com/ghost1372/WelcomeHubActivator)'ı (MIT), Hoş Geldiniz kutucuğunun değerleri için
+- Hareketli Arka Planlar: ZiZc3'ün [LiveShell](https://github.com/ZiZc3/LiveShell)'i (GPL-3.0), [OnionHEN](https://github.com/aydencharles/onionHEN)'in (GPL-3.0) parçalarıyla derlendi
 - Yazı tipi sürücüsünün değiştirilebileceğini gösterdiği için NikoBellikJR31'in [PS5 Custom Tool Manager](https://github.com/NikoBellikJR31/PS5-Custom-Tool-Manager-)'ı
 - Yazı tipi koleksiyonu için DeViL303'ün [PS3 Ultimate Toolbox](https://github.com/DeViL303/PS3_Ultimate_Toolbox)'ı
 

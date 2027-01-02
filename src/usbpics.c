@@ -120,9 +120,19 @@ static int is_font_name(const char *name) {
   return 0;
 }
 
-/* kind of file: 0 pictures, 1 songs, 2 fonts */
-static int kind_name_ok(const char *name, int kind) { return kind == 1 ? is_audio_name(name) : kind == 2 ? is_font_name(name) : is_picture_name(name); }
-static unsigned long long kind_max(int kind) { return kind == 1 ? USBAUDIO_MAX_BYTES : kind == 2 ? USBFONT_MAX_BYTES : USBPIC_MAX_BYTES; }
+static int is_video_name(const char *name) {
+  if (name[0] == '.') return 0;
+  const char *dot = strrchr(name, '.');
+  return dot && !strcasecmp(dot, ".mp4");
+}
+
+/* kind of file: 0 pictures, 1 songs, 2 fonts, 3 videos (Animated Backgrounds) */
+static int kind_name_ok(const char *name, int kind) {
+  return kind == 1 ? is_audio_name(name) : kind == 2 ? is_font_name(name) : kind == 3 ? is_video_name(name) : is_picture_name(name);
+}
+static unsigned long long kind_max(int kind) {
+  return kind == 1 ? USBAUDIO_MAX_BYTES : kind == 2 ? USBFONT_MAX_BYTES : kind == 3 ? USBVIDEO_MAX_BYTES : USBPIC_MAX_BYTES;
+}
 
 static int skip_dir(const char *name) {
   return name[0] == '.' || name[0] == '$' || !strcasecmp(name, "System Volume Information");
@@ -144,13 +154,14 @@ static int valid_path(const char *path, int kind) {
 int usbpics_valid_path(const char *path) { return valid_path(path, 0); }
 int usbpics_valid_audio_path(const char *path) { return valid_path(path, 1); }
 int usbpics_valid_font_path(const char *path) { return valid_path(path, 2); }
+int usbpics_valid_video_path(const char *path) { return valid_path(path, 3); }
 
 typedef struct {
   strbuf_t *sb;
   int count, visits;
   size_t root_len;
   const char *label; /* shown for pictures in the top folder of this root */
-  int audio;         /* what to list: 0 pictures, 1 songs (mp3, wav), 2 fonts (ttf, otf) */
+  int audio;         /* what to list: 0 pictures, 1 songs (mp3, wav), 2 fonts (ttf, otf), 3 videos (mp4) */
 } scan_t;
 
 static void scan_dir(scan_t *s, const char *dir, int depth) {
@@ -208,6 +219,7 @@ static int list_json(strbuf_t *sb, int audio) {
 int usbpics_list_json(strbuf_t *sb) { return list_json(sb, 0); }
 int usbpics_list_audio_json(strbuf_t *sb) { return list_json(sb, 1); }
 int usbpics_list_font_json(strbuf_t *sb) { return list_json(sb, 2); }
+int usbpics_list_video_json(strbuf_t *sb) { return list_json(sb, 3); }
 
 int usbpics_read_font(const char *path, unsigned char **buf, size_t *len) {
   *buf = NULL;

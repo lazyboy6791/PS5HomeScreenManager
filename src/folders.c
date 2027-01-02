@@ -1,3 +1,4 @@
+#include "bigthread.h"
 #include "folders.h"
 #include "sysredirect.h"
 #include <sys/time.h>
@@ -33,6 +34,37 @@ void folders_hold(int on) {
 }
 
 int folders_busy(void) { return g_busy > 0; }
+
+/* The repair limit: a folder tile two repairs in a row didn't register is not repaired again until HSM starts again,
+ * so a console that doesn't take it can't be put through an install (and a home screen restart) over and over. */
+static struct { char id[16]; int fails; } g_rep[FOLDER_MAX];
+static int g_nrep;
+int folders_gave_up(const char *tid) {
+  for (int i = 0; i < g_nrep; i++)
+    if (!strcmp(g_rep[i].id, tid)) return g_rep[i].fails >= 2;
+  return 0;
+}
+static void repair_failed(const char *tid) {
+  int i = 0;
+  while (i < g_nrep && strcmp(g_rep[i].id, tid)) i++;
+  if (i == g_nrep) {
+    if (g_nrep >= FOLDER_MAX) return;
+    snprintf(g_rep[g_nrep].id, sizeof(g_rep[0].id), "%s", tid);
+    g_rep[g_nrep++].fails = 0;
+  }
+  if (++g_rep[i].fails == 2)
+    hh_log("folder repair: %s still isn't registered after 2 repairs; it isn't repaired again until Home Screen Manager starts again", tid);
+}
+
+static char g_swept_ids[16][16];
+static int g_nswept, g_sweep_ran;
+int folders_sweep_ran(void) { return __atomic_load_n(&g_sweep_ran, __ATOMIC_ACQUIRE); }
+int folders_swept_ids(char (*out)[16], int max) {
+  int n = __atomic_load_n(&g_nswept, __ATOMIC_ACQUIRE);
+  if (n > max) n = max;
+  for (int i = 0; i < n; i++) memcpy(out[i], g_swept_ids[i], 16);
+  return n;
+}
 
 static long now_ms(void) {
   struct timespec t;
@@ -341,7 +373,37 @@ static int tile_category(hh_t *h, const char *tid) {
  * gameIntent); of the five ways tried, this one was kept (Games tab, no buttons, no moving). A folder of the Games tab is
  * written with the Media Gallery's category (67108864): the tile stays in the Games tab and has no buttons, the folder can
  * still be entered. A folder of the Media tab keeps 65536 (and has its Start button). */
-static int param_cat(hh_t *h, const char *tid) { return tile_category(h, tid) == 0 ? 67108864 : 65536; }
+/* The way a folder tile is handed to the console: 0 to 5, the tile file (way % 3) and the install (way / 3).
+ * Tile files: 0 today's (Breeze 1.9 fields, the Media Gallery's category for a Games tab folder), 1 the same with
+ * category 0 (as before 2.4), 2 the Media Gallery test tile (its category, attributes 0, no game launch entry).
+ * Install: 0 with HSM's cover over the apps folder, 1 without it. 0 is the normal way. On a console that doesn't
+ * register a folder tile that way, HSM tries the others once and keeps the one that works (install_way.txt in the
+ * data folder). Nobody knows which firmware handles which way, so it is found out on the console itself. */
+static int g_way = -1;
+static int way_now(void) {
+  if (g_way < 0) {
+    char p[600];
+    snprintf(p, sizeof(p), "%s/install_way.txt", F.data_dir);
+    FILE *f = fopen(p, "r");
+    g_way = 0;
+    if (f) {
+      if (fscanf(f, "%d", &g_way) != 1 || g_way < 0 || g_way > 5) g_way = 0;
+      fclose(f);
+    }
+  }
+  return g_way;
+}
+static const char *way_name(int w) {
+  static const char *n[6] = {"the normal way", "with category 0", "as the Media Gallery test tile", "without the cover",
+                             "with category 0, without the cover", "as the Media Gallery test tile, without the cover"};
+  return w >= 0 && w < 6 ? n[w] : n[0];
+}
+static int way_tile(void) { return way_now() % 3; }
+static int way_nocover(int w) { return w / 3; }
+static int param_cat(hh_t *h, const char *tid) {
+  if (tile_category(h, tid) != 0) return 65536;
+  return way_tile() == 1 ? 0 : 67108864;
+}
 
 static int write_param(hh_t *h, const char *tid, const char *name, const char *path) {
   strbuf_t pj;
@@ -351,11 +413,12 @@ static int write_param(hh_t *h, const char *tid, const char *name, const char *p
   sb_puts(&pj, "  \"ageLevel\": {\n    \"default\": 0\n  },\n");
   sb_printf(&pj, "  \"applicationCategoryType\": %d,\n", cat);
   sb_puts(&pj, "  \"applicationDrmType\": \"free\",\n");
-  sb_printf(&pj, "  \"attribute\": %ld,\n  \"attribute2\": 0,\n  \"attribute3\": %ld,\n", 1644167168L, 1048576L);
+  int mg = cat == 67108864 && way_tile() == 2; /* the Media Gallery test tile */
+  sb_printf(&pj, "  \"attribute\": %ld,\n  \"attribute2\": 0,\n  \"attribute3\": %ld,\n", mg ? 0L : 1644167168L, mg ? 0L : 1048576L);
   sb_printf(&pj, "  \"conceptId\": \"%s\",\n", tid + 4);
   sb_printf(&pj, "  \"contentBadgeType\": %d,\n", 1);
   sb_printf(&pj, "  \"contentId\": \"UP9000-%s_00-HSMFOLDER0000001\",\n  \"contentVersion\": \"01.000.000\",\n  \"downloadDataSize\": %d,\n", tid, 256);
-  sb_puts(&pj, "  \"gameIntent\": {\n    \"permittedIntents\": [\n      {\n        \"intentType\": \"launchActivity\"\n      }\n    ]\n  },\n");
+  if (!mg) sb_puts(&pj, "  \"gameIntent\": {\n    \"permittedIntents\": [\n      {\n        \"intentType\": \"launchActivity\"\n      }\n    ]\n  },\n");
   /* test: the media hub link in the tile's own file, so the console creates a Games tab folder with its name and Start
    * button (the link it has in app.db is hubAppUri, in appinfo.db HUBAPP_URI; which name param.json uses is not known) */
   if (cat == 67108864) {
@@ -911,16 +974,80 @@ void folders_log_delete_state(hh_t *h, const char *label) {
          tid, label, ic, ci, cm, ct, stat(dir, &sb) == 0 ? "yes" : "no", mp[0] && stat(mp, &sb) == 0 ? "yes" : "no");
 }
 
+/* a title's name from its own files (read-only): param.json's first titleName, or TITLE in param.sfo */
+static void app_name(const char *tid, char *out, size_t n) {
+  char p[600];
+  out[0] = 0;
+  snprintf(p, sizeof(p), "%s/%s/sce_sys/param.json", F.app_dir, tid);
+  FILE *f = fopen(p, "rb");
+  if (f) {
+    char buf[16384];
+    size_t len = fread(buf, 1, sizeof(buf) - 1, f);
+    fclose(f);
+    buf[len] = 0;
+    char *k = strstr(buf, "\"titleName\"");
+    char *q = k ? strchr(k + 11, '"') : NULL;
+    if (q) {
+      q++;
+      size_t i = 0;
+      while (q[i] && q[i] != '"' && i + 1 < n) {
+        out[i] = q[i];
+        i++;
+      }
+      out[i] = 0;
+      if (out[0]) return;
+    }
+  }
+  snprintf(p, sizeof(p), "%s/%s/sce_sys/param.sfo", F.app_dir, tid);
+  f = fopen(p, "rb");
+  if (!f) return;
+  static unsigned char sfo[65536];
+  size_t len = fread(sfo, 1, sizeof(sfo), f);
+  fclose(f);
+  if (len < 20 || memcmp(sfo, "\0PSF", 4)) return;
+  uint32_t kt = sfo[8] | sfo[9] << 8 | sfo[10] << 16 | (uint32_t)sfo[11] << 24;
+  uint32_t dt = sfo[12] | sfo[13] << 8 | sfo[14] << 16 | (uint32_t)sfo[15] << 24;
+  uint32_t ne = sfo[16] | sfo[17] << 8 | sfo[18] << 16 | (uint32_t)sfo[19] << 24;
+  for (uint32_t i = 0; i < ne && 20 + i * 16 + 16 <= len; i++) {
+    const unsigned char *x = sfo + 20 + i * 16;
+    uint32_t ko = x[0] | x[1] << 8, dl = x[4] | x[5] << 8 | x[6] << 16 | (uint32_t)x[7] << 24;
+    uint32_t dof = x[12] | x[13] << 8 | x[14] << 16 | (uint32_t)x[15] << 24;
+    if (kt + ko + 6 > len || dt + dof + dl > len) break;
+    if (!memcmp(sfo + kt + ko, "TITLE", 6)) {
+      size_t c = dl < n - 1 ? dl : n - 1;
+      memcpy(out, sfo + dt + dof, c);
+      out[c] = 0;
+      for (size_t j = 0; j < c; j++)
+        if (out[j] == '\n' || out[j] == '\r') out[j] = ' ';
+      return;
+    }
+  }
+}
+
 void folders_log_leftovers(hh_t *h, const char *label) {
   char list[600] = "";
   int n = 0, shown = 0;
   DIR *d = opendir(F.app_dir);
   if (!d) return;
+  /* at start-up also every one of them with its name in leftover_apps.txt (read-only): titles whose files are
+   * still in the apps folder come back as tiles whenever a tool has the console register games again */
+  FILE *lf = NULL;
+  if (!strcmp(label, "start-up")) {
+    char lp[400];
+    snprintf(lp, sizeof(lp), "%s/leftover_apps.txt", F.data_dir);
+    lf = fopen(lp, "w");
+    if (lf) fprintf(lf, "Folders in the apps folder without a tile on the home screen (read-only list, made at start-up):\n");
+  }
   struct dirent *e;
   while ((e = readdir(d))) {
     if (e->d_name[0] == '.' || !hh_valid_tid(e->d_name)) continue;
     if (tile_present(h, e->d_name)) continue;
     n++;
+    if (lf) {
+      char nm[200];
+      app_name(e->d_name, nm, sizeof(nm));
+      fprintf(lf, "%s  %s\n", e->d_name, nm[0] ? nm : "(no name found)");
+    }
     size_t l = strlen(list);
     if (l + strlen(e->d_name) + 2 < sizeof(list)) {
       snprintf(list + l, sizeof(list) - l, "%s%s", l ? " " : "", e->d_name);
@@ -929,6 +1056,45 @@ void folders_log_leftovers(hh_t *h, const char *label) {
   }
   closedir(d);
   hh_log("%s: %d folder(s) in the apps folder without a tile in app.db%s%s", label, n, n ? ": " : "", list);
+  int empty = 0;
+  if (lf) {
+    /* the other way round: tiles with nothing behind them (no folder where the tile says its files are, or none in
+     * the apps folder): old entries a tool's registering brought back as empty tiles. Not our folder tiles, not the
+     * console's own (NPXS), read-only. */
+    /* every tile the console keeps: its content list and each user's own home screen list (an empty tile can be in
+     * a user's list only) */
+    int has_path = col_exists(h, "tbl_contentinfo", "metaDataPath");
+    char sql[2000];
+    snprintf(sql, sizeof(sql), "SELECT titleId, titleName, %s FROM main.tbl_contentinfo", has_path ? "metaDataPath" : "NULL");
+    for (int u = 0; u < h->nusers; u++) {
+      char t[80];
+      snprintf(t, sizeof(t), "tbl_iconinfo_%s", h->users[u]);
+      if (!table_exists(h, t)) continue;
+      size_t l = strlen(sql);
+      snprintf(sql + l, sizeof(sql) - l, " UNION SELECT titleId, titleName, NULL FROM main.\"%s\" WHERE titleId NOT IN (SELECT titleId FROM main.tbl_contentinfo)", t);
+    }
+    sqlite3_stmt *q = prep(h, sql);
+    while (q && sqlite3_step(q) == SQLITE_ROW) {
+      const char *tid = (const char *)sqlite3_column_text(q, 0), *nm = (const char *)sqlite3_column_text(q, 1);
+      const char *mp = (const char *)sqlite3_column_text(q, 2);
+      if (!tid || !hh_valid_tid(tid) || !strncmp(tid, "NPXS", 4) || folders_is_folder(tid)) continue;
+      char dir[600];
+      struct stat sb;
+      if (mp && *mp) {
+        snprintf(dir, sizeof(dir), "%s", mp);
+        char *e2 = strstr(dir, "/sce_sys");
+        if (e2) *e2 = 0;
+      } else
+        snprintf(dir, sizeof(dir), "%s/%s", F.app_dir, tid);
+      if (stat(dir, &sb) == 0) continue;
+      if (!empty) fprintf(lf, "\nTiles on the home screen with nothing behind them (no folder at %s or where the tile says):\n", F.app_dir);
+      fprintf(lf, "%s  %s  (looked for %s)\n", tid, nm && *nm ? nm : "(no name)", dir);
+      empty++;
+    }
+    if (q) sqlite3_finalize(q);
+    fclose(lf);
+    if (n || empty) hh_log("%s: the list with their names is in leftover_apps.txt (%d tile(s) with nothing behind them)", label, empty);
+  }
   (void)shown;
 }
 
@@ -973,7 +1139,54 @@ int folders_take_soft_ok(void) {
   return v;
 }
 
+/* A folder tile the console didn't take: the other ways, each once per run, the first that works is kept. */
+static int g_ways_tried; /* the ways tried in this run that didn't work (bits 1 << way) */
+static int write_tile(hh_t *h, const char *tid);
+static int install_other_ways(hh_t *h, const char *tid) {
+  int was = way_now();
+  if (!(g_ways_tried & (1 << was))) {
+    /* the same way once more first: a tile the console missed once (another tool busy at the same time) must not
+     * change how folders are installed on this console */
+    g_ways_tried |= 1 << was;
+    int err = plat_app_install(tid, F.app_dir);
+    for (int waited = 0; !err && waited < 40 && !tile_present(h, tid); waited++) usleep(200000);
+    if (tile_present(h, tid)) {
+      g_ways_tried &= ~(1 << was);
+      return 1;
+    }
+  }
+  static const int order[6] = {1, 2, 3, 4, 5, 0};
+  for (int k = 0; k < 6; k++) {
+    int w = order[k];
+    if (g_ways_tried & (1 << w)) continue;
+    g_ways_tried |= 1 << w;
+    g_way = w;
+    plat_install_set_nocover(way_nocover(w));
+    if (write_tile(h, tid)) continue;
+    int err = plat_app_install(tid, F.app_dir);
+    int waited = 0;
+    for (; !err && waited < 40 && !tile_present(h, tid); waited++) usleep(200000);
+    if (tile_present(h, tid)) {
+      char p[600];
+      snprintf(p, sizeof(p), "%s/install_way.txt", F.data_dir);
+      FILE *f = fopen(p, "w");
+      if (f) {
+        fprintf(f, "%d\n", w);
+        fclose(f);
+      }
+      hh_log("folder install: %s wasn't registered %s, it is %s: used for folders on this console from now on", tid, way_name(was), way_name(w));
+      return 1;
+    }
+  }
+  g_way = was;
+  plat_install_set_nocover(way_nocover(was));
+  write_tile(h, tid);
+  hh_log("folder install: %s isn't registered by this console in any of the ways HSM knows", tid);
+  return 0;
+}
+
 static int install_tile_inner(hh_t *h, const char *tid, char *note, size_t notesz) {
+  plat_install_set_nocover(way_nocover(way_now()));
   if (write_tile(h, tid)) {
     hh_log("folder %s: writing tile files failed: %s", tid, h->err);
     return -1;
@@ -1011,6 +1224,7 @@ static int install_tile_inner(hh_t *h, const char *tid, char *note, size_t notes
   int waited = 0;
   for (; waited < 40 && !tile_present(h, tid); waited++) usleep(200000);
   hh_log("folder %s: tile in app.db=%d after %d ms", tid, tile_present(h, tid), waited * 200);
+  if (!tile_present(h, tid)) install_other_ways(h, tid);
   if (!tile_present(h, tid)) {
     if (note) snprintf(note, notesz, "The tile was installed but hasn't appeared yet. Restart the PS5 if it doesn't show up.");
     return 0;
@@ -1043,7 +1257,7 @@ static int install_tile(hh_t *h, const char *tid, char *note, size_t notesz) {
   snprintf(wa.tid, sizeof(wa.tid), "%s", tid);
   pthread_t wt;
   if (g_tiles_cb) g_tiles_cb(tid, 0);
-  int watching = g_watch_run && pthread_create(&wt, NULL, watch_thread, &wa) == 0;
+  int watching = g_watch_run && hh_thread(&wt, watch_thread, &wa, HH_STACK_MID) == 0;
   int rc = install_tile_inner(h, tid, note, notesz);
   if (watching) {
     wa.stop = 1;
@@ -1117,6 +1331,7 @@ int folders_install_pending(hh_t *h) {
   t_npend = 0;
   if (n == 0) return 0;
   hh_log("folders: registering %d folder tile(s) with one install", n);
+  plat_install_set_nocover(way_nocover(way_now()));
   wait_for_other_tools();
   log_install_state(h, ids[0]);
   long t0 = now_ms();
@@ -1135,6 +1350,7 @@ int folders_install_pending(hh_t *h) {
       hh_log("folders: %s was not picked up, installing it by itself: 0x%08X", ids[i], (unsigned)e2);
       for (waited = 0; !e2 && waited < 40 && !tile_present(h, ids[i]); waited++) usleep(200000);
     }
+    if (!tile_present(h, ids[i])) install_other_ways(h, ids[i]);
     if (!tile_present(h, ids[i])) {
       bad++;
       hh_log("folders: %s is not in app.db after the install", ids[i]);
@@ -1452,7 +1668,7 @@ static void folder_json(hh_t *h, const char *tid, strbuf_t *sb) {
   sb_printf(sb, ",\"recent\":%lld", frecent);
   sb_puts(sb, ",\"page_own\":");
   folders_page_json(h, tid, sb);
-  sb_printf(sb, ",\"installed\":%s,\"items\":[", tile_present(h, tid) ? "true" : "false");
+  sb_printf(sb, ",\"installed\":%s,\"notreg\":%s,\"items\":[", tile_present(h, tid) ? "true" : "false", folders_gave_up(tid) ? "true" : "false");
 
   st = prep(h, "SELECT title_id FROM hh.folder_items WHERE folder=?1 ORDER BY pos");
   int first = 1;
@@ -2227,6 +2443,10 @@ static int reapply_impl(hh_t *h, int *fixed, int patient, long quiet) {
   char missing[FOLDER_MAX];
   int nmiss = 0;
   for (int i = 0; i < n; i++) {
+    if (folders_gave_up(ids[i])) { /* two repairs didn't register it: not tried again in this run */
+      missing[i] = 0;
+      continue;
+    }
     char p[500];
     struct stat sb;
     snprintf(p, sizeof(p), "%s/%s/sce_sys/param.json", F.app_dir, ids[i]);
@@ -2294,6 +2514,8 @@ static int reapply_impl(hh_t *h, int *fixed, int patient, long quiet) {
   }
   folders_defer_install(0);
   folders_install_pending(h);
+  for (int i = 0; i < n; i++)
+    if (missing[i] && !tile_present(h, ids[i])) repair_failed(ids[i]);
   return 0;
 }
 
@@ -2385,7 +2607,13 @@ int folders_sweep_orphans(hh_t *h, int *removed) {
            tile_present(h, cand[i]) ? "yes" : "no");
     if (had_tile) g_sweep_tiles++; /* it was on the home screen: that needs a redraw */
     (*removed)++;
+    int ns = __atomic_load_n(&g_nswept, __ATOMIC_ACQUIRE);
+    if (ns < 16) {
+      snprintf(g_swept_ids[ns], sizeof(g_swept_ids[0]), "%s", cand[i]);
+      __atomic_store_n(&g_nswept, ns + 1, __ATOMIC_RELEASE);
+    }
   }
+  __atomic_store_n(&g_sweep_ran, 1, __ATOMIC_RELEASE);
   return 0;
 }
 

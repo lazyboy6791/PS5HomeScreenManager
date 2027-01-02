@@ -1,3 +1,4 @@
+#include "bigthread.h"
 #include "launch.h"
 
 #include <pthread.h>
@@ -187,6 +188,22 @@ static void *worker(void *arg) {
   uint32_t app_id = 0;
   int rc = plat_launch_app(a.tid, &app_id);
   hh_log("launch %s -> 0x%08X (app %08x)", a.tid, (unsigned)rc, app_id);
+  if (((unsigned)rc == LNC_ERR_KILL_NEEDED || (unsigned)rc == LNC_ERR_SUSPEND_NEEDED) && !a.close_running) {
+    /* The console says another game has to close first. It may be closing right now (the user just quit it):
+     * watch for up to 2 s, and once nothing is running any more start this one without asking. */
+    int gone = 0;
+    for (int i = 0; i < 8 && !gone; i++) {
+      usleep(250 * 1000);
+      char rt[64] = "";
+      uint32_t rid = 0;
+      gone = plat_running_game(rt, sizeof(rt), &rid) != 0 || !rt[0];
+    }
+    if (gone) {
+      app_id = 0;
+      rc = plat_launch_app(a.tid, &app_id);
+      hh_log("launch %s: the other game had just closed, started again -> 0x%08X (app %08x)", a.tid, (unsigned)rc, app_id);
+    }
+  }
 
   char msg[300];
   if (rc == 0 || (unsigned)rc == LNC_ERR_ALREADY_RUNNING) {
@@ -251,7 +268,7 @@ int launch_start(const char *tid, const char *name, int close_running) {
   pthread_mutex_unlock(&J.mx);
 
   pthread_t t;
-  if (pthread_create(&t, NULL, worker, a) != 0) {
+  if (hh_thread(&t, worker, a, HH_STACK_MID) != 0) {
     free(a);
     finish("error", NULL, "Couldn't start a worker thread.", 0, NULL);
     return job;

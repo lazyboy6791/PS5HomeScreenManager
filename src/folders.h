@@ -67,6 +67,11 @@ int  folders_preview(hh_t *h, const char *items_csv, const char *color, int styl
  * console's installer can take about 90 seconds, and the background repair of
  * folder tiles waits for it. */
 int  folders_busy(void);
+/* the folder tiles the leftover clean-up removed in this run (no folder of ours behind them), for the read-only look
+ * at start-up that says where the console still keeps them; returns how many */
+int  folders_swept_ids(char (*out)[16], int max);
+int  folders_sweep_ran(void); /* 1 once the clean-up has looked at least once */
+int  folders_gave_up(const char *tid); /* 1 once two repairs didn't register this folder's tile (until HSM starts again) */
 /* The folder cover (automatic picture): random games, random colour and random layout, each on or off, and the timer
  * in minutes (0: every time). *changed is 1 if a setting changed. */
 int  folders_cover_set(hh_t *h, const char *tid, int on, int rcolor, int rstyle, int every, int *changed);

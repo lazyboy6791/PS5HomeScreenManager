@@ -28,6 +28,7 @@
 #include <sys/types.h>
 #include <sys/user.h>
 #include <unistd.h>
+#include <pthread.h>
 
 #include <ps5/kernel.h>
 
@@ -75,16 +76,38 @@ int sceAppInstUtilTerminate(void);
 int sceAppInstUtilAppInstallAll(void *);
 int sceAppInstUtilAppUnInstall(const char *);
 
+/* A console call looked up by name, once per run: the result (found or not) is kept, so the lookup never runs again,
+ * not even during an install. The lookup copies the library's list of calls and reads it; a crash in it was seen
+ * during the console's install of all apps (30 Dec 2026), when HSM still looked up a call every second. */
+static pthread_mutex_t g_sym_mu = PTHREAD_MUTEX_INITIALIZER;
+static void *sym_once(const char *lib, const char *name) {
+  static struct { const char *lib, *name; void *p; } kept[48];
+  static int nkept;
+  void *r = NULL;
+  pthread_mutex_lock(&g_sym_mu);
+  for (int i = 0; i < nkept; i++)
+    if (!strcmp(kept[i].lib, lib) && !strcmp(kept[i].name, name)) {
+      r = kept[i].p;
+      pthread_mutex_unlock(&g_sym_mu);
+      return r;
+    }
+  uint32_t h = 0;
+  if (kernel_dynlib_handle(-1, lib, &h) == 0) {
+    intptr_t p = kernel_dynlib_dlsym(-1, h, name);
+    if (p != 0 && p != -1) r = (void *)p;
+  }
+  if (nkept < (int)(sizeof(kept) / sizeof(kept[0]))) { /* the names are fixed strings in this file */
+    kept[nkept].lib = lib;
+    kept[nkept].name = name;
+    kept[nkept++].p = r;
+  }
+  pthread_mutex_unlock(&g_sym_mu);
+  return r;
+}
+
 /* Launcher calls that are looked up at run time: a payload that links a
  * function the firmware doesn't export fails to load at all. */
-static void *sysfn(const char *name) {
-  static uint32_t handle;
-  static int have = -1;
-  if (have < 0) have = kernel_dynlib_handle(-1, "libSceSystemService.sprx", &handle) == 0;
-  if (!have) return NULL;
-  intptr_t p = kernel_dynlib_dlsym(-1, handle, name);
-  return (p == 0 || p == -1) ? NULL : (void *)p;
-}
+static void *sysfn(const char *name) { return sym_once("libSceSystemService.sprx", name); }
 
 static int valid_app_id(int id) {
   return id != 0 && id != -1 && !((uint32_t)id & 0x80000000u);
@@ -120,6 +143,71 @@ void plat_notify(const char *fmt, ...) {
 
 int plat_launch_browser(const char *url) {
   return sceSystemServiceLaunchWebBrowser(url, 0) == 0 ? 0 : -1;
+}
+
+/* The shell's helper library: looked up (and loaded if needed) once at the start, like the registry library, never
+ * linked: a payload that links a library the firmware doesn't give it doesn't start at all. */
+typedef struct { uint32_t size, user_id; } shell_uri_param_t;
+static int (*g_shell_launch_uri)(const char *uri, shell_uri_param_t *param);
+extern int sceKernelLoadStartModule(const char *, size_t, const void *, uint32_t, void *, int *) __attribute__((weak));
+
+int plat_shell_init(char *out, size_t n) {
+  uint32_t h = 0;
+  char how[96] = "already loaded";
+  if (kernel_dynlib_handle(-1, "libSceShellUIUtil.sprx", &h) != 0) {
+    /* the same folders, in the same order, as the SDK's own loader searches for a library */
+    static const char *const dirs[] = {"/system/priv/lib", "/system/common/lib", "/system_ex/priv_ex/lib", "/system_ex/common_ex/lib"};
+    char path[96], tried[200] = "";
+    int found = 0;
+    for (size_t i = 0; i < sizeof(dirs) / sizeof(dirs[0]) && !found; i++) {
+      struct stat st;
+      snprintf(path, sizeof(path), "%s/libSceShellUIUtil.sprx", dirs[i]);
+      if (stat(path, &st) != 0) continue;
+      int mod = sceKernelLoadStartModule ? sceKernelLoadStartModule(path, 0, NULL, 0, NULL, NULL) : -1;
+      if (kernel_dynlib_handle(-1, "libSceShellUIUtil.sprx", &h) == 0) {
+        snprintf(how, sizeof(how), "loaded from %s", dirs[i]);
+        found = 1;
+      } else {
+        size_t l = strlen(tried);
+        snprintf(tried + l, sizeof(tried) - l, "%s%s gave 0x%x", l ? ", " : "", dirs[i], (unsigned)mod);
+      }
+    }
+    if (!found) {
+      if (tried[0]) snprintf(out, n, "can't be loaded (%s), folders close the old way", tried);
+      else snprintf(out, n, "not in any of the system library folders, folders close the old way");
+      return -1;
+    }
+  }
+  intptr_t pi = kernel_dynlib_dlsym(-1, h, "sceShellUIUtilInitialize"), pl = kernel_dynlib_dlsym(-1, h, "sceShellUIUtilLaunchByUri");
+  if (!pi || pi == -1 || !pl || pl == -1) {
+    snprintf(out, n, "%s, but its calls aren't found, folders close the old way", how);
+    return -1;
+  }
+  int rc = ((int (*)(void))pi)();
+  if (rc != 0) {
+    snprintf(out, n, "%s, but it can't be started (0x%08x), folders close the old way", how, (unsigned)rc);
+    return -1;
+  }
+  g_shell_launch_uri = (int (*)(const char *, shell_uri_param_t *))pl;
+  snprintf(out, n, "%s, folders close through the home screen", how);
+  return 0;
+}
+
+/* gives the shell a link, as if the user in front had chosen it */
+static int shell_link(const char *uri) {
+  int user = -1;
+  if (!g_shell_launch_uri) return -1;
+  if (sceUserServiceGetForegroundUser(&user) != 0 || user <= 0) return -1;
+  shell_uri_param_t p = { sizeof(p), (uint32_t)user };
+  return g_shell_launch_uri(uri, &p);
+}
+
+int plat_go_home(void) { return shell_link("pshomeui:navigateToHome?bootCondition=psButton"); }
+
+int plat_show_game(const char *title_id) {
+  char uri[40];
+  snprintf(uri, sizeof(uri), "psgm:play?id=%s", title_id);
+  return shell_link(uri);
 }
 
 void plat_describe_mount(const char *path, char *out, size_t n) {
@@ -304,6 +392,14 @@ int plat_foreground_user_name(char *buf, size_t n) {
   return plat_user_name((unsigned)user, buf, n);
 }
 
+int plat_foreground_user_id(int *id) {
+  *id = -1;
+  int user = -1, rc = sceUserServiceGetForegroundUser(&user);
+  if (rc != 0) return rc;
+  *id = user;
+  return 0;
+}
+
 int plat_launch_app(const char *title_id, uint32_t *app_id) {
   *app_id = 0;
   int user = 0;
@@ -394,10 +490,18 @@ int plat_system_lang(int *out) {
  * are the ones ProsperoMgr uses (slot n adds (n-1) * 65536). */
 extern int sceKernelLoadStartModule(const char *, size_t, const void *, uint32_t, void *, int *) __attribute__((weak));
 
+static int g_reg_loaded_early;
+void plat_preload_libs(void) {
+  uint32_t h = 0;
+  if (kernel_dynlib_handle(-1, "libSceRegMgr.sprx", &h) == 0) return;
+  if (sceKernelLoadStartModule) sceKernelLoadStartModule("/system/common/lib/libSceRegMgr.sprx", 0, NULL, 0, NULL, NULL);
+  g_reg_loaded_early = kernel_dynlib_handle(-1, "libSceRegMgr.sprx", &h) == 0;
+}
+
 int plat_registry_look(char *out, size_t n) {
   out[0] = '\0';
   uint32_t h = 0;
-  const char *how = "already loaded";
+  const char *how = g_reg_loaded_early ? "loaded at start" : "already loaded";
   if (kernel_dynlib_handle(-1, "libSceRegMgr.sprx", &h) != 0) {
     int mod = sceKernelLoadStartModule ? sceKernelLoadStartModule("/system/common/lib/libSceRegMgr.sprx", 0, NULL, 0, NULL, NULL) : -1;
     if (kernel_dynlib_handle(-1, "libSceRegMgr.sprx", &h) != 0) {
@@ -433,8 +537,9 @@ int plat_registry_look(char *out, size_t n) {
     int rf = get_int(125831168 + off, &flags);
     int signin = -1; /* the sign-in flag, for testing the fake sign-in */
     get_int(125874185 + off, &signin);
-    l += (size_t)snprintf(out + l, n - l, " slot %d %s: account %02x%02x%02x%02x%02x%02x%02x%02x, type '%s', flags %d, signed in %d", slot, name,
-                          id[0], id[1], id[2], id[3], id[4], id[5], id[6], id[7], type, flags, signin);
+    char as[32]; /* no profile name and only the last digits of the ID: the log may be shared */
+    hh_account_str(as, sizeof(as), id);
+    l += (size_t)snprintf(out + l, n - l, " slot %d: %s, type '%s', flags %d, signed in %d", slot, as, type, flags, signin);
     if (ri || rt || rf) l += (size_t)snprintf(out + l, n - l, " (refused: 0x%x 0x%x 0x%x)", (unsigned)ri, (unsigned)rt, (unsigned)rf);
     if (l < n) l += (size_t)snprintf(out + l, n - l, ";");
     shown++;
@@ -447,15 +552,28 @@ int plat_registry_look(char *out, size_t n) {
  * through the same library calls; nothing else in the registry is touched. */
 static int reg_calls(intptr_t *f) {
   static const char *names[6] = {"sceRegMgrGetStr", "sceRegMgrGetBin", "sceRegMgrGetInt", "sceRegMgrSetStr", "sceRegMgrSetBin", "sceRegMgrSetInt"};
+  static intptr_t kept[6];
+  static int have; /* found once: kept for the rest of the run */
+  if (__atomic_load_n(&have, __ATOMIC_ACQUIRE)) {
+    memcpy(f, kept, sizeof(kept));
+    return 0;
+  }
   uint32_t h = 0;
   if (kernel_dynlib_handle(-1, "libSceRegMgr.sprx", &h) != 0) {
     if (sceKernelLoadStartModule) sceKernelLoadStartModule("/system/common/lib/libSceRegMgr.sprx", 0, NULL, 0, NULL, NULL);
     if (kernel_dynlib_handle(-1, "libSceRegMgr.sprx", &h) != 0) return -1;
   }
+  pthread_mutex_lock(&g_sym_mu);
   for (int i = 0; i < 6; i++) {
     f[i] = kernel_dynlib_dlsym(-1, h, names[i]);
-    if (!f[i] || f[i] == -1) return -1;
+    if (!f[i] || f[i] == -1) {
+      pthread_mutex_unlock(&g_sym_mu);
+      return -1;
+    }
   }
+  memcpy(kept, f, sizeof(kept));
+  __atomic_store_n(&have, 1, __ATOMIC_RELEASE);
+  pthread_mutex_unlock(&g_sym_mu);
   return 0;
 }
 
@@ -543,7 +661,8 @@ int plat_fw_version(char *out, size_t n) {
   return 0;
 }
 
-int plat_shellui_pid(void) {
+/* 0 when no process has this name, -1 when the list can't be read */
+static int pid_by_name(const char *name) {
   int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PROC, 0};
   size_t size = 0;
   if (sysctl(mib, 4, NULL, &size, NULL, 0) || !size) return -1;
@@ -558,12 +677,16 @@ int plat_shellui_pid(void) {
   for (char *p = buf; p + sizeof(int) <= buf + size;) {
     struct kinfo_proc *ki = (struct kinfo_proc *)p;
     if (ki->ki_structsize <= 0) break;
-    if (strcmp(ki->ki_comm, "SceShellUI") == 0) target = ki->ki_pid;
+    if (strcmp(ki->ki_comm, name) == 0) target = ki->ki_pid;
     p += ki->ki_structsize;
   }
   free(buf);
   return (int)target;
 }
+
+int plat_shellui_pid(void) { return pid_by_name("SceShellUI"); }
+
+int plat_browser_open(void) { return pid_by_name("SceNKWebProcess") > 0; }
 
 int plat_reload_shellui(void) {
   int target = plat_shellui_pid();
@@ -581,12 +704,7 @@ static int g_http_ctx = -1;
 static const char *g_http_step = ""; /* where a failed request stopped, for the log */
 
 /* functions of the HTTP library that may be missing from the link stubs, found by name when they are needed */
-static void *http2_sym(const char *name) {
-  uint32_t h;
-  if (kernel_dynlib_handle(-1, "libSceHttp2.sprx", &h) != 0) return NULL;
-  intptr_t p = kernel_dynlib_dlsym(-1, h, name);
-  return (p != 0 && p != -1) ? (void *)p : NULL;
-}
+static void *http2_sym(const char *name) { return sym_once("libSceHttp2.sprx", name); }
 
 /* time limits, so that a changed network can't leave a request waiting for ever (microseconds) */
 static void http_timeouts(int id) {
@@ -965,6 +1083,9 @@ int plat_app_install(const char *title_id, const char *app_dir) {
   return plat_app_install_many((const char (*)[16])one, 1, app_dir);
 }
 
+static int g_nocover;
+void plat_install_set_nocover(int on) { g_nocover = on; }
+
 int plat_app_install_many(const char (*ids)[16], int nids, const char *app_dir) {
   const char *title_id = ids[0];
   long t0 = ms_now();
@@ -978,9 +1099,17 @@ int plat_app_install_many(const char (*ids)[16], int nids, const char *app_dir) 
    * firmware can't stop the whole payload from loading */
   int (*install_dir)(const char *, const char *, void *) = NULL;
   uint32_t handle;
-  int hrc = kernel_dynlib_handle(-1, "libSceAppInstUtil.sprx", &handle);
+  /* looked up at the first install only (see sym_once); later installs reuse what was found */
+  static int looked, k_hrc, k_by_code, k_by_name, k_ctl_code, k_ctl_name;
+  static void *k_install_dir;
+  pthread_mutex_lock(&g_sym_mu);
+  int hrc = looked ? k_hrc : kernel_dynlib_handle(-1, "libSceAppInstUtil.sprx", &handle);
   int by_code = 0, by_name = 0;
-  if (!hrc) {
+  if (looked) {
+    install_dir = k_install_dir;
+    by_code = k_by_code;
+    by_name = k_by_name;
+  } else if (!hrc) {
     /* 1. by its code (Wudg3Xe3heE is sceAppInstUtilAppInstallTitleDir) */
     install_dir = (void *)kernel_dynlib_resolve(-1, handle, "Wudg3Xe3heE");
     by_code = install_dir != NULL;
@@ -998,12 +1127,25 @@ int plat_app_install_many(const char (*ids)[16], int nids, const char *app_dir) 
   /* A control: the install-all function is known to exist (it is called below). If both of
    * these lookups find it, the lookups work on this firmware and a "not found" above is real. */
   int ctl_code = 0, ctl_name = 0;
-  if (!hrc) {
+  if (looked) {
+    ctl_code = k_ctl_code;
+    ctl_name = k_ctl_name;
+  } else if (!hrc) {
     intptr_t c1 = (intptr_t)kernel_dynlib_resolve(-1, handle, "+scQA5stvjs");
     intptr_t c2 = (intptr_t)kernel_dynlib_dlsym(-1, handle, "sceAppInstUtilAppInstallAll");
     ctl_code = c1 != 0 && c1 != -1;
     ctl_name = c2 != 0 && c2 != -1;
   }
+  if (!looked) {
+    looked = 1;
+    k_hrc = hrc;
+    k_install_dir = install_dir;
+    k_by_code = by_code;
+    k_by_name = by_name;
+    k_ctl_code = ctl_code;
+    k_ctl_name = ctl_name;
+  }
+  pthread_mutex_unlock(&g_sym_mu);
   hh_log("install %s: control lookup of sceAppInstUtilAppInstallAll, which is known to exist: by code %s, by name %s",
          title_id, ctl_code ? "found" : "not found", ctl_name ? "found" : "not found");
   hh_log("install %s: %s", title_id,
@@ -1013,7 +1155,9 @@ int plat_app_install_many(const char (*ids)[16], int nids, const char *app_dir) 
   snprintf(dir, sizeof(dir), "%s/", app_dir);
   long t2 = ms_now();
   int masked = 0;
-  if (!install_dir) {
+  if (!install_dir && g_nocover) {
+    hh_log("install %s: without the cover, the console sees every app (%d tile(s))", title_id, nids);
+  } else if (!install_dir) {
     masked = hh_mask_user_app(ids, nids, app_dir);
     hh_log("install %s: %s (%d tile(s))", title_id, masked ? "the console sees only the changed tile(s) for the install (fast way, as PS4 Mount does)"
                                                           : "could not show the console only these tiles, installing with everything visible", nids);

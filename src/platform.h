@@ -18,6 +18,16 @@ void plat_app_dir_state(char *out, size_t n);
 void plat_notify(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 /* Opens the PS5 web browser at url. Returns 0 on success. */
 int  plat_launch_browser(const char *url);
+/* The shell's helper library (going to the home screen, bringing a game to the front; idea by strongt1me): loaded once
+ * at the start, never linked, so a firmware without it changes nothing. Writes one line for the log. 0 = ready. */
+int  plat_shell_init(char *out, size_t n);
+/* Goes to the home screen like the PS button does; the console closes its web browser on the way. Can take a moment,
+ * so not on the menu server's thread. Returns the console's code (0 = accepted), -1 when the library isn't there. */
+int  plat_go_home(void);
+/* Brings the game that is already running to the front (the link its own tile has). Returns the same as plat_go_home. */
+int  plat_show_game(const char *title_id);
+/* 1 while the console's web browser is open */
+int  plat_browser_open(void);
 /* one line about the filesystem a path is on (type, device, read-only or writable) for the log; "" when unknown */
 void plat_describe_mount(const char *path, char *out, size_t n);
 /* the flags of the filesystem a path is on, as a short text (hex value and the main flags); "" when unknown */
@@ -31,6 +41,9 @@ int  plat_files_in_use(const char *prefix, char *out, size_t n);
 /* The console's language setting as the system reports it (a number). 0 on success, -1 if it can't be asked. */
 int  plat_system_lang(int *out);
 int  plat_registry_look(char *out, size_t n); /* read only: the account values of the user slots, for the log */
+/* Loads the system libraries HSM loads itself (the registry library) at the very start, before any thread runs:
+ * loading a library can hang on some firmware and then stops every thread (strongt1me's tip, 30 Dec 2026). */
+void plat_preload_libs(void);
 /* one user's account values (found by name): slot 1-16, account id (8 bytes as stored), type ("np" when activated), flags */
 int  plat_account_get(const char *uname, int *slot, unsigned char id[8], char *type, size_t tn, int *flags);
 int  plat_account_set(int slot, const unsigned char id[8], const char *type, int flags);
@@ -44,6 +57,7 @@ int  plat_get_ip(char *buf, size_t n);
 /* The console user's name for a user id (the number in a profile folder name, 0x1B82CFEC). 0 on success. */
 int  plat_user_name(unsigned user_id, char *buf, size_t n);
 int  plat_foreground_user_name(char *buf, size_t n); /* the name of the user who is signed in on the console */
+int  plat_foreground_user_id(int *id); /* that user's id (the number in tbl_iconinfo_<id>). 0 on success */
 /* Launcher (sceLncUtil) error codes Home Screen Manager handles itself. */
 #define LNC_ERR_NOT_INITIALIZED   0x80940001
 #define LNC_ERR_ALREADY_RUNNING   0x8094000c
@@ -76,6 +90,9 @@ int  plat_http_get(const char *url, unsigned char **out, size_t *out_len,
 int  plat_app_install(const char *title_id, const char *app_dir);
 /* The same for several tile folders at once (the console is shown only these, in one pass). */
 int  plat_app_install_many(const char (*ids)[16], int n, const char *app_dir);
+/* 1: the install leaves out HSM's cover over the apps folder (the console sees every app), for consoles that don't
+ * register a folder tile the normal way */
+void plat_install_set_nocover(int on);
 /* Removes a tile installed with plat_app_install. 0 on success. */
 int  plat_app_uninstall(const char *title_id);
 /* Something that changes every time the console starts (the boot time).

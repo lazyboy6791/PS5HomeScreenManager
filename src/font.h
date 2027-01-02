@@ -30,6 +30,7 @@ int  font_check(const unsigned char *data, size_t len, char *why, size_t whysz);
  * seen to work, the home screen is watched for 30 seconds: when it starts 3 times or more, or is gone for 15 seconds, the
  * console's own fonts are put back. */
 void font_shell_restarted(int old_pid);
+int  font_change_pending(void); /* a new font waits for the home screen restart that shows it */
 /* "" or the reason the fonts were put back by themselves (shown in the menu until the next font change) */
 void font_auto_note(char *out, size_t n);
 /* The system software version now (like 13.60), so a copy of the console's fonts made on another version is not put back blindly. */

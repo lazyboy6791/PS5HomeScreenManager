@@ -13,7 +13,7 @@ Ordner erstellen; eigene Schriften, Themes, Musik, Profilbilder, Kachelsymbole,<
 
 ![Platform Playstation 5](https://img.shields.io/badge/Platform-PlayStation%205-003791?style=flat&amp;logo=playstation)
 ![Tested on FW 13.60](https://img.shields.io/badge/tested-FW%2013.60-2ea44f)
-![Version 2.5](https://img.shields.io/badge/version-2.5-7a4bf2)
+![Version 2.6](https://img.shields.io/badge/version-2.6-7a4bf2)
 ![License GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-555)
 
 </div>
@@ -73,6 +73,7 @@ Ordner erstellen; eigene Schriften, Themes, Musik, Profilbilder, Kachelsymbole,<
    - **Jedes Spiel und jede App aus dem Menü starten, vom PC oder Handy aus**
    - **[Eigene Kacheln für PS Store, PS+ und Willkommen-Hub](#ps-store-ps-and-welcome-hub-tiles)**
    - **[Eigene Hintergründe für jede Kachel und jeden Ordner](#wallpapers)**
+   - **[Animierte Hintergründe](#animated-backgrounds)**
    - **[Eigenes Profilbild (Avatar)](#profile-pictures)**
    - **[Eigene Startbildschirm-Musik](#home-screen-music)**
    - **[Eigene Systemschrift](#system-font)**
@@ -137,14 +138,15 @@ Es gibt 2 Wege, Home Screen Manager zu installieren. Am besten nutzt du beide, m
 2. **Ordner- und Kacheloptionen**
 3. **Kacheln für PS Store, PS+ und Willkommen-Hub**
 4. **Hintergründe**
-5. **Profilbilder**
-6. **Startbildschirm-Musik**
-7. **Systemschrift**
-8. **Spielnamen bereinigen**
-9. **Startoptionen**
-10. **Update-Einstellungen**
-11. **Export & Import**
-12. **Erweiterte Einstellungen**
+5. **Animierte Hintergründe**
+6. **Profilbilder**
+7. **Startbildschirm-Musik**
+8. **Systemschrift**
+9. **Spielnamen bereinigen**
+10. **Startoptionen**
+11. **Update-Einstellungen**
+12. **Export & Import**
+13. **Erweiterte Einstellungen**
 
 Die Liste **Sprache** oben, unter der Schaltfläche Heller Modus, zeigt das Menü, die Ordnerseiten und die Benachrichtigungen auf der Konsole auf Englisch, Deutsch, Französisch, Spanisch, Portugiesisch, Italienisch oder Türkisch. **Wie die Konsole** (die Vorgabe) folgt der Sprache, auf die die PS5 eingestellt ist; eine Sprache ohne Liste zeigt Englisch. Das Log bleibt auf Englisch.
 
@@ -184,6 +186,27 @@ Das Bild wird für jedes Dateiformat einmal umgewandelt und das Ergebnis zwische
 **Standardhintergrund.** Unter **Hintergründe überschreiben, die ich schon gesetzt habe** gibt es noch eine Option: **Standardhintergrund der PS5 ändern**. Das ist die Haupt-Hintergrunddatei der Konsole (`bg_hub_default.dds.zst`, neben denen der Systemkacheln), das Bild, das jedes Spiel und jede App ohne eigenen Hintergrund zeigt, auch die, deren Einträge HSM nicht füllen kann. Hake es an und drücke Anwenden, um dort dein Bild zu verwenden. Es funktioniert wie eine Systemkachel: Das Original wird aufbewahrt, **Original für die ausgewählten verwenden** (mit angehakter Option) oder **Original für alle verwenden** setzt es Byte für Byte zurück, und der Startbildschirm braucht eventuell einen Neustart, um es zu zeigen. Es erscheint nur, wenn die Konsole diese Datei hat.
 
 **Bilder der Systemkacheln.** Das Bild von PlayStation Store, PlayStation Plus, Spielebibliothek, App-Bibliothek, Mediengalerie, Willkommen-Hub, TV & Video, Musik und Alle Apps kann im Editor wie das eines Spiels geändert werden (**Bearbeiten** neben der Kachel, nur dort, nicht beim Sammeländern). Diese Bilder sind Dateien der Konsole (`icon0.png` im eigenen Ordner der Kachel unter `/system_ex/rnps/apps` oder unter `/mnt/rnps/apps` auf Firmware, die eine Live-Kopie hält, die dann zuerst verwendet wird). Beim ersten Ändern einer Kachel wird ihre eigene Datei nach `/data/homescreenmanager/sysicon` kopiert, und **Original für die ausgewählten verwenden** (mit angehakter Option) oder **Original für alle verwenden** setzt sie Byte für Byte zurück (**Original für alle verwenden** deckt diese auch ab). Der Startbildschirm zeigt ein neues Bild nach seinem Neustart.
+
+<a name="animated-backgrounds"></a>
+## Animierte Hintergründe
+
+**Animierte Hintergründe** spielt ein Video als Hintergrund des Startbildschirms ab. Es ist [LiveShell](https://github.com/ZiZc3/LiveShell) von ZiZc3, eingebaut in Home Screen Manager (nur die Teile, die es braucht, mit ein paar Änderungen, siehe `third_party/animated_backgrounds`), sodass kein eigener Payload nötig ist.
+
+- **Videos.** Füge bis zu 20 MP4-Videos mit je bis zu 300 MB von einem PS5-USB-Laufwerk oder von deinem Handy oder PC hinzu. Jedes Video wird beim Hinzufügen geprüft: bis zu 1080p (1920x1080), H.264 bis Level 4.2 oder HEVC bis Level 4.1, 8 Bit 4:2:0, nicht fragmentiert und nicht abgeschnitten. Alles andere wird mit dem Grund abgelehnt. Nach einem Upload müssen mindestens 2 GB auf der Konsole frei bleiben. Die Videos liegen in `/data/homescreenmanager/animated_backgrounds/video`. Ein Ordner `/data/LiveShell` des echten LiveShell wird nie angefasst.
+- **Start.** Setze bei mindestens einem Benutzer den Haken bei **Den animierten Hintergrund zeigen** und drücke **Anwenden und Hintergrund einschalten**. Wenn Home Screen Manager startet, startet der animierte Hintergrund im Startbildschirm nach der **Startverzögerung** (Keine, 1 bis 10 Sekunden in ganzen Sekunden, oder 15 Sekunden bis 5 Minuten; standardmäßig 1 Minute). Er wird wie ein Payload an den ELF-Loader auf Port 9021 übergeben.
+- **Benutzer.** Jeder Benutzer hat ein Feld. Ohne Haken bei **Den animierten Hintergrund zeigen** sieht dieser Benutzer den normalen Hintergrund. Ist das zufällige Video aus, kann jeder Benutzer sein eigenes Video haben, das abgespielt wird, wenn er sich anmeldet.
+- **Zufälliges Video** wählt beim Start von Home Screen Manager und bei jedem Neustart des Startbildschirms (auch nach dem Ruhemodus) ein zufälliges Video. Jeder Benutzer bekommt dann das zufällige Video.
+- **Wenn ein Video endet:** erneut abspielen, das nächste Video der Reihe nach oder das nächste Video gemischt (jedes Video einmal, bevor eines wiederkommt).
+- **In den Einstellungen ausblenden** (standardmäßig an) zeigt dort den normalen Hintergrund. **Ausblenden, solange ein Spiel im Hintergrund geöffnet ist** lässt das Video aus, solange ein Spiel pausiert ist. Während du spielst, stoppt das Video immer.
+- **Videoton** (0 bis 100, standardmäßig 0): Bei 0 läuft deine Startbildschirm-Musik. Über 0 spielt ein Video mit Ton seinen eigenen Ton ab, und die Startbildschirm-Musik stoppt, solange es läuft.
+- **Abdunkeln** (0 bis 80 %, standardmäßig 25 %) macht das Video dunkler. **Vignette** (0 bis 100 %, standardmäßig aus) dunkelt seine Ränder ab.
+- **Hintergrundart:** **Video** oder **Zoom auf Spielhintergründe**. Beim Zoom läuft kein Video: Wenn du auf dem Startbildschirm eine Kachel markierst, zoomt ihr Hintergrundbild (auch eines, das Home Screen Manager gesetzt hat) langsam hinein und wieder heraus, immer wieder. Eine Kachel ohne Hintergrundbild zoomt nicht. **Zoomtiefe** (5 bis 30 %, standardmäßig 10 %) und **Zoomgeschwindigkeit** (1 am langsamsten bis 10 am schnellsten, standardmäßig 8) stehen in den Hintergrundeigenschaften und ändern sich sofort, während der Zoom läuft. Die Benutzer, die Startverzögerung, beide Ausblenden-Optionen, Abdunkeln und Vignette gelten auch für den Zoom.
+- **Ken-Burns-Effekt** ist eine dritte Hintergrundart: derselbe Zoom, und das Bild bewegt sich dazu für jede markierte Kachel in eine zufällige Richtung, nie so weit, dass sein Rand zu sehen ist. **Schwenkweite** (50 bis 100 %, standardmäßig 50 %) legt fest, wie weit es schwenkt; **Bewegungsgeschwindigkeit** legt die Geschwindigkeit von Schwenk und Zoom fest (es ist die Zoomgeschwindigkeit des Zooms); die Zoomtiefe teilt er sich mit dem Zoom.
+- **Dein eigenes Hintergrundbild für Zoom und Ken Burns:** Mit **Diesen Effekt auf deine Spiel- und App-Hintergründe anwenden** läuft der Effekt auf dem Bild der markierten Kachel; mit **Diesen Effekt auf deine eigenen hochgeladenen Hintergrundbilder anwenden** läuft er auf einem Bild von dir, egal welche Kachel markiert ist, und startet sofort (kein Kachelwechsel nötig). Füge bis zu 20 Hintergrundbilder mit **Vom USB-Laufwerk der PS5 wählen** oder **Auf diesem Gerät suchen** hinzu (wie bei den Sammel-Hintergründen auf 16:9 zugeschnitten, in voller Größe gespeichert); jeder Benutzer kann sein eigenes haben, oder setze den Haken bei **Ein zufälliges Hintergrundbild verwenden, alle**: bei jedem Start von Home Screen Manager und jedem Übernehmen, oder mit einer eingestellten Zeit (5 bis 120 Minuten) auch beim nächsten Spielstart, Spielende oder Öffnen eines Ordners, sobald die Zeit abgelaufen ist. **Original verwenden** setzt den Effekt wieder auf deine Spiel- und App-Hintergründe; deine Hintergrundbilder bleiben in der Liste (jedes wird mit seinem × entfernt).
+- **Ein zufälliger Effekt, alle:** wählt bei jedem Start von Home Screen Manager und bei jedem Übernehmen einen der Effekte (Ken Burns, Video, Zoom), jeden einmal, bevor eine neue Runde beginnt, und nie zweimal denselben hintereinander. Mit einer eingestellten Zeit (5 bis 120 Minuten) bringt der nächste Spielstart, das nächste Schließen eines Spiels oder Öffnen eines Ordners nach dieser Zeit einen anderen Effekt. Ist das zufällige Hintergrundbild an, bringt ein neuer Effekt auch ein neues Hintergrundbild, und dessen Zeit beginnt von vorn.
+- **Hintergrundeigenschaften** (Videoton, Abdunkeln und Vignette) ändern sich sofort, während das Video läuft, und werden von selbst gespeichert, ohne Knopfdruck. Solange kein Video läuft, lassen sie sich nicht bewegen.
+- **Anwenden und Hintergrund einschalten** schaltet den animierten Hintergrund ein oder gibt geänderte Einstellungen an den laufenden weiter, ohne den Startbildschirm neu zu starten. **Hintergrund ausschalten** beendet ihn und startet den Startbildschirm einmal neu. Alle Einstellungen bleiben, sodass **Anwenden und Hintergrund einschalten** ihn wieder so einschaltet, wie er war.
+- **Sicherheit.** Er läuft im Startbildschirm und ist damit der riskanteste Teil von Home Screen Manager. Stürzt der Startbildschirm zweimal direkt nach seinem Start ab, beendet er sich endgültig und du bekommst eine Benachrichtigung. Läuft das echte LiveShell bereits, startet Home Screen Manager seines nicht, und das Menü sagt es. Sein eigenes ausführliches Log ist `/data/homescreenmanager/animated_backgrounds/liveshell.log`. Das Log von Home Screen Manager bekommt nur ein paar Zeilen.
 
 <a name="ps-store-ps-and-welcome-hub-tiles"></a>
 ## Kacheln für PS Store, PS+ und Willkommen-Hub
@@ -287,7 +310,7 @@ Unter den drei Möglichkeiten schaltet das Kästchen **Die Benachrichtigung beim
 <a name="playstation-5-app"></a>
 ## PlayStation 5 App
 
-Der Ordner `native-app/` enthält eine kleine PS5-App (Title ID PPSA97979), die Home Screen Manager startet und sein Menü öffnet, damit es eine eigene Kachel auf dem Startbildschirm hat. Es ist ein Quellpaket: Baue es unter Linux oder WSL mit `native-app/build.sh` (siehe `native-app/README.txt`). Um die App zu aktualisieren, baue und installiere eine neue Version davon.
+Der Ordner `ps5app/` enthält eine kleine PS5-App (Title ID PPSA97979), die Home Screen Manager startet und sein Menü öffnet, damit es eine eigene Kachel auf dem Startbildschirm hat. Es ist ein Quellpaket: Baue es unter Linux oder WSL mit `ps5app/build.sh` (siehe `ps5app/README.txt`). Um die App zu aktualisieren, baue und installiere eine neue Version davon.
 
 <a name="names-pictures-and-backgrounds"></a>
 ## Namen, Bilder und Hintergründe
@@ -347,7 +370,7 @@ Dieses Projekt hieß früher **Home Hider**. Beim ersten Start der umbenannten V
 <a name="updating"></a>
 ## Aktualisieren
 
-Home Screen Manager aktualisiert sich nicht selbst. **Update-Einstellungen** im Menü kann auf GitHub nachsehen (wenn du diesen Bereich öffnest, und beim Start, wenn der Start-Schalter an ist) und zeigt einen Hinweis, wenn es eine neuere Version gibt. Zum Aktualisieren lade die neue Version von GitHub herunter und lade sie so, wie du die erste geladen hast (Payload Manager oder die App aus `native-app/`).
+Home Screen Manager aktualisiert sich nicht selbst. **Update-Einstellungen** im Menü kann auf GitHub nachsehen (wenn du diesen Bereich öffnest, und beim Start, wenn der Start-Schalter an ist) und zeigt einen Hinweis, wenn es eine neuere Version gibt. Zum Aktualisieren lade die neue Version von GitHub herunter und lade sie so, wie du die erste geladen hast (Payload Manager oder die App aus `ps5app/`).
 
 <a name="undo"></a>
 ## Rückgängig machen
@@ -413,6 +436,7 @@ Siehe [BUILDING.md](../BUILDING.md) (auf Englisch). Dort stehen der PS5-Build, d
 - Startbildschirm-Musik: Der ATRAC9-Encoder ist eine C-Portierung des Encoders aus [Prospero Themes](https://github.com/Darkatek7/ProsperoThemes) von Darkatek7 (GPL-3.0-or-later), selbst eine Portierung des Encoders von [Blaze414](https://github.com/Blaze414/ps5-theme) (GPL-3.0-or-later), der auf [LibAtrac9](https://github.com/Thealexbarney/LibAtrac9) von Alex Barney (MIT) aufbaut. MP3-Dateien werden mit [minimp3](https://github.com/lieff/minimp3) von Lieff (CC0) gelesen
 - [JailbreakStore](https://github.com/notmaj0r/JailbreakStore) (MIT) und [ProsperoMgr](https://github.com/notmaj0r/ProsperoMgr) (GPL-3.0) von notmaj0r
 - [Welcome Hub Activator](https://github.com/ghost1372/WelcomeHubActivator) von ghost1372 (MIT) für die Werte der Willkommen-Kachel
+- Animierte Hintergründe: [LiveShell](https://github.com/ZiZc3/LiveShell) von ZiZc3 (GPL-3.0), gebaut mit Teilen von [OnionHEN](https://github.com/aydencharles/onionHEN) (GPL-3.0)
 - [PS5 Custom Tool Manager](https://github.com/NikoBellikJR31/PS5-Custom-Tool-Manager-) von NikoBellikJR31 dafür, dass er gezeigt hat, dass sich das Schrift-Laufwerk ändern lässt
 - [PS3 Ultimate Toolbox](https://github.com/DeViL303/PS3_Ultimate_Toolbox) von DeViL303 für die Schriftsammlung
 

@@ -14,6 +14,7 @@
 #include <strings.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
+#include <time.h>
 #include <unistd.h>
 
 #include "third_party/sqlite/sqlite3.h"
@@ -35,6 +36,32 @@ int plat_launch_browser(const char *url) {
   fflush(stdout);
   return 0;
 }
+
+/* HH_TEST_NO_SHELL=1: as on a firmware without the shell's helper library */
+int plat_shell_init(char *out, size_t n) {
+  if (getenv("HH_TEST_NO_SHELL")) {
+    snprintf(out, n, "not there (host test), folders close the old way");
+    return -1;
+  }
+  snprintf(out, n, "host build, folders close through the home screen");
+  return 0;
+}
+
+int plat_go_home(void) {
+  if (getenv("HH_TEST_NO_SHELL")) return -1;
+  printf("[home] would go to the home screen\n");
+  fflush(stdout);
+  return 0;
+}
+
+int plat_show_game(const char *title_id) {
+  if (getenv("HH_TEST_NO_SHELL")) return -1;
+  printf("[home] would show %s\n", title_id);
+  fflush(stdout);
+  return 0;
+}
+
+int plat_browser_open(void) { return 0; }
 
 void plat_describe_mount(const char *path, char *out, size_t n) {
   (void)path;
@@ -132,6 +159,17 @@ int plat_foreground_user_name(char *buf, size_t n) {
   snprintf(buf, n, "%s", e);
   return 0;
 }
+
+/* tests: HH_FOREGROUND_ID=461557740 */
+int plat_foreground_user_id(int *id) {
+  const char *e = getenv("HH_FOREGROUND_ID");
+  *id = -1;
+  if (!e || !e[0]) return -1;
+  *id = atoi(e);
+  return 0;
+}
+
+void plat_preload_libs(void) {}
 
 int plat_registry_look(char *out, size_t n) {
   snprintf(out, n, "not on this computer");
@@ -297,6 +335,13 @@ static int fake_code(const char *tid) {
   return (int)strtoul(p + 10, NULL, 16);
 }
 
+static long g_game_gone_at; /* tests: when the "closing" game is gone (ms), 0 = not closing */
+static long now_ms(void) {
+  struct timespec ts;
+  clock_gettime(CLOCK_REALTIME, &ts);
+  return (long)ts.tv_sec * 1000L + ts.tv_nsec / 1000000;
+}
+
 int plat_launch_app(const char *title_id, uint32_t *app_id) {
   game_init();
   *app_id = 0;
@@ -315,6 +360,8 @@ int plat_launch_app(const char *title_id, uint32_t *app_id) {
   if (game && g_game[0]) {
     printf("[launch] %s refused: %s is running\n", title_id, g_game);
     fflush(stdout);
+    /* tests: HH_TEST_GAME_CLOSING=1: the running game is just closing, gone half a second later */
+    if (getenv("HH_TEST_GAME_CLOSING")) g_game_gone_at = now_ms() + 500;
     return (int)LNC_ERR_KILL_NEEDED;
   }
   *app_id = g_next_id++;
@@ -341,6 +388,12 @@ int plat_app_id(const char *title_id, uint32_t *app_id) {
 }
 
 int plat_running_game(char *title_id, size_t n, uint32_t *app_id) {
+  if (g_game_gone_at) {
+    if (now_ms() >= g_game_gone_at) {
+      g_game[0] = '\0';
+      g_game_gone_at = 0;
+    }
+  }
   /* tests: HH_RUNNING_FILE names a file holding the running game's title id
    * (empty or missing = none), so a game can "close" without a launch */
   const char *rf = getenv("HH_RUNNING_FILE");
@@ -542,6 +595,8 @@ static sqlite3 *open_app_db(void) {
 }
 
 static int host_register(const char *title_id, const char *app_dir);
+static int g_nocover;
+void plat_install_set_nocover(int on) { g_nocover = on; }
 
 /* tests: every tile in the list is registered by one call, as on the console */
 int plat_app_install_many(const char (*ids)[16], int n, const char *app_dir) {
@@ -576,6 +631,13 @@ int plat_app_install(const char *title_id, const char *app_dir) {
   } else if (delay_ms > 0) {
     usleep((useconds_t)delay_ms * 1000);
   }
+  /* tests: HH_INSTALL_MKDIR=<dir>:<dir>... are made during the install (the console writing game folders into the cover) */
+  const char *mk = getenv("HH_INSTALL_MKDIR");
+  if (mk) {
+    char list[2048];
+    snprintf(list, sizeof(list), "%s", mk);
+    for (char *sp = NULL, *t = strtok_r(list, ":", &sp); t; t = strtok_r(NULL, ":", &sp)) mkdir(t, 0777);
+  }
   int rc = host_register(title_id, app_dir);
   /* tests: HH_INSTALL_ALL=1 behaves like the console without the fast function: every tile folder
    * that is waiting gets registered by this one call */
@@ -598,6 +660,18 @@ static int host_register(const char *title_id, const char *app_dir) {
   char json[4096];
   size_t n = fread(json, 1, sizeof(json) - 1, f);
   fclose(f);
+  json[n] = '\0';
+  /* tests: HH_TEST_INSTALL_NEEDS=<tile>:<cover> (tile normal|cat0|mg, cover cover|nocover) or never: a console that
+   * only registers a folder tile that way */
+  const char *need = getenv("HH_TEST_INSTALL_NEEDS");
+  if (need && !strncmp(title_id, "HHFD", 4)) {
+    const char *tile = strstr(json, "\"applicationCategoryType\": 0,") ? "cat0" : strstr(json, "\"attribute\": 0,") ? "mg" : "normal";
+    char want[48];
+    snprintf(want, sizeof(want), "%s:%s", tile, g_nocover ? "nocover" : "cover");
+    int ok = !strcmp(need, want);
+    hh_log("install %s: host console takes it: %s", title_id, ok ? "yes" : "no");
+    if (!ok) return 0; /* accepted, but never shows up in app.db */
+  }
   json[n] = '\0';
   char *t = strstr(json, "\"titleName\":");
   if (t) {

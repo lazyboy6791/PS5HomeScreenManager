@@ -23,6 +23,9 @@ int  http_read_request(int fd, http_req_t *req);
 /* Reads the whole body (up to max bytes) into a malloc'd buffer.
  * Returns 0 on success, -2 if larger than max or missing length, -1 on error. */
 int  http_read_body(int fd, http_req_t *req, unsigned char **out, size_t *len, size_t max);
+/* Writes the whole body (up to max bytes) to the open file out, a piece at a time (big uploads).
+ * Returns 0 on success, -2 if larger than max or missing length, -1 on error. */
+int  http_read_body_to_fd(int fd, http_req_t *req, int out, unsigned long long max);
 /* Reads and discards a small body so the client doesn't see a reset. */
 void http_drain(int fd, http_req_t *req);
 

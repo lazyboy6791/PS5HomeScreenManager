@@ -1392,7 +1392,22 @@ int custom_refresh_folder_tile(hh_t *h, const char *tid, const char *name, const
     unlink(meta);
     return -1;
   }
-  if (prev[0]) unlink(prev);
+  /* The previous picture is kept until the next one: while a game runs, the home screen can still have its path in
+   * memory and draws an empty tile when it comes back if that file is gone (seen 30 Dec 2026). Older ones go. */
+  {
+    const char *pb = strrchr(prev, '/'), *mb = strrchr(meta, '/');
+    pb = pb ? pb + 1 : prev;
+    mb = mb ? mb + 1 : meta;
+    DIR *d = opendir(dir);
+    struct dirent *e;
+    while (d && (e = readdir(d))) {
+      if (strncmp(e->d_name, "hh_icon0_", 9) || !strcmp(e->d_name, mb) || (prev[0] && !strcmp(e->d_name, pb))) continue;
+      char old[700];
+      snprintf(old, sizeof(old), "%s/%s", dir, e->d_name);
+      unlink(old);
+    }
+    if (d) closedir(d);
+  }
   hh_log("folder %s: name and picture put in the home screen database (%d name cell(s), %d picture cell(s), %d value(s) changed)",
          tid, names, icons, changed);
   return 0;

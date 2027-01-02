@@ -11,6 +11,10 @@
 #include <poll.h>
 #include <pthread.h>
 #include <signal.h>
+#include <stdint.h>
+#ifndef HH_HOST
+#include <ucontext.h>
+#endif
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -22,6 +26,7 @@
 #include <unistd.h>
 
 #include <dirent.h>
+#include "bigthread.h"
 #include "backup.h"
 #include <sys/statvfs.h>
 #include "texture.h"
@@ -36,6 +41,7 @@
 #include "avatar.h"
 #include "atrac9.h"
 #include "sysmusic.h"
+#include "animbg.h"
 #include "sysredirect.h"
 #include "http.h"
 #include "json.h"
@@ -175,8 +181,12 @@ static void fw_note_get(char *out, size_t n) {
 
 static int shell_restart(void) {
   int old = plat_shellui_pid();
+  animbg_planned_restart(font_change_pending() ? 2 : 1);
   int rc = plat_reload_shellui();
-  if (rc == 0) font_shell_restarted(old);
+  if (rc == 0)
+    font_shell_restarted(old);
+  else
+    animbg_planned_restart(0);
   return rc;
 }
 
@@ -269,17 +279,62 @@ static void alive_touch(void) {
  * A kill that can't be caught (SIGKILL) leaves nothing, which the running marker below then shows. */
 static char g_exit_path[300];
 #ifndef HH_HOST
-static void exit_signal_handler(int sig) {
-  char buf[40];
+int main(void);
+static int put_hex(char *b, int n, const char *label, unsigned long long v) { /* no printf in a signal handler */
+  while (*label) b[n++] = *label++;
+  b[n++] = '0'; b[n++] = 'x';
+  for (int i = 60; i >= 0; i -= 4) b[n++] = "0123456789abcdef"[(v >> i) & 15];
+  return n;
+}
+/* A crash also records where: the instruction that crashed, the address it touched and where main() is, so the
+   place in the code can be found with the .elf it came from (main's address makes up for where the loader put it). */
+static void exit_signal_handler(int sig, siginfo_t *si, void *uc) {
+  char buf[1400];
   int n = 0;
   buf[n++] = 's'; buf[n++] = 'i'; buf[n++] = 'g'; buf[n++] = ' ';
   if (sig >= 10) buf[n++] = (char)('0' + sig / 10);
   buf[n++] = (char)('0' + sig % 10);
+  /* On the PS5 the saved CPU state starts 64 bytes into the context, not 16 as the SDK's ucontext_t says (checked
+     with the test crash: the crashed instruction is the 29th word, the touched address the 26th). */
+  const mcontext_t *mc = uc ? (const mcontext_t *)(const void *)((const char *)uc + 64) : NULL;
+  if (sig == SIGSEGV || sig == SIGBUS || sig == SIGILL || sig == SIGFPE) {
+    n = put_hex(buf, n, ", at ", mc ? (unsigned long long)mc->mc_rip : 0);
+    n = put_hex(buf, n, ", touching ", si ? (unsigned long long)(uintptr_t)si->si_addr : 0);
+    n = put_hex(buf, n, ", main at ", (unsigned long long)(uintptr_t)&main);
+    if (mc) { /* to check the values above, and for the caller chain below */
+      n = put_hex(buf, n, ", stack ", (unsigned long long)mc->mc_rsp);
+      n = put_hex(buf, n, ", frame ", (unsigned long long)mc->mc_rbp);
+      n = put_hex(buf, n, ", fault ", (unsigned long long)mc->mc_addr);
+      n = put_hex(buf, n, ", trap ", (unsigned long long)mc->mc_trapno);
+      n = put_hex(buf, n, ", code ", (unsigned long long)mc->mc_err);
+    }
+  }
   buf[n++] = '\n';
   int fd = open(g_exit_path, O_WRONLY | O_CREAT | O_TRUNC, 0666);
   if (fd >= 0) {
     ssize_t w = write(fd, buf, (size_t)n);
     (void)w;
+    /* the saved CPU state as raw numbers: shows where the PS5 really puts each value */
+    if (uc && (sig == SIGSEGV || sig == SIGBUS || sig == SIGILL || sig == SIGFPE)) {
+      const unsigned long long *cw = (const unsigned long long *)uc;
+      n = 0;
+      const char *l = "context words:";
+      while (*l) buf[n++] = *l++;
+      for (int i = 0; i < 64; i++) n = put_hex(buf, n, " ", cw[i]);
+      buf[n++] = '\n';
+      w = write(fd, buf, (size_t)n);
+    }
+    /* then the first words on the stack (return addresses show who called): written after the line above, so a
+       bad stack can't cost that line */
+    if (mc && mc->mc_rsp && (sig == SIGSEGV || sig == SIGBUS || sig == SIGILL || sig == SIGFPE)) {
+      const unsigned long long *sp = (const unsigned long long *)(uintptr_t)mc->mc_rsp;
+      n = 0;
+      const char *l = "stack words:";
+      while (*l) buf[n++] = *l++;
+      for (int i = 0; i < 24; i++) n = put_hex(buf, n, " ", sp[i]);
+      buf[n++] = '\n';
+      w = write(fd, buf, (size_t)n);
+    }
     close(fd);
   }
   signal(sig, SIG_DFL);
@@ -771,6 +826,66 @@ static void handle_folder_page(int fd, const char *query) {
   hh_close(&h);
 }
 
+/* Closing the folder page (idea by strongt1me). A page can't close the PS5 browser, but going to the home screen does.
+ * That is used for
+ *   - circle: a folder opened with the media hub's Start button from the Game Library left an empty screen when the
+ *     browser closed by itself;
+ *   - a game started from the folder (game=<title id>): it runs behind the browser, so it is brought to the front.
+ * Without the shell's helper library (g_shell_ok 0) the page closes the old way. */
+static int g_shell_ok;
+static char g_shell_note[200]; /* the shell library's line for the log, from the start */
+static int g_leaving;
+static int create_big_thread(pthread_t *th, void *(*fn)(void *), void *arg);
+
+static void *folder_leave_worker(void *arg) {
+  char *game = arg; /* "" = only to the home screen */
+  usleep(200000);   /* the page gets its answer first */
+  int rc = plat_go_home();
+  if (!game[0] || rc) {
+    hh_log("folder page: closed with circle, home screen asked for (0x%08x)", (unsigned)rc);
+  } else {
+    int open = 1, runs = 0, ms = 0;
+    for (; ms < 4000 && (open || !runs); ms += 100) {
+      char t[64] = "";
+      uint32_t id = 0;
+      usleep(100000);
+      open = plat_browser_open();
+      runs = plat_running_game(t, sizeof(t), &id) == 0 && !strcmp(t, game);
+    }
+    /* not running (an app that closes itself right away, say): the link would start it a second time */
+    if (runs) rc = plat_show_game(game);
+    hh_log("folder page: closed for %s after %d ms (browser %s), %s (0x%08x)", game, ms, open ? "still open" : "closed",
+           runs ? "game brought to the front" : "game not running, left alone", (unsigned)rc);
+  }
+  free(game);
+  __atomic_store_n(&g_leaving, 0, __ATOMIC_RELEASE);
+  return NULL;
+}
+
+static void handle_folder_leave(int fd, const char *query) {
+  char game[32] = "";
+  if (!http_query_get(query, "game", game, sizeof(game)) && !hh_valid_tid(game)) {
+    send_error(fd, 400, "Missing or invalid title id.");
+    return;
+  }
+  if (!g_shell_ok) {
+    send_error(fd, 501, "The folder can't be closed through the home screen on this console.");
+    return;
+  }
+  if (!__atomic_exchange_n(&g_leaving, 1, __ATOMIC_ACQ_REL)) {
+    pthread_t th;
+    char *a = strdup(game);
+    if (!a || create_big_thread(&th, folder_leave_worker, a) != 0) {
+      free(a);
+      __atomic_store_n(&g_leaving, 0, __ATOMIC_RELEASE);
+      send_error(fd, 500, "Couldn't start the job.");
+      return;
+    }
+    pthread_detach(th);
+  }
+  send_ok(fd, "ok");
+}
+
 static void handle_folder_take_out(int fd, const char *query) {
   if (g_import_running) {
     send_error(fd, 409, "Another long job (an import or a bulk change) is running. Please wait until it has finished.");
@@ -1260,7 +1375,7 @@ static void handle_open_menu(int fd, const char *query) {
     if (delay > 10000) delay = 10000;
   }
   pthread_t t;
-  if (pthread_create(&t, NULL, open_menu_worker, (void *)(intptr_t)delay) != 0) {
+  if (hh_thread(&t, open_menu_worker, (void *)(intptr_t)delay, HH_STACK_MID) != 0) {
     send_error(fd, 500, "Could not start the menu opener.");
     return;
   }
@@ -1330,9 +1445,9 @@ static void handle_folder(int fd, const char *query) {
   if (folders_get_json(&h, id, &sb)) send_error(fd, 404, h.err);
   else {
     /* how the folder page is laid out (the page is one fixed file) */
-    sb_printf(&sb, ",\"page\":{\"header\":%s,\"bar\":%s,\"edit\":%s,\"names\":%s,\"hl\":\"%s\"}}", g_cfg.folder_header ? "true" : "false",
+    sb_printf(&sb, ",\"page\":{\"header\":%s,\"bar\":%s,\"edit\":%s,\"names\":%s,\"hl\":\"%s\",\"shell\":%s}}", g_cfg.folder_header ? "true" : "false",
               g_cfg.folder_bar ? "true" : "false", g_cfg.folder_edit ? "true" : "false",
-              g_cfg.folder_names ? "true" : "false", g_cfg.folder_hl);
+              g_cfg.folder_names ? "true" : "false", g_cfg.folder_hl, g_shell_ok ? "true" : "false");
     send_json(fd, 200, &sb);
   }
   sb_free(&sb);
@@ -2173,6 +2288,8 @@ static int import_settings(const char *text, size_t len) {
   return 0;
 }
 
+static int create_big_thread(pthread_t *th, void *(*fn)(void *), void *arg);
+
 static void *import_worker(void *arg) {
   backup_t *b = arg;
   hh_t h;
@@ -2336,232 +2453,366 @@ static void send_page(int fd, const char *html, size_t len) {
 /* Free space on the drive the backgrounds go to. (The tests can fake it with a file holding a number.) */
 
 
-/* Read-only look for the "unknown" titles of saves of games in folders: which save databases the console has, and
- * every row in them that mentions a game in a folder (plus one game that isn't in a folder, for comparison), next to
- * those games' home screen values. Written to <data>/save_probe.txt at start-up. Nothing is changed: every database
- * is opened read-only, and app.db/appinfo.db are only listed (their values of the games come from HSM's own look). */
-#define SPROBE_MAX_IDS 160
-#define SPROBE_MAX_DBS 40
-static int sprobe_lines;
-
-static void sprobe_walk(FILE *out, const char *dir, int depth, char dbs[][400], int *ndb) {
-  DIR *d = opendir(dir);
-  if (!d) return;
-  struct dirent *e;
-  while ((e = readdir(d)) && sprobe_lines < 600) {
-    if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
-    char p[400];
-    snprintf(p, sizeof(p), "%s/%s", dir, e->d_name);
-    struct stat st;
-    if (lstat(p, &st) != 0) continue;
-    if (S_ISDIR(st.st_mode)) {
-      if (strcasestr(e->d_name, "save")) { fprintf(out, "  folder %s\n", p); sprobe_lines++; }
-      if (depth > 0) sprobe_walk(out, p, depth - 1, dbs, ndb);
-    } else if (S_ISREG(st.st_mode)) {
-      size_t l = strlen(e->d_name);
-      if (l > 3 && !strcmp(e->d_name + l - 3, ".db")) {
-        fprintf(out, "  database %s (%lld bytes)\n", p, (long long)st.st_size);
-        sprobe_lines++;
-        if (*ndb < SPROBE_MAX_DBS && st.st_size < 64LL * 1024 * 1024 && !strstr(p, "/mms/app.db") && !strstr(p, "/mms/appinfo.db"))
-          snprintf(dbs[(*ndb)++], 400, "%s", p);
-      }
-    }
-  }
-  closedir(d);
+/* Read-only comparison for the "unknown" save titles in Settings > Saved Data (games in folders): everything the
+ * console keeps for one game in a folder (The Last of Us Part I) next to one that isn't (Resident Evil Requiem), found
+ * by their names: their rows in app.db and appinfo.db (only the values that differ), their rows in the save lists and
+ * the files in their save folders. Written once at start-up to <data>/save_compare.txt. Nothing is changed: every
+ * database is opened read-only. */
+static int cmp_pick(hh_t *h, const char *like, const char *notlike, int want_folder, char *out, size_t n) {
+  char sql[600];
+  snprintf(sql, sizeof(sql),
+           "SELECT titleId FROM main.tbl_contentinfo WHERE titleName LIKE ?1%s ORDER BY "
+           "(titleId IN (SELECT title_id FROM hh.folder_items)) %s, (titleId LIKE 'PPSA%%') DESC LIMIT 1",
+           notlike ? " AND titleName NOT LIKE ?2" : "", want_folder ? "DESC" : "ASC");
+  sqlite3_stmt *st = NULL;
+  out[0] = '\0';
+  if (sqlite3_prepare_v2(h->db, sql, -1, &st, NULL) != SQLITE_OK) return -1;
+  sqlite3_bind_text(st, 1, like, -1, SQLITE_STATIC);
+  if (notlike) sqlite3_bind_text(st, 2, notlike, -1, SQLITE_STATIC);
+  if (sqlite3_step(st) == SQLITE_ROW && sqlite3_column_text(st, 0)) snprintf(out, n, "%s", (const char *)sqlite3_column_text(st, 0));
+  sqlite3_finalize(st);
+  return out[0] ? 0 : -1;
 }
 
-/* every table: its columns, then each row (up to 20000 per table) that has one of the ids somewhere in a text value */
-static void sprobe_db(FILE *out, const char *path, char ids[][16], int nid) {
+static void cmp_val(sqlite3_stmt *q, int c, char *out, size_t n) {
+  int ty = sqlite3_column_type(q, c);
+  if (ty == SQLITE_NULL) snprintf(out, n, "NULL");
+  else if (ty == SQLITE_BLOB) snprintf(out, n, "(blob %d bytes)", sqlite3_column_bytes(q, c));
+  else snprintf(out, n, "'%.120s'", (const char *)sqlite3_column_text(q, c));
+}
+
+/* one table of a database: the first row of each game side by side, only the columns that differ */
+static void cmp_table(FILE *out, sqlite3 *db, const char *schema, const char *table, const char *col, const char ids[2][16]) {
+  char sql[400];
+  snprintf(sql, sizeof(sql), "SELECT * FROM %s.\"%s\" WHERE \"%s\"=?1", schema, table, col);
+  static char va[64][130], vb[64][130];
+  char names[64][48];
+  int cnt[2] = {0, 0}, nc = 0;
+  for (int g = 0; g < 2; g++) {
+    sqlite3_stmt *q = NULL;
+    if (sqlite3_prepare_v2(db, sql, -1, &q, NULL) != SQLITE_OK) return;
+    sqlite3_bind_text(q, 1, ids[g], -1, SQLITE_STATIC);
+    nc = sqlite3_column_count(q);
+    if (nc > 64) nc = 64;
+    while (sqlite3_step(q) == SQLITE_ROW) {
+      if (cnt[g]++ == 0)
+        for (int c = 0; c < nc; c++) {
+          snprintf(names[c], sizeof(names[c]), "%s", sqlite3_column_name(q, c));
+          cmp_val(q, c, g ? vb[c] : va[c], sizeof(va[c]));
+        }
+    }
+    sqlite3_finalize(q);
+  }
+  if (!cnt[0] && !cnt[1]) return;
+  fprintf(out, "[%s] rows: %d | %d\n", table, cnt[0], cnt[1]);
+  if (!cnt[0] || !cnt[1]) return;
+  for (int c = 0; c < nc; c++)
+    if (strcmp(va[c], vb[c])) fprintf(out, "  %s: %s | %s\n", names[c], va[c], vb[c]);
+}
+
+/* every table of a database with a column of that name */
+static void cmp_db(FILE *out, sqlite3 *db, const char *schema, const char *col, const char ids[2][16]) {
+  char sql[300];
+  snprintf(sql, sizeof(sql), "SELECT name FROM %s.sqlite_master WHERE type='table' ORDER BY name", schema);
+  sqlite3_stmt *t = NULL;
+  if (sqlite3_prepare_v2(db, sql, -1, &t, NULL) != SQLITE_OK) return;
+  while (sqlite3_step(t) == SQLITE_ROW) {
+    char tn[200];
+    snprintf(tn, sizeof(tn), "%s", (const char *)sqlite3_column_text(t, 0));
+    char ps[300];
+    snprintf(ps, sizeof(ps), "SELECT count(*) FROM pragma_table_info('%s', '%s') WHERE name='%s'", tn, schema, col);
+    sqlite3_stmt *p = NULL;
+    int has = 0;
+    if (!strchr(tn, '\'') && sqlite3_prepare_v2(db, ps, -1, &p, NULL) == SQLITE_OK) {
+      if (sqlite3_step(p) == SQLITE_ROW) has = sqlite3_column_int(p, 0);
+      sqlite3_finalize(p);
+    }
+    if (has) cmp_table(out, db, schema, tn, col, ids);
+  }
+  sqlite3_finalize(t);
+}
+
+static void cmp_open(FILE *out, const char *path, const char *col, const char ids[2][16], int keyval) {
   sqlite3 *db = NULL;
-  fprintf(out, "\n######## %s\n", path);
   if (sqlite3_open_v2(path, &db, SQLITE_OPEN_READONLY, NULL) != SQLITE_OK) {
-    fprintf(out, "can't be opened (%s)\n", db ? sqlite3_errmsg(db) : "no memory");
     if (db) sqlite3_close(db);
     return;
   }
   sqlite3_busy_timeout(db, 2000);
-  sqlite3_stmt *tabs = NULL;
-  if (sqlite3_prepare_v2(db, "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'", -1, &tabs, NULL) != SQLITE_OK) {
-    fprintf(out, "the table list can't be read (%s)\n", sqlite3_errmsg(db));
-    sqlite3_close(db);
-    return;
-  }
-  while (sqlite3_step(tabs) == SQLITE_ROW) {
-    char tname[200], sql[300];
-    snprintf(tname, sizeof(tname), "%s", (const char *)sqlite3_column_text(tabs, 0));
-    snprintf(sql, sizeof(sql), "SELECT * FROM \"%s\" LIMIT 20000", tname);
+  fprintf(out, "\n######## %s\n", path);
+  if (!keyval) cmp_db(out, db, "main", col, ids);
+  else { /* appinfo.db: one row per key, so key by key */
     sqlite3_stmt *q = NULL;
-    if (sqlite3_prepare_v2(db, sql, -1, &q, NULL) != SQLITE_OK) continue;
-    int nc = sqlite3_column_count(q), shown = 0;
-    fprintf(out, "[table %s] columns:", tname);
-    for (int i = 0; i < nc; i++) fprintf(out, " %s", sqlite3_column_name(q, i));
-    fprintf(out, "\n");
-    while (sqlite3_step(q) == SQLITE_ROW && shown < 60) {
-      const char *hit = NULL;
-      for (int i = 0; i < nc && !hit; i++) {
-        if (sqlite3_column_type(q, i) != SQLITE_TEXT) continue;
-        const char *v = (const char *)sqlite3_column_text(q, i);
-        for (int k = 0; v && k < nid && !hit; k++)
-          if (strstr(v, ids[k])) hit = ids[k];
+    const char *sql = "SELECT key, max(CASE WHEN titleId=?1 THEN coalesce(quote(val),'NULL') END), "
+                      "max(CASE WHEN titleId=?2 THEN coalesce(quote(val),'NULL') END) FROM tbl_appinfo "
+                      "WHERE titleId IN (?1, ?2) GROUP BY key ORDER BY key";
+    if (sqlite3_prepare_v2(db, sql, -1, &q, NULL) == SQLITE_OK) {
+      sqlite3_bind_text(q, 1, ids[0], -1, SQLITE_STATIC);
+      sqlite3_bind_text(q, 2, ids[1], -1, SQLITE_STATIC);
+      while (sqlite3_step(q) == SQLITE_ROW) {
+        const char *a = (const char *)sqlite3_column_text(q, 1), *b = (const char *)sqlite3_column_text(q, 2);
+        if (!a || !b || strcmp(a, b))
+          fprintf(out, "  %s: %.120s | %.120s\n", (const char *)sqlite3_column_text(q, 0), a ? a : "(none)", b ? b : "(none)");
       }
-      if (!hit) continue;
-      shown++;
-      fprintf(out, "  row with %s:", hit);
-      for (int i = 0; i < nc; i++) {
-        int ty = sqlite3_column_type(q, i);
-        if (ty == SQLITE_NULL) fprintf(out, " %s=NULL", sqlite3_column_name(q, i));
-        else if (ty == SQLITE_BLOB) fprintf(out, " %s=(blob %d bytes)", sqlite3_column_name(q, i), sqlite3_column_bytes(q, i));
-        else {
-          const char *v = (const char *)sqlite3_column_text(q, i);
-          fprintf(out, " %s='%.150s'", sqlite3_column_name(q, i), v ? v : "");
-        }
-      }
-      fprintf(out, "\n");
+      sqlite3_finalize(q);
     }
-    if (shown >= 60) fprintf(out, "  (more rows not shown)\n");
-    sqlite3_finalize(q);
   }
-  sqlite3_finalize(tabs);
   sqlite3_close(db);
 }
 
-/* the files of one game's save folders (read-only): name and size of each, and what a small text-like file holds */
-static void sprobe_files(FILE *out, const char *dir, int depth, int *budget) {
+static void compare_saves(const char *appinfo) {
+  char path[400];
+  snprintf(path, sizeof(path), "%s/save_probe.txt", g_data_dir);
+  unlink(path); /* the earlier save look is gone */
+  hh_t h;
+  if (hh_open(&h, g_app_db, g_state_db) != 0) return;
+  char ids[2][16];
+  cmp_pick(&h, "%Last of Us%Part I%", "%Part II%", 1, ids[0], sizeof(ids[0]));
+  cmp_pick(&h, "%Resident Evil Requiem%", NULL, 0, ids[1], sizeof(ids[1]));
+  if (!ids[0][0] || !ids[1][0]) {
+    hh_log("saves: comparison skipped (%s not installed)", !ids[0][0] ? "The Last of Us Part I" : "Resident Evil Requiem");
+    hh_close(&h);
+    return;
+  }
+  snprintf(path, sizeof(path), "%s/save_compare.txt", g_data_dir);
+  FILE *out = fopen(path, "w");
+  if (!out) {
+    hh_close(&h);
+    return;
+  }
+  int inf[2];
+  for (int g = 0; g < 2; g++) {
+    sqlite3_stmt *st = NULL;
+    inf[g] = 0;
+    if (sqlite3_prepare_v2(h.db, "SELECT count(*) FROM hh.folder_items WHERE title_id=?1", -1, &st, NULL) == SQLITE_OK) {
+      sqlite3_bind_text(st, 1, ids[g], -1, SQLITE_STATIC);
+      if (sqlite3_step(st) == SQLITE_ROW) inf[g] = sqlite3_column_int(st, 0);
+      sqlite3_finalize(st);
+    }
+  }
+  fprintf(out, "Saves: what the console keeps for %s (The Last of Us Part I, %s) | %s (Resident Evil Requiem, %s). "
+               "Read-only, only values that differ.\n\n######## app.db\n",
+          ids[0], inf[0] ? "in a folder" : "not in a folder", ids[1], inf[1] ? "in a folder" : "not in a folder");
+  cmp_db(out, h.db, "main", "titleId", ids);
+  hh_close(&h);
+  cmp_open(out, appinfo, "titleId", ids, 1);
+  /* the console's save lists (PS4 and PS5, each user): every row, not only the differences */
+  static const char *roots[] = {"/system_data/savedata_prospero", "/system_data/savedata"};
+  for (size_t r = 0; r < 2; r++) {
+    const char *root = roots[r];
+#ifdef HH_HOST
+    char hr[300];
+    if (!getenv("HH_SAVE_ROOT")) break;
+    snprintf(hr, sizeof(hr), "%s/%s", getenv("HH_SAVE_ROOT"), r ? "savedata" : "savedata_prospero");
+    root = hr;
+#endif
+    DIR *d = opendir(root);
+    struct dirent *e;
+    while (d && (e = readdir(d))) {
+      if (e->d_name[0] == '.') continue;
+      char dbp[600];
+      snprintf(dbp, sizeof(dbp), "%s/%s/db/user/savedata.db", root, e->d_name);
+      sqlite3 *db = NULL;
+      if (sqlite3_open_v2(dbp, &db, SQLITE_OPEN_READONLY, NULL) != SQLITE_OK) {
+        if (db) sqlite3_close(db);
+        continue;
+      }
+      fprintf(out, "\n######## %s\n", dbp);
+      for (int g = 0; g < 2; g++) {
+        sqlite3_stmt *q = NULL;
+        int rows = 0;
+        if (sqlite3_prepare_v2(db, "SELECT * FROM savedata WHERE title_id=?1 LIMIT 6", -1, &q, NULL) == SQLITE_OK) {
+          sqlite3_bind_text(q, 1, ids[g], -1, SQLITE_STATIC);
+          while (sqlite3_step(q) == SQLITE_ROW) {
+            rows++;
+            fprintf(out, "  %s:", ids[g]);
+            for (int c = 0; c < sqlite3_column_count(q); c++) {
+              char v[130];
+              cmp_val(q, c, v, sizeof(v));
+              fprintf(out, " %s=%s", sqlite3_column_name(q, c), v);
+            }
+            fprintf(out, "\n");
+          }
+          sqlite3_finalize(q);
+        }
+        if (!rows) fprintf(out, "  %s: no rows\n", ids[g]);
+      }
+      sqlite3_close(db);
+    }
+    if (d) closedir(d);
+  }
+  /* the files in the games' own save folders (names and sizes) */
+  fprintf(out, "\n######## save folders\n");
+  {
+    const char *home = "/user/home";
+#ifdef HH_HOST
+    home = getenv("HH_SAVE_HOME") ? getenv("HH_SAVE_HOME") : "/nonexistent";
+#endif
+    static const char *subs[] = {"savedata_prospero", "savedata_prospero_meta", "savedata", "savedata_meta"};
+    DIR *hd = opendir(home);
+    struct dirent *ue;
+    int lines = 0;
+    while (hd && (ue = readdir(hd)) && lines < 80) {
+      if (ue->d_name[0] == '.') continue;
+      for (size_t k = 0; k < 4; k++)
+        for (int g = 0; g < 2; g++) {
+          char gd[600];
+          snprintf(gd, sizeof(gd), "%s/%s/%s/%s", home, ue->d_name, subs[k], ids[g]);
+          DIR *sd = opendir(gd);
+          if (!sd) continue;
+          fprintf(out, "  %s\n", gd);
+          lines++;
+          struct dirent *fe;
+          while ((fe = readdir(sd)) && lines < 80) {
+            if (fe->d_name[0] == '.') continue;
+            char fp[900];
+            struct stat st;
+            snprintf(fp, sizeof(fp), "%s/%s", gd, fe->d_name);
+            if (lstat(fp, &st) == 0) fprintf(out, "    %s%s (%lld bytes)\n", fe->d_name, S_ISDIR(st.st_mode) ? "/" : "", (long long)st.st_size);
+            lines++;
+          }
+          closedir(sd);
+        }
+    }
+    if (hd) closedir(hd);
+  }
+  fclose(out);
+  hh_log("saves: %s (in a folder) and %s (not in a folder) compared (read-only), see save_compare.txt", ids[0], ids[1]);
+}
+
+/* Read-only search, once at start-up: where the console still keeps an old copy of a folder tile (an old name or the
+ * old port 8090), since ps4mount's registering brought old folder data back. Looks in every file of the folders
+ * (HHFD...) in the apps and appmeta folders and in the console's database folder. Nothing is changed. */
+static int old_hit(const char *path, const char **needles, int nn, int *which) {
+  FILE *f = fopen(path, "rb");
+  if (!f) return 0;
+  static char buf[65536 + 64];
+  size_t keep = 0, got;
+  long long total = 0;
+  int found = 0;
+  while (!found && total < 96LL * 1024 * 1024 && (got = fread(buf + keep, 1, 65536, f)) > 0) {
+    size_t len = keep + got;
+    total += (long long)got;
+    for (int k = 0; k < nn && !found; k++) {
+      size_t nl = strlen(needles[k]);
+      for (size_t i = 0; i + nl <= len; i++)
+        if (buf[i] == needles[k][0] && !memcmp(buf + i, needles[k], nl)) {
+          found = 1;
+          *which = k;
+          break;
+        }
+    }
+    keep = len < 48 ? len : 48; /* a word cut at the end of one piece is found in the next */
+    memmove(buf, buf + len - keep, keep);
+  }
+  fclose(f);
+  return found;
+}
+
+static void old_walk(const char *dir, int depth, int only_folders, const char **needles, int nn, int *hits, int *files) {
   DIR *d = opendir(dir);
   if (!d) return;
   struct dirent *e;
-  while ((e = readdir(d)) && *budget > 0) {
-    if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
-    char p[512];
+  while ((e = readdir(d)) && *hits < 20) {
+    if (e->d_name[0] == '.') continue;
+    if (only_folders && strncmp(e->d_name, "HHFD", 4) && strncmp(e->d_name, "BREZ", 4)) continue; /* folder tiles, Breeze */
+    char p[1200];
     snprintf(p, sizeof(p), "%s/%s", dir, e->d_name);
     struct stat st;
     if (lstat(p, &st) != 0) continue;
     if (S_ISDIR(st.st_mode)) {
-      fprintf(out, "    folder %s\n", p);
-      (*budget)--;
-      if (depth > 0) sprobe_files(out, p, depth - 1, budget);
-      continue;
-    }
-    if (!S_ISREG(st.st_mode)) continue;
-    fprintf(out, "    file %s (%lld bytes)\n", p, (long long)st.st_size);
-    (*budget)--;
-    if (st.st_size <= 0 || st.st_size > 16384) continue;
-    FILE *f = fopen(p, "rb");
-    if (!f) continue;
-    unsigned char buf[16384];
-    size_t n = fread(buf, 1, sizeof(buf), f);
-    fclose(f);
-    /* the readable text in it (runs of 4 or more printable characters), like the strings tool */
-    fprintf(out, "      text:");
-    size_t run = 0, shown = 0;
-    for (size_t i = 0; i <= n && shown < 1500; i++) {
-      int c = i < n ? buf[i] : 0;
-      if (i < n && ((c >= 32 && c < 127) || c >= 0xC0 || (c >= 0x80 && run))) { run++; continue; }
-      if (run >= 4) {
-        fprintf(out, " \"%.*s\"", (int)run, (const char *)buf + i - run);
-        shown += run;
+      if (depth < 4) old_walk(p, depth + 1, 0, needles, nn, hits, files);
+    } else if (S_ISREG(st.st_mode)) {
+      int k = 0;
+      (*files)++;
+      if (old_hit(p, needles, nn, &k)) {
+        hh_log("old folder look: %s holds \"%s\"", p, needles[k]);
+        (*hits)++;
       }
-      run = 0;
     }
-    fprintf(out, "\n");
   }
   closedir(d);
 }
 
-static void probe_saves(void) {
-  char path[400];
-  snprintf(path, sizeof(path), "%s/save_probe.txt", g_data_dir);
-  hh_t ph;
-  if (hh_open(&ph, g_app_db, g_state_db) != 0) return;
-  FILE *out = fopen(path, "w");
-  if (!out) { hh_close(&ph); return; }
-  static char ids[SPROBE_MAX_IDS][16];
-  int nid = 0, nfold = 0;
-  sqlite3_stmt *st = NULL;
-  if (sqlite3_prepare_v2(ph.db, "SELECT DISTINCT title_id FROM hh.folder_items ORDER BY title_id", -1, &st, NULL) == SQLITE_OK) {
-    while (sqlite3_step(st) == SQLITE_ROW && nid < SPROBE_MAX_IDS - 1) {
-      const char *t = (const char *)sqlite3_column_text(st, 0);
-      if (t && hh_valid_tid(t)) snprintf(ids[nid++], 16, "%s", t);
-    }
-    sqlite3_finalize(st);
-  }
-  nfold = nid;
-  /* one game that isn't in a folder and is shown: the last one played */
-  if (ph.nusers > 0) {
-    char sql[500];
-    snprintf(sql, sizeof(sql),
-             "SELECT titleId FROM main.\"tbl_iconinfo_%s\" WHERE visible=1 AND (titleId LIKE 'PPSA%%' OR titleId LIKE 'CUSA%%') "
-             "AND titleId NOT IN (SELECT title_id FROM hh.folder_items) ORDER BY lastAccessIndex DESC LIMIT 1", ph.users[0]);
-    if (sqlite3_prepare_v2(ph.db, sql, -1, &st, NULL) == SQLITE_OK) {
-      if (sqlite3_step(st) == SQLITE_ROW && sqlite3_column_text(st, 0)) snprintf(ids[nid++], 16, "%s", (const char *)sqlite3_column_text(st, 0));
-      sqlite3_finalize(st);
-    }
-  }
-  fprintf(out, "Where the console keeps the saves' names (read-only). %d game(s) in folders%s.\n", nfold,
-          nid > nfold ? ", and one game that isn't in a folder for comparison (marked)" : "");
-  fprintf(out, "\n######## the games on the home screen (app.db), user %s\n", ph.nusers ? ph.users[0] : "-");
-  for (int i = 0; i < nid; i++) {
-    char sql[400], vis[16] = "-", disp[24] = "-", name[160] = "-", cname[160] = "-";
-    if (ph.nusers > 0) {
-      snprintf(sql, sizeof(sql), "SELECT visible, dispLocation, titleName FROM main.\"tbl_iconinfo_%s\" WHERE titleId=?1", ph.users[0]);
-      if (sqlite3_prepare_v2(ph.db, sql, -1, &st, NULL) == SQLITE_OK) {
-        sqlite3_bind_text(st, 1, ids[i], -1, SQLITE_STATIC);
-        if (sqlite3_step(st) == SQLITE_ROW) {
-          snprintf(vis, sizeof(vis), "%s", sqlite3_column_text(st, 0) ? (const char *)sqlite3_column_text(st, 0) : "NULL");
-          snprintf(disp, sizeof(disp), "%s", sqlite3_column_text(st, 1) ? (const char *)sqlite3_column_text(st, 1) : "NULL");
-          snprintf(name, sizeof(name), "%s", sqlite3_column_text(st, 2) ? (const char *)sqlite3_column_text(st, 2) : "NULL");
-        } else snprintf(vis, sizeof(vis), "(no row)");
-        sqlite3_finalize(st);
-      }
-    }
-    if (sqlite3_prepare_v2(ph.db, "SELECT titleName FROM main.tbl_contentinfo WHERE titleId=?1", -1, &st, NULL) == SQLITE_OK) {
-      sqlite3_bind_text(st, 1, ids[i], -1, SQLITE_STATIC);
-      if (sqlite3_step(st) == SQLITE_ROW) snprintf(cname, sizeof(cname), "%s", sqlite3_column_text(st, 0) ? (const char *)sqlite3_column_text(st, 0) : "NULL");
-      sqlite3_finalize(st);
-    }
-    fprintf(out, "  %s%s: visible=%s dispLocation=%s name='%s' contentinfo name='%s'\n", ids[i], i >= nfold ? " (not in a folder)" : "", vis,
-            disp, name, cname);
-  }
-  hh_close(&ph);
-  static char dbs[SPROBE_MAX_DBS][400];
-  int ndb = 0;
-  sprobe_lines = 0;
-  fprintf(out, "\n######## save folders and databases found\n");
-  const char *roots[] = {"/system_data", "/user/home", "/user/savedata", "/user/data"};
-  for (size_t r = 0; r < sizeof(roots) / sizeof(roots[0]); r++) {
+static void leftover_tile_look(const char *sysmeta, const char *mms);
+static void old_folder_look(void) {
+  static const char *needles[] = {"8090/folder/HHFD", "Superheroes", "BREZ00001", "Breeze"};
+  int hits = 0, files = 0;
+  char sysmeta[300] = "/system_data/priv/appmeta", mms[300] = "/system_data/priv/mms";
 #ifdef HH_HOST
-    if (!getenv("HH_SAVE_PROBE_ROOT")) break;
-    if (r) break;
-    roots[0] = getenv("HH_SAVE_PROBE_ROOT");
+  if (!getenv("HH_OLDLOOK_SYS")) return;
+  snprintf(sysmeta, sizeof(sysmeta), "%s/appmeta", getenv("HH_OLDLOOK_SYS"));
+  snprintf(mms, sizeof(mms), "%s/mms", getenv("HH_OLDLOOK_SYS"));
 #endif
-    sprobe_walk(out, roots[r], 4, dbs, &ndb);
-  }
-  if (sprobe_lines >= 600) fprintf(out, "  (more not listed)\n");
-  /* inside each user's save folders: the folders named after these games, with their files */
-  fprintf(out, "\n######## the games' own save folders (each user, read-only)\n");
-  {
-    static const char *subs[] = {"savedata_prospero_meta", "savedata_meta", "savedata_prospero", "savedata"};
-    int budget = 1500;
-    DIR *hd = opendir("/user/home");
-    struct dirent *ue;
-    while (hd && (ue = readdir(hd)) && budget > 0) {
-      if (ue->d_name[0] == '.') continue;
-      for (size_t s = 0; s < sizeof(subs) / sizeof(subs[0]); s++)
-        for (int i = 0; i < nid && budget > 0; i++) {
-          char gd[400];
-          struct stat st;
-          snprintf(gd, sizeof(gd), "/user/home/%s/%s/%s", ue->d_name, subs[s], ids[i]);
-          if (stat(gd, &st) != 0 || !S_ISDIR(st.st_mode)) continue;
-          fprintf(out, "  %s%s\n", gd, i >= nfold ? " (not in a folder)" : "");
-          sprobe_files(out, gd, 3, &budget);
-        }
+  old_walk(folders_app_dir(), 0, 1, needles, 4, &hits, &files);
+  old_walk(g_appmeta_dir, 0, 1, needles, 4, &hits, &files);
+  old_walk(sysmeta, 0, 1, needles, 4, &hits, &files);
+  old_walk(mms, 0, 0, needles, 4, &hits, &files);
+  hh_log("old folder look (read-only): %d file(s) searched for an old folder name, the old port 8090 or Breeze (BREZ00001), %d hold one", files, hits);
+  leftover_tile_look(sysmeta, mms);
+}
+
+/* Read-only, once at start-up, right after the old folder look: where the console still keeps the tiles that have
+ * nothing behind them (leftover_apps.txt, second list) and the old folder tiles the clean-up removed in this run, to
+ * see why such a deleted game or folder comes back. Their picture folders and the console's database folder are
+ * looked at. Nothing is changed. */
+static void leftover_tile_look(const char *sysmeta, const char *mms) {
+  for (int i = 0; i < 120 && !folders_sweep_ran(); i++) usleep(500000); /* the start-up clean-up first (at most a minute) */
+  char lp[600], line[300], ids[24][16];
+  int n = folders_swept_ids(ids, 16), in_list = 0;
+  snprintf(lp, sizeof(lp), "%s/leftover_apps.txt", g_data_dir);
+  FILE *f = fopen(lp, "r");
+  while (f && n < 24 && fgets(line, sizeof(line), f)) {
+    if (strstr(line, "with nothing behind them")) in_list = 1;
+    else if (in_list) {
+      char id[16] = "";
+      if (sscanf(line, "%15s", id) == 1 && hh_valid_tid(id)) snprintf(ids[n++], sizeof(ids[0]), "%s", id);
     }
-    if (hd) closedir(hd);
-    if (budget <= 0) fprintf(out, "  (more not listed)\n");
   }
-  for (int i = 0; i < ndb; i++) sprobe_db(out, dbs[i], ids, nid);
-  fclose(out);
-  hh_log("saves: looked at %d database(s) for %d game(s) in folders (read-only); details in save_probe.txt", ndb, nfold);
+  if (f) fclose(f);
+  if (!n) return;
+  const char *needles[24];
+  char found[600] = "";
+  for (int i = 0; i < n; i++) {
+    needles[i] = ids[i];
+    const char *dirs[2] = {g_appmeta_dir, sysmeta};
+    for (int d = 0; d < 2; d++) {
+      char p[700];
+      struct stat st;
+      snprintf(p, sizeof(p), "%s/%s", dirs[d], ids[i]);
+      size_t l = strlen(found);
+      if (stat(p, &st) == 0 && l + strlen(p) + 3 < sizeof(found)) snprintf(found + l, sizeof(found) - l, "%s%s", l ? ", " : "", p);
+    }
+  }
+  int hits = 0, files = 0;
+  DIR *d = opendir(mms);
+  struct dirent *e;
+  while (d && (e = readdir(d)) && hits < 20) {
+    if (e->d_name[0] == '.') continue;
+    char p[700];
+    struct stat st;
+    snprintf(p, sizeof(p), "%s/%s", mms, e->d_name);
+    if (lstat(p, &st) != 0 || !S_ISREG(st.st_mode)) continue;
+    int k = 0;
+    files++;
+    if (old_hit(p, needles, n, &k)) {
+      hh_log("leftover tile look: %s holds %s", p, needles[k]);
+      hits++;
+    }
+  }
+  if (d) closedir(d);
+  hh_log("leftover tile look (read-only): %d tile(s) with nothing behind them or old folder tile(s) removed, %d database file(s) searched, %d hold one; picture folders still there: %s",
+         n, files, hits, found[0] ? found : "none");
+}
+static void *old_folder_look_thread(void *arg) {
+  (void)arg;
+#ifdef HH_HOST
+  sleep(1);
+#else
+  sleep(20); /* after the start-up work, so the start isn't slowed down */
+#endif
+  old_folder_look();
+  return NULL;
 }
 
 static unsigned long long appmeta_free(void) {
@@ -4139,8 +4390,9 @@ static void handle_client(int fd) {
   int mprep = post && !strcmp(p, "/api/music/prepare");  /* reads the song itself */
   int avset = post && (!strcmp(p, "/api/avatar/set") || !strcmp(p, "/api/avatar/pool_add")); /* reads the picture itself */
   int fontadd = post && !strcmp(p, "/api/fonts/add");  /* reads the font itself */
+  int abup = post && (!strcmp(p, "/api/anim/upload") || !strcmp(p, "/api/anim/pic_add")); /* read the video / picture themselves */
   if (mprep) bulk = 1;
-  if (!fsave && !ficon && !cname && !cicon && !cbg && !fbg && !asave && !iinspect && !bulk && !avset && !fontadd) http_drain(fd, &r);
+  if (!fsave && !ficon && !cname && !cicon && !cbg && !fbg && !asave && !iinspect && !bulk && !avset && !fontadd && !abup) http_drain(fd, &r);
 
   char sl[8];
   int sn = sys_lang(sl, sizeof(sl));
@@ -4251,6 +4503,12 @@ static void handle_client(int fd) {
     handle_usb_audio(fd, r.query);
   } else if (!strcmp(p, "/api/usb_thumb")) {
     handle_usb_thumb(fd, r.query);
+  } else if (!post && !strcmp(p, "/api/anim")) {
+    animbg_get(fd);
+  } else if (!post && !strcmp(p, "/api/anim/usb_list")) {
+    animbg_usb_list(fd);
+  } else if (!post && !strcmp(p, "/api/anim/pic_thumb")) {
+    animbg_pic_thumb(fd, r.query);
   } else if (!strcmp(p, "/api/list")) {
     handle_list(fd);
   } else if (!strcmp(p, "/api/diag")) {
@@ -4293,6 +4551,24 @@ static void handle_client(int fd) {
     send_error(fd, 405, "Use POST for this action.");
   } else if (http_is_cross_origin(&r)) {
     send_error(fd, 403, "Requests from other web sites are not allowed.");
+  } else if (!strcmp(p, "/api/anim/upload")) {
+    animbg_upload(fd, &r);
+  } else if (!strcmp(p, "/api/anim/usb")) {
+    animbg_usb(fd, &r);
+  } else if (!strcmp(p, "/api/anim/remove")) {
+    animbg_remove(fd, &r);
+  } else if (!strcmp(p, "/api/anim/apply")) {
+    animbg_apply(fd, &r);
+  } else if (!strcmp(p, "/api/anim/look")) {
+    animbg_look(fd, &r);
+  } else if (!strcmp(p, "/api/anim/off")) {
+    animbg_off(fd, &r);
+  } else if (!strcmp(p, "/api/anim/pic_add")) {
+    animbg_pic_add(fd, &r);
+  } else if (!strcmp(p, "/api/anim/pic_remove")) {
+    animbg_pic_remove(fd, &r);
+  } else if (!strcmp(p, "/api/anim/pic_original")) {
+    animbg_pic_original(fd, &r);
   } else if (!strcmp(p, "/api/fonts/apply")) {
     handle_fonts_apply(fd, &r, 0);
   } else if (!strcmp(p, "/api/fonts/restore")) {
@@ -4353,6 +4629,8 @@ static void handle_client(int fd) {
     handle_folder_delete(fd, r.query);
   } else if (post && !strcmp(p, "/api/folders/page")) {
     handle_folder_page(fd, r.query);
+  } else if (!strcmp(p, "/api/folders/leave")) {
+    handle_folder_leave(fd, r.query);
   } else if (!strcmp(p, "/api/folders/take_out")) {
     handle_folder_take_out(fd, r.query);
   } else if (!strcmp(p, "/api/clientlog")) {
@@ -4693,8 +4971,20 @@ static void cover_look_new_tile(const char *tid) {
 }
 
 /* Called from the install thread itself, before the watch starts and after it has ended. */
+/* the game folders in the install cover (<data>/stage/root): " ID ID ... " */
+static void cover_names(char *out, size_t n) {
+  char root[500];
+  snprintf(root, sizeof(root), "%s/stage/root", g_data_dir);
+  size_t k = (size_t)snprintf(out, n, " ");
+  DIR *d = opendir(root);
+  struct dirent *e;
+  while (d && (e = readdir(d)))
+    if (strlen(e->d_name) < 16 && hh_valid_tid(e->d_name) && k + strlen(e->d_name) + 2 < n) k += (size_t)snprintf(out + k, n - k, "%s ", e->d_name);
+  if (d) closedir(d);
+}
+
 static void install_tiles_note(const char *tid, int after) {
-  static char tiles_before[8192], tiles_after[8192];
+  static char tiles_before[8192], tiles_after[8192], cover_before[8192];
   static int have_tiles;
   if (!after) {
     hh_t ch; /* before the install: a deleted game's folder in the cover would bring its tile back */
@@ -4703,7 +4993,28 @@ static void install_tiles_note(const char *tid, int after) {
       hh_close(&ch);
     }
     have_tiles = hh_tile_ids(g_app_db, tiles_before, sizeof(tiles_before)) == 0;
+    cover_names(cover_before, sizeof(cover_before));
     return;
+  }
+  {
+    /* The install of all apps writes a game's files into the cover when its folder isn't there yet, a few seconds
+     * per game: this is what makes some folder installs long. Which games it wrote this time: */
+    static char cover_after[8192];
+    char wrote[600] = "";
+    int nw = 0;
+    cover_names(cover_after, sizeof(cover_after));
+    char tmp[8192];
+    snprintf(tmp, sizeof(tmp), "%s", cover_after);
+    for (char *sp = NULL, *t = strtok_r(tmp, " ", &sp); t; t = strtok_r(NULL, " ", &sp)) {
+      char pat[24];
+      snprintf(pat, sizeof(pat), " %s ", t);
+      if (strstr(cover_before, pat) || !strcmp(t, tid)) continue;
+      nw++;
+      size_t l = strlen(wrote);
+      if (l + strlen(t) + 6 < sizeof(wrote)) snprintf(wrote + l, sizeof(wrote) - l, "%s%s", l ? " " : "", t);
+      else if (!strstr(wrote, " ...")) snprintf(wrote + l, sizeof(wrote) - l, " ...");
+    }
+    if (nw) hh_log("install %s: the console wrote %d game folder(s) into the cover during the install (the slow part): %s", tid, nw, wrote);
   }
   /* which tiles are new in the home screen database, and which are gone (a deleted tile that comes back shows here) */
   if (have_tiles && hh_tile_ids(g_app_db, tiles_after, sizeof(tiles_after)) == 0) {
@@ -4921,7 +5232,7 @@ static void restart_when_quiet(void) {
   }
   g_restart_waiting = 1;
   pthread_t th;
-  if (pthread_create(&th, NULL, restart_thread, NULL) == 0) {
+  if (hh_thread(&th, restart_thread, NULL, HH_STACK_MID) == 0) {
     pthread_detach(th);
   } else {
     restart_thread(NULL);
@@ -4965,7 +5276,7 @@ static void watchdog_pass(hh_t *h) {
     /* Leftover folder tiles show up after another tool registered games. So look at start-up, again when
      * the database has been busy with someone else and has calmed down, and now and then in any case. This
      * also keeps the few small reads of the databases away from a folder being saved. */
-    static time_t sweep_last, sweep_seen;
+    static time_t sweep_last, sweep_seen, sweep_refresh; /* sweep_refresh: a refresh is waiting since then */
     long calm = 15, every = 600;
     const char *e1 = getenv("HH_SWEEP_QUIET"), *e2 = getenv("HH_SWEEP_EVERY");
     if (e1 && *e1) calm = atol(e1);
@@ -4977,7 +5288,23 @@ static void watchdog_pass(hh_t *h) {
       sweep_last = now;
       sweep_seen = g_db_activity;
       folders_sweep_orphans(h, &orphans);
-      if (folders_sweep_tiles_removed() > 0) request_home_refresh(); /* a leftover tile was shown: restart so it goes */
+      if (folders_sweep_tiles_removed() > 0 && !sweep_refresh) { /* a leftover tile was shown: restart so it goes */
+        sweep_refresh = now;
+        hh_log("leftover folder tiles: the home screen is refreshed once the database is quiet (another tool may still be registering games)");
+      }
+    }
+    /* the refresh for leftover tiles waits like the folder repair: another tool (ps4mount) registering games
+     * brings old tiles back while it works; refreshing in the middle of that would disturb it. Once at the end. */
+    if (sweep_refresh) {
+      long grace = 45, quiet = 30, most = 900;
+      const char *e3 = getenv("HH_SWEEP_REFRESH_GRACE"), *e4 = getenv("HH_SWEEP_REFRESH_QUIET");
+      if (e3 && *e3) grace = atol(e3);
+      if (e4 && *e4) quiet = atol(e4);
+      long age = (long)(now - sweep_refresh);
+      if (age >= grace && (!g_db_activity || now - g_db_activity >= quiet || age >= most)) {
+        sweep_refresh = 0;
+        request_home_refresh();
+      }
     }
   }
   int fronted = 0;
@@ -5087,6 +5414,8 @@ static void *rehide_watchdog(void *arg) {
           }
         }
       }
+      if ((prev[0] && !now[0]) || (!prev[0] && now[0] && strcmp(now, "PPSA97979")) || g_folder_opened)
+        animbg_pic_moment(); /* Animated Backgrounds: the random effect's and the random wallpaper's timers */
       if (!prev[0] && now[0] && strcmp(now, "PPSA97979") && av_due(av_last)) {
         /* a game starts: the users with a list get another picture now. The console reads the picture again when the home
          * screen comes back (the PlayStation button, or the game closing), the way it does after Prospero Manager's change. */
@@ -5338,7 +5667,13 @@ int main(void) {
     char lp[320];
     snprintf(lp, sizeof(lp), "%s/log.txt", g_data_dir);
     hh_log_init(lp);
+    /* the libraries HSM loads itself, before any thread runs (a load that hangs on some firmware stops every
+     * thread); their log lines come at their usual place further down */
+    plat_preload_libs();
+    g_shell_ok = plat_shell_init(g_shell_note, sizeof(g_shell_note)) == 0;
+    int masked = hh_log_clean_files(); /* lines of 2.5 and earlier: no profile names or full account IDs in the log */
     hh_log("Home Screen Manager %s starting", HH_VERSION);
+    if (masked) hh_log("log: profile names and account IDs hidden in %d older line(s)", masked);
     launch_note_log();
 #ifndef HH_HOST
     if (g_session_rc == -1) hh_log("startup: own session: not started (%s), the program stays in its parent's group", strerror(g_session_errno));
@@ -5353,10 +5688,15 @@ int main(void) {
   {
     FILE *ef = fopen(g_exit_path, "r");
     if (ef) {
-      char line[60] = "";
+      char line[1400] = ""; /* "sig 11, at 0x…, touching 0x…, main at 0x…, stack 0x…", the context and stack words */
       if (fgets(line, sizeof(line), ef)) {
         line[strcspn(line, "\r\n")] = 0;
         hh_log("startup: the last run was ended by a signal (%s; 11 = crash, 15 = asked to stop, 1 = hang up)", line);
+        for (int k = 0; k < 2 && fgets(line, sizeof(line), ef); k++) {
+          line[strcspn(line, "\r\n")] = 0;
+          hh_log("startup: %s", line);
+        }
+        if (strstr(line, " 0x")) hh_log("startup: the crash place above can be found with the HomeScreenManager.elf of this version");
       }
       fclose(ef);
       unlink(g_exit_path);
@@ -5376,7 +5716,12 @@ int main(void) {
         snprintf(ignored + l, sizeof(ignored) - l, "%s%d", l ? "," : "", sigs[i]);
         continue;
       }
-      signal(sigs[i], exit_signal_handler);
+      struct sigaction sa;
+      memset(&sa, 0, sizeof(sa));
+      sa.sa_sigaction = exit_signal_handler;
+      sa.sa_flags = SA_SIGINFO;
+      sigemptyset(&sa.sa_mask);
+      sigaction(sigs[i], &sa, NULL);
     }
     if (ignored[0]) hh_log("startup: signals started as ignored, left that way: %s", ignored);
   }
@@ -5438,6 +5783,8 @@ int main(void) {
   sysicon_init(g_data_dir, getenv("HH_RNPS_LIVE"), getenv("HH_RNPS_SHIPPED"));
   sysmusic_init(g_data_dir, getenv("HH_VSH_ASSET"));
   avatar_init(g_data_dir, getenv("HH_PROFILE_ROOT"));
+  animbg_init(g_data_dir);
+  animbg_set_appmeta(g_appmeta_dir);
   avatar_rotate_all(); /* a new start: another picture for the users who have a list */
   if (g_cfg.music_random) {
     char nm[200];
@@ -5451,7 +5798,11 @@ int main(void) {
     if (getenv("HH_APPINFO_DB")) ai = getenv("HH_APPINFO_DB");
 #endif
     sysredirect_init(g_data_dir, ai);
-    probe_saves(); /* read-only: the save databases, for the "unknown" titles of saves of games in folders */
+    compare_saves(ai); /* read-only, once: for the "unknown" titles of saves of games in folders */
+    { /* read-only, once, on its own: where an old copy of a folder tile is kept */
+      pthread_t ot;
+      if (hh_thread(&ot, old_folder_look_thread, NULL, HH_STACK_MID) == 0) pthread_detach(ot);
+    }
     {
       hh_t ch;
       if (hh_open(&ch, g_app_db, g_state_db) == 0) {
@@ -5518,6 +5869,7 @@ int main(void) {
     char rl[1600];
     plat_registry_look(rl, sizeof(rl));
     hh_log("account look (read only): %s", rl);
+    hh_log("shell helper library: %s", g_shell_note);
   }
   char ip[64] = "";
   char url[96];
@@ -5541,7 +5893,7 @@ int main(void) {
     if (sn.delay > 0 && sn.msg[0]) {
       hh_log("startup: your own message waits %d s (Start-Up Options)", sn.delay);
       pthread_t nt;
-      if (pthread_create(&nt, NULL, start_notes_thread, &sn) == 0) pthread_detach(nt);
+      if (hh_thread(&nt, start_notes_thread, &sn, HH_STACK_MID) == 0) pthread_detach(nt);
       else send_start_msg(&sn);
     } else
       send_start_msg(&sn);
@@ -5556,6 +5908,8 @@ int main(void) {
   if (open_menu && plat_launch_browser(url))
     plat_notify(nt("Home Screen Manager: couldn't open the browser.\nUse http://%s:%d from a phone/PC."),
                 ip[0] ? ip : "<PS5-IP>", HH_PORT);
+
+  animbg_start(); /* the animated background after its delay (if it is switched on) */
 
   /* keep the home screen de-cluttered after games are played */
   {

@@ -943,6 +943,7 @@ static void hub_default(hh_t *h) {
   sysredirect_hub_test(h, 2);
 }
 
+
 static int clean_apply(hh_t *h, const char *tid, int quiet);
 static int show_apply(hh_t *h, int quiet);
 static int welcome_apply(hh_t *h, int quiet);
@@ -1761,9 +1762,11 @@ static void account_readback(const char *uname, const unsigned char id[8], const
   int rslot = 0, rflags = 0;
   if (plat_account_get(uname, &rslot, rid, rtype, sizeof(rtype), &rflags)) snprintf(out, n, ", read back: couldn't be read");
   else if (!memcmp(rid, id, 8) && !strcmp(rtype, type) && rflags == flags) snprintf(out, n, ", read back: correct");
-  else
-    snprintf(out, n, ", read back: NOT what was written (account %02x%02x%02x%02x%02x%02x%02x%02x, type '%s', flags %d)", rid[0], rid[1], rid[2], rid[3], rid[4],
-             rid[5], rid[6], rid[7], rtype, rflags);
+  else {
+    char as[32];
+    hh_account_str(as, sizeof(as), rid);
+    snprintf(out, n, ", read back: NOT what was written (%s, type '%s', flags %d)", as, rtype, rflags);
+  }
 }
 
 static int id_zero(const unsigned char id[8]) {
@@ -1811,7 +1814,7 @@ int sysredirect_account(hh_t *h, const char *user, int on, const char *want) {
   if (u < h->nusers) plat_user_name((unsigned)strtoul(user, NULL, 10), uname, sizeof(uname));
   if (!uname[0] || plat_account_get(uname, &slot, id, type, sizeof(type), &flags)) {
     snprintf(h->err, sizeof(h->err), "This user's account values can't be read.");
-    hh_log("account: %s (%s) can't be read", user, uname[0] ? uname : "no name");
+    hh_log("account: %s can't be read%s", user, uname[0] ? "" : " (no name)");
     return -1;
   }
   account_file(slot, f, sizeof(f));
@@ -1845,8 +1848,10 @@ int sysredirect_account(hh_t *h, const char *user, int on, const char *want) {
     int rc = plat_account_set(slot, nid, "np", 4098);
     char rb[160];
     account_readback(uname, nid, "np", 4098, rb, sizeof(rb));
-    hh_log("account: %s (slot %d) activated offline: %s (account %02x%02x%02x%02x%02x%02x%02x%02x, before: type '%s', flags %d)%s", uname, slot,
-           rc ? "the console refused it" : "written", nid[0], nid[1], nid[2], nid[3], nid[4], nid[5], nid[6], nid[7], type, flags, rc ? "" : rb);
+    char as[32];
+    hh_account_str(as, sizeof(as), nid);
+    hh_log("account: slot %d activated offline: %s (%s, before: type '%s', flags %d)%s", slot, rc ? "the console refused it" : "written", as, type, flags,
+           rc ? "" : rb);
     if (rc) {
       if (!kept) unlink(f);
       snprintf(h->err, sizeof(h->err), "The console didn't take the new values.");
@@ -1890,8 +1895,10 @@ int sysredirect_account(hh_t *h, const char *user, int on, const char *want) {
   int rc = plat_account_set(slot, oid, otype, oflags);
   char rb[160];
   account_readback(uname, oid, otype, oflags, rb, sizeof(rb));
-  hh_log("account: %s (slot %d) own values back: %s (account %s, type '%s', flags %d)%s", uname, slot, rc ? "the console refused it" : "written", hex, otype,
-         oflags, rc ? "" : rb);
+  char as[32];
+  hh_account_str(as, sizeof(as), oid);
+  hh_log("account: slot %d own values back: %s (%s, type '%s', flags %d)%s", slot, rc ? "the console refused it" : "written", as, otype, oflags,
+         rc ? "" : rb);
   if (rc) {
     snprintf(h->err, sizeof(h->err), "The console didn't take the user's own values back.");
     return -1;
@@ -2048,7 +2055,7 @@ int sysredirect_signin(hh_t *h, const char *user, int on) {
         if (v != want && !optional) wrong++, num_add(diff, sizeof(diff), k);
       }
     }
-    hh_log("account: %s (slot %d) fake signed in: %s%s, %d registry value(s) refused%s%s%s, read back: %s%s%s%s; the console needs a restart", uname, slot,
+    hh_log("account: slot %d fake signed in: %s%s, %d registry value(s) refused%s%s%s, read back: %s%s%s%s; the console needs a restart", slot,
            fbad ? "the two files couldn't be written" : "config.dat and np/auth.dat written in ", fbad ? "" : dir, rbad,
            which[0] ? " (" : "", which, which[0] ? ")" : "",
            fbad ? "-" : wrong ? "NOT all as written" : "correct", diff[0] ? " (" : "", diff, diff[0] ? ")" : "");
@@ -2099,7 +2106,7 @@ int sysredirect_signin(hh_t *h, const char *user, int on) {
   /* the files as they were: back, or gone when there were none */
   if (had_a ? file_copy(ka, fa) != 0 : (unlink(fa) != 0 && errno != ENOENT)) bad++, strncat(which, which[0] ? ", auth.dat" : "auth.dat", sizeof(which) - strlen(which) - 1);
   if (had_c ? file_copy(kc, fc) != 0 : (unlink(fc) != 0 && errno != ENOENT)) bad++, strncat(which, which[0] ? ", config.dat" : "config.dat", sizeof(which) - strlen(which) - 1);
-  hh_log("account: %s (slot %d) fake sign-in taken back: %d registry value(s) and the two files put back%s%s%s", uname, slot, n,
+  hh_log("account: slot %d fake sign-in taken back: %d registry value(s) and the two files put back%s%s%s", slot, n,
          bad ? ", some couldn't be, the kept copies stay (" : "", which, bad ? ")" : "");
   if (bad) {
     snprintf(h->err, sizeof(h->err), "Some of the user's own values couldn't be put back, see the log.");

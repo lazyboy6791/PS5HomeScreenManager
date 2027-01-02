@@ -1,3 +1,4 @@
+#include "bigthread.h"
 #include "updater.h"
 
 #include <ctype.h>
@@ -230,7 +231,7 @@ static int start_job(const job_t *src) {
   pthread_t t;
   if (j) {
     *j = *src;
-    if (pthread_create(&t, NULL, worker, j) == 0) {
+    if (hh_thread(&t, worker, j, HH_STACK_MID) == 0) {
       pthread_detach(t);
       return 0;
     }

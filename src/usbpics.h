@@ -9,6 +9,7 @@
 #define USBPIC_MAX_BYTES (32u * 1024 * 1024)
 #define USBAUDIO_MAX_BYTES (100u * 1024 * 1024) /* songs for the home music */
 #define USBFONT_MAX_BYTES (6u * 1024 * 1024)    /* fonts for the system font */
+#define USBVIDEO_MAX_BYTES (300ull * 1024 * 1024) /* videos for the Animated Backgrounds */
 
 /* local_dir: a folder on internal storage that is also searched, for
  * pictures copied over FTP (created if missing). */
@@ -34,3 +35,6 @@ int  usbpics_read_audio(const char *path, unsigned char **buf, size_t *len);
 int  usbpics_list_font_json(strbuf_t *sb);
 int  usbpics_valid_font_path(const char *path);
 int  usbpics_read_font(const char *path, unsigned char **buf, size_t *len);
+/* The same for videos (.mp4, up to USBVIDEO_MAX_BYTES) for the Animated Backgrounds (copied, never read into memory). */
+int  usbpics_list_video_json(strbuf_t *sb);
+int  usbpics_valid_video_path(const char *path);

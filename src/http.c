@@ -126,6 +126,42 @@ int http_read_body(int fd, http_req_t *req, unsigned char **out, size_t *len, si
   return 0;
 }
 
+/* Writes the whole body (up to max bytes) to an open file, without keeping it in memory.
+ * Returns 0 on success, -2 if larger than max or missing length, -1 on a read or write error. */
+int http_read_body_to_fd(int fd, http_req_t *req, int out, unsigned long long max) {
+  if (req->content_length <= 0 || (unsigned long long)req->content_length > max) return -2;
+  unsigned long long want = (unsigned long long)req->content_length, have = 0;
+  size_t first = req->body_have < want ? req->body_have : (size_t)want;
+  if (first && write(out, req->body_start, first) != (ssize_t)first) return -1;
+  have = first;
+  enum { CHUNK = 64 * 1024 };
+  unsigned char *chunk = malloc(CHUNK);
+  if (!chunk) return -1;
+  int rc = 0;
+  while (have < want && !rc) {
+    size_t ask = want - have < CHUNK ? (size_t)(want - have) : CHUNK;
+    ssize_t n = recv(fd, chunk, ask, 0);
+    if (n < 0 && errno == EINTR) continue;
+    if (n <= 0) {
+      rc = -1;
+      break;
+    }
+    size_t off = 0;
+    while (off < (size_t)n) {
+      ssize_t w = write(out, chunk + off, (size_t)n - off);
+      if (w < 0 && errno == EINTR) continue;
+      if (w <= 0) {
+        rc = -1;
+        break;
+      }
+      off += (size_t)w;
+    }
+    have += (unsigned long long)n;
+  }
+  free(chunk);
+  return rc;
+}
+
 static const char *status_text(int s) {
   switch (s) {
     case 200: return "OK";

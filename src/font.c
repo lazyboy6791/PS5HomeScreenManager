@@ -1,3 +1,4 @@
+#include "bigthread.h"
 #include "font.h"
 
 #include <ctype.h>
@@ -715,11 +716,13 @@ static void *watch_worker(void *arg) {
   return NULL;
 }
 
+int font_change_pending(void) { return access(g_pending, F_OK) == 0; }
+
 void font_shell_restarted(int old_pid) {
   if (access(g_pending, F_OK) != 0 || g_watching) return;
   g_watching = 1;
   pthread_t t;
-  if (pthread_create(&t, NULL, watch_worker, (void *)(intptr_t)old_pid) != 0) {
+  if (hh_thread(&t, watch_worker, (void *)(intptr_t)old_pid, HH_STACK_BIG) != 0) {
     g_watching = 0;
     return;
   }
